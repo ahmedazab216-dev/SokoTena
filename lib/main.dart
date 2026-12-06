@@ -1,56 +1,194 @@
 import 'package:flutter/material.dart';
+
 void main() => runApp(const SokoTenaApp());
-const ink = Color(0xFF142D24), green = Color(0xFF16834A), cream = Color(0xFFF7F8F4);
+
+const ink = Color(0xFF142D24);
+const green = Color(0xFF16834A);
+const cream = Color(0xFFF7F8F4);
+
 class SokoTenaApp extends StatelessWidget {
- const SokoTenaApp({super.key});
- @override Widget build(BuildContext context) => MaterialApp(title:'SokoTena',debugShowCheckedModeBanner:false,theme:ThemeData(useMaterial3:true,scaffoldBackgroundColor:cream,colorScheme:ColorScheme.fromSeed(seedColor:green)),home:const HomePage());
+  const SokoTenaApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'SokoTena',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: cream,
+      colorScheme: ColorScheme.fromSeed(seedColor: green)),
+    home: const HomePage(),
+  );
 }
-class Product { final String name,category,emoji,price,location; const Product(this.name,this.category,this.emoji,this.price,this.location); }
-const products=[
- Product('Fresh Tomatoes','Groceries','🍅','2,500','Kariakoo'),
- Product('Organic Bananas','Groceries','🍌','3,000','Mbezi'),
- Product('Wireless Earbuds','Electronics','🎧','25,000','Posta'),
- Product('Everyday Backpack','Fashion','🎒','18,000','Mwenge'),
- Product('Kitchen Blender','Home','🥤','45,000','Sinza'),
- Product('Fresh Avocados','Groceries','🥑','1,500','Kinyerezi'),
+
+class Product {
+  final String id, name, category, emoji, price, location, description;
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description);
+}
+
+const products = [
+  Product('p1','Fresh Tomatoes','Groceries','🍅','2,500','Kariakoo','Fresh local tomatoes, sold by the selected market vendor.'),
+  Product('p2','Organic Bananas','Groceries','🍌','3,000','Mbezi','Fresh bananas sourced from local sellers.'),
+  Product('p3','Wireless Earbuds','Electronics','🎧','25,000','Posta','Wireless earbuds for everyday listening.'),
+  Product('p4','Everyday Backpack','Fashion','🎒','18,000','Mwenge','A practical backpack for work, school and travel.'),
+  Product('p5','Kitchen Blender','Home','🥤','45,000','Sinza','A useful blender for everyday kitchen needs.'),
+  Product('p6','Fresh Avocados','Groceries','🥑','1,500','Kinyerezi','Fresh avocados from a local seller.'),
 ];
-class HomePage extends StatefulWidget { const HomePage({super.key}); @override State<HomePage> createState()=>_HomePageState(); }
+
+class LocalOrder {
+  final String number, customer, phone, address, items, total;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total);
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+  @override State<HomePage> createState() => _HomePageState();
+}
+
 class _HomePageState extends State<HomePage> {
- int cart=0,category=0; String search='';
- final cats=['All','Groceries','Electronics','Fashion','Home'];
- List<Product> get shown=>products.where((p)=>(category==0||p.category==cats[category])&&p.name.toLowerCase().contains(search.toLowerCase())).toList();
- @override Widget build(BuildContext context)=>Scaffold(
- body:SafeArea(child:CustomScrollView(slivers:[
- SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,16,20,12),child:Row(children:[
- Container(width:46,height:46,decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.shopping_basket_rounded,color:Colors.white,size:27)),
- const SizedBox(width:11),const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),Text('Your market. Your choice.',style:TextStyle(fontSize:11,color:Colors.black54))])),
- IconButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Notifications coming soon.'))),icon:const Icon(Icons.notifications_none,color:ink))
- ]))),
- SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),decoration:InputDecoration(hintText:'Search products, shops...',prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
- SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF155D3A),Color(0xFF23975A)]),borderRadius:BorderRadius.circular(22)),child:Row(children:[
- const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Text('WELCOME TO SOKOTENA',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
- SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
- SizedBox(height:8),Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
- ])),const Text('🛍️',style:TextStyle(fontSize:65))
- ])))),
- SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
- SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
- SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,100),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73)))
- ])),
- bottomNavigationBar:NavigationBar(selectedIndex:0,backgroundColor:Colors.white,destinations:[
- const NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Shop'),
- const NavigationDestination(icon:Icon(Icons.favorite_border),label:'Saved'),
- NavigationDestination(icon:Badge(label:Text('$cart'),isLabelVisible:cart>0,child:const Icon(Icons.shopping_bag_outlined)),label:'Cart'),
- const NavigationDestination(icon:Icon(Icons.person_outline),label:'Account')
- ],onDestinationSelected:(i){if(i==2)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Your cart has $cart item(s). Checkout will be connected in the next stage.')));else if(i!=0)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('This section is coming in the next update.')));})
- );
- Widget _card(Product p)=>Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Expanded(child:Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF1F5EF),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),child:Center(child:Text(p.emoji,style:const TextStyle(fontSize:58))))),
- Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
- Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
- Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Text(p.location,style:const TextStyle(fontSize:10,color:Colors.black54))]),
- const SizedBox(height:8),Row(children:[Expanded(child:Text('TZS ${p.price}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),InkWell(onTap:()=>setState(()=>cart++),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
- ]))
- ]));
+  int tab = 0, category = 0;
+  String search = '';
+  final Map<String,int> cart = {};
+  final Set<String> saved = {};
+  final List<LocalOrder> orders = [];
+  final cats = ['All','Groceries','Electronics','Fashion','Home'];
+
+  int get cartCount => cart.values.fold(0,(a,b)=>a+b);
+  List<Product> get shown => products.where((p) =>
+    (category == 0 || p.category == cats[category]) &&
+    p.name.toLowerCase().contains(search.toLowerCase())).toList();
+  int priceOf(Product p) => int.parse(p.price.replaceAll(',',''));
+  int get total => products.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
+  String money(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
+
+  void add(Product p) => setState(()=>cart[p.id]=(cart[p.id]??0)+1);
+  void changeQty(Product p,int delta) => setState(() {
+    final next=(cart[p.id]??0)+delta;
+    if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
+  });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+    bottomNavigationBar: NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
+      onDestinationSelected:(i)=>setState(()=>tab=i),
+      destinations:[
+        const NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Shop'),
+        const NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Saved'),
+        NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:'Cart'),
+        const NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
+        const NavigationDestination(icon:Icon(Icons.person_outline),label:'Account'),
+      ]),
+  );
+
+  Widget _header() => Padding(padding:const EdgeInsets.fromLTRB(20,16,20,12),child:Row(children:[
+    Container(width:46,height:46,decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.shopping_basket_rounded,color:Colors.white,size:27)),
+    const SizedBox(width:11),
+    const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
+      Text('Your market. Your choice.',style:TextStyle(fontSize:11,color:Colors.black54))
+    ])),
+    const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink))
+  ]));
+
+  Widget _shop() => CustomScrollView(slivers:[
+    SliverToBoxAdapter(child:_header()),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
+      decoration:InputDecoration(hintText:'Search products...',prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
+      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF155D3A),Color(0xFF23975A)]),borderRadius:BorderRadius.circular(22)),
+      child:const Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('WELCOME TO SOKOTENA',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
+        SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
+        SizedBox(height:8),Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
+      ])),Text('🛍️',style:TextStyle(fontSize:65))])))),
+    SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
+      separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
+      selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
+    SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,24),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73)))
+  ]);
+
+  Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
+    decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:Stack(children:[
+        Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF1F5EF),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
+          child:Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)))),
+        Positioned(right:5,top:5,child:IconButton(onPressed:()=>setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id)),
+          icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
+        Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Text(p.location,style:const TextStyle(fontSize:10,color:Colors.black54))]),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text('TZS ${p.price}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
+          InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
+      ]))
+    ])));
+
+  void _details(Product p) => showModalBottomSheet(context:context,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+    builder:(ctx)=>Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Center(child:Text(p.emoji,style:const TextStyle(fontSize:76))),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      Text('TZS ${p.price}  •  ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),const SizedBox(height:12),Text(p.description),
+      const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},
+        child:const Text('Add to cart')))
+    ])));
+
+  Widget _saved() => _simpleList('Saved products',products.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
+  Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
+    _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
+    if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
+    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
+  ]);
+
+  Widget _cart() => Column(children:[
+    _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
+    if(cart.isEmpty) const Expanded(child:Center(child:Text('Your cart is empty'))),
+    if(cart.isNotEmpty) Expanded(child:ListView(children:products.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
+      leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} each'),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+        IconButton(onPressed:()=>changeQty(p,-1),icon:const Icon(Icons.remove_circle_outline)),
+        Text('${cart[p.id]}'),IconButton(onPressed:()=>changeQty(p,1),icon:const Icon(Icons.add_circle_outline,color:green))
+      ]))).toList())),
+    if(cart.isNotEmpty) Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal',style:TextStyle(fontSize:16)),Text('TZS ${money(total)}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:green))]),
+      const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:_checkout,child:const Text('Continue to checkout')))
+    ]))
+  ]);
+
+  void _checkout() {
+    final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController();
+    final form=GlobalKey<FormState>();
+    showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(ctx)=>Padding(padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
+        const SizedBox(height:8),Text('Total: TZS ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+        const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+255...',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
+        const SizedBox(height:12),TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address / area',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your delivery location':null),
+        const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
+        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
+          if(!form.currentState!.validate()) return;
+          final items=products.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
+          setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}'));cart.clear();tab=3;});
+          Navigator.pop(ctx);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
+        },child:const Text('Place order')))
+      ])))));
+  }
+
+  Widget _orders() => Column(children:[
+    _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('My orders',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
+    if(orders.isEmpty) const Expanded(child:Center(child:Text('No orders yet'))),
+    if(orders.isNotEmpty) Expanded(child:ListView(children:orders.map((o)=>Card(margin:const EdgeInsets.fromLTRB(16,4,16,10),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(o.number,style:const TextStyle(fontWeight:FontWeight.w900,color:green)),Text(o.items),const SizedBox(height:6),Text('TZS ${o.total} • Cash on delivery'),Text('Delivery: ${o.address}'),Text('Contact: ${o.phone}'),const Text('Saved on this device — not sent to a seller.',style:TextStyle(fontSize:11,color:Colors.deepOrange))
+    ]))).toList()))
+  ]);
+
+  Widget _account() => Column(children:[
+    _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
+    const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
+    const Padding(padding:EdgeInsets.all(20),child:Text('Customer and seller accounts will be activated when the secure online service is connected.',textAlign:TextAlign.center)),
+    const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
+    const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania'))
+  ]);
 }
