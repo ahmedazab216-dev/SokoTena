@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const SokoTenaApp());
 
@@ -21,6 +23,8 @@ class SokoTenaApp extends StatelessWidget {
 class Product {
   final String id, name, category, emoji, price, location, description;
   const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description);
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description']);
 }
 
 const products = [
@@ -48,14 +52,33 @@ class _HomePageState extends State<HomePage> {
   final Map<String,int> cart = {};
   final Set<String> saved = {};
   final List<LocalOrder> orders = [];
+  List<Product> myProducts = [...products];
+  bool productsLoaded = false;
+
+  @override
+  void initState() { super.initState(); _loadProducts(); }
+
+  Future<void> _loadProducts() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('sokotena_my_products');
+    if (raw != null) {
+      final decoded = jsonDecode(raw) as List;
+      if (mounted) setState(() { myProducts = decoded.map((e)=>Product.fromJson(Map<String,dynamic>.from(e))).toList(); productsLoaded = true; });
+    } else if (mounted) { setState(()=>productsLoaded=true); }
+  }
+
+  Future<void> _saveProducts() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
+  }
   final cats = ['All','Groceries','Electronics','Fashion','Home'];
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
-  List<Product> get shown => products.where((p) =>
+  List<Product> get shown => myProducts.where((p) =>
     (category == 0 || p.category == cats[category]) &&
     p.name.toLowerCase().contains(search.toLowerCase())).toList();
   int priceOf(Product p) => int.parse(p.price.replaceAll(',',''));
-  int get total => products.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
+  int get total => myProducts.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
   String money(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
 
   void add(Product p) => setState(()=>cart[p.id]=(cart[p.id]??0)+1);
@@ -133,7 +156,7 @@ class _HomePageState extends State<HomePage> {
         child:const Text('Add to cart')))
     ])));
 
-  Widget _saved() => _simpleList('Saved products',products.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
+  Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
     _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
@@ -143,7 +166,7 @@ class _HomePageState extends State<HomePage> {
   Widget _cart() => Column(children:[
     _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(cart.isEmpty) const Expanded(child:Center(child:Text('Your cart is empty'))),
-    if(cart.isNotEmpty) Expanded(child:ListView(children:products.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
+    if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
       leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} each'),
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
         IconButton(onPressed:()=>changeQty(p,-1),icon:const Icon(Icons.remove_circle_outline)),
@@ -168,7 +191,7 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
           if(!form.currentState!.validate()) return;
-          final items=products.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
+          final items=myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
           setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}'));cart.clear();tab=3;});
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
@@ -189,6 +212,36 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
     const Padding(padding:EdgeInsets.all(20),child:Text('Customer and seller accounts will be activated when the secure online service is connected.',textAlign:TextAlign.center)),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
-    const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania'))
+    const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
+    const SizedBox(height:12),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:const Text('Add a product')))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+    const Padding(padding:EdgeInsets.all(16),child:Text('Products added here are saved on this phone only. They will become visible to all customers after the online store is connected.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.deepOrange)))
   ]);
+
+  Future<void> _addProduct() async {
+    final name=TextEditingController(), price=TextEditingController(), location=TextEditingController(text:'Dar es Salaam'), description=TextEditingController();
+    String category='Groceries', emoji='🛍️';
+    final form=GlobalKey<FormState>();
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('Add a product'),
+      content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        TextFormField(controller:name,decoration:const InputDecoration(labelText:'Product name'),validator:(v)=>v==null||v.trim().isEmpty?'Enter product name':null),
+        TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter a valid price':null),
+        TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
+        TextFormField(controller:description,decoration:const InputDecoration(labelText:'Description')),
+        const SizedBox(height:10),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Groceries','Electronics','Fashion','Home'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Groceries')),
+        const SizedBox(height:10),DropdownButtonFormField<String>(value:emoji,decoration:const InputDecoration(labelText:'Product icon'),items:['🛍️','🍅','🍌','🥑','📱','🎧','👕','👟','🪑','🥤'].map((v)=>DropdownMenuItem(value:v,child:Text(v,style:const TextStyle(fontSize:22)))).toList(),onChanged:(v)=>setDialog(()=>emoji=v??'🛍️')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
+        if(!form.currentState!.validate()) return;
+        final rawPrice=int.parse(price.text.replaceAll(',','').trim());
+        final product=Product('user-\u0024{DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim());
+        setState(()=>myProducts.insert(0,product));
+        await _saveProducts();
+        if(ctx.mounted) Navigator.pop(ctx);
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product saved on this phone and added to your shop.')));
+      },child:const Text('Save product'))]
+    )));
+  }
 }
