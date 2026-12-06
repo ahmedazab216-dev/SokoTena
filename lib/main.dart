@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const SokoTenaApp());
@@ -76,6 +77,13 @@ class _HomePageState extends State<HomePage> {
     await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
   }
   final cats = ['All','Groceries','Electronics','Fashion','Home'];
+
+  Future<String> _persistPickedImage(XFile image) async {
+    final directory=await getApplicationDocumentsDirectory();
+    final extension=image.path.contains('.') ? image.path.split('.').last : 'jpg';
+    final filename='sokotena_\u0024{DateTime.now().microsecondsSinceEpoch}.$extension';
+    return (await File(image.path).copy('\u0024{directory.path}/$filename')).path;
+  }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
   List<Product> get shown => myProducts.where((p) =>
@@ -200,7 +208,7 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+255...',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
         const SizedBox(height:12),TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address / area',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your delivery location':null),
         const SizedBox(height:12),
-        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) setModalState(() { orderImages.addAll(picked); }); },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
@@ -210,7 +218,7 @@ class _HomePageState extends State<HomePage> {
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
         },child:const Text('Place order')))
-      ])))));
+      ]))))));
   }
 
   Widget _orders() => Column(children:[
@@ -242,7 +250,7 @@ class _HomePageState extends State<HomePage> {
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('Add a product'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600); if(picked!=null) setDialog(()=>imagePath=picked.path); },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Choose product photo')),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600); if(picked!=null) { final savedPath=await _persistPickedImage(picked); setDialog(()=>imagePath=savedPath); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Choose product photo')),
         if(imagePath!=null) Padding(padding:const EdgeInsets.only(bottom:10),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(imagePath!),height:120,width:double.infinity,fit:BoxFit.cover))),
         TextFormField(controller:name,decoration:const InputDecoration(labelText:'Product name'),validator:(v)=>v==null||v.trim().isEmpty?'Enter product name':null),
         TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter a valid price':null),
