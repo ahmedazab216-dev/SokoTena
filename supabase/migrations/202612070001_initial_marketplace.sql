@@ -88,6 +88,32 @@ create table if not exists public.order_items (
 create index if not exists order_items_order_idx on public.order_items (order_id);
 create index if not exists order_items_seller_idx on public.order_items (seller_id);
 
+create or replace function public.user_owns_order(order_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.orders o
+    where o.id = order_uuid and o.customer_id = auth.uid()
+  );
+$;
+
+create or replace function public.seller_has_order(order_uuid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1 from public.order_items oi
+    where oi.order_id = order_uuid and oi.seller_id = auth.uid()
+  );
+$;
+
 alter table public.profiles enable row level security;
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
@@ -129,16 +155,13 @@ create policy "Customers read own orders" on public.orders
 drop policy if exists "Sellers read orders containing their products" on public.orders;
 create policy "Sellers read orders containing their products" on public.orders
   for select to authenticated using (
-    exists (
-      select 1 from public.order_items oi
-      where oi.order_id = orders.id and oi.seller_id = (select auth.uid())
-    )
+    public.seller_has_order(orders.id)
   );
 
 drop policy if exists "Customers add items to own orders" on public.order_items;
 create policy "Customers add items to own orders" on public.order_items
   for insert to authenticated with check (
-    exists (select 1 from public.orders o where o.id = order_id and o.customer_id = (select auth.uid()))
+    public.user_owns_order(order_id)
     and exists (select 1 from public.products p where p.id = product_id and p.is_active = true)
   );
 
@@ -153,8 +176,8 @@ create policy "Customers and sellers read relevant order items" on public.order_
 drop policy if exists "Sellers update orders containing their products" on public.orders;
 create policy "Sellers update orders containing their products" on public.orders
   for update to authenticated
-  using (exists (select 1 from public.order_items oi where oi.order_id = orders.id and oi.seller_id = (select auth.uid())))
-  with check (exists (select 1 from public.order_items oi where oi.order_id = orders.id and oi.seller_id = (select auth.uid())));
+  using (public.seller_has_order(orders.id))
+  with check (public.seller_has_order(orders.id));
 
 -- Product photos bucket. Upload access is restricted to authenticated users;
 -- object-level seller ownership policies can be tightened when seller onboarding is enabled.
