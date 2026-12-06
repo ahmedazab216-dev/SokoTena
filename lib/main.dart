@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() => runApp(const SokoTenaApp());
@@ -22,9 +24,10 @@ class SokoTenaApp extends StatelessWidget {
 
 class Product {
   final String id, name, category, emoji, price, location, description;
-  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description);
-  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description};
-  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description']);
+  final String? imagePath;
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath});
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath']);
 }
 
 const products = [
@@ -38,7 +41,8 @@ const products = [
 
 class LocalOrder {
   final String number, customer, phone, address, items, total;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total);
+  final List<String> imagePaths;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths);
 }
 
 class HomePage extends StatefulWidget {
@@ -131,12 +135,17 @@ class _HomePageState extends State<HomePage> {
       gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73)))
   ]);
 
+  Widget _productVisual(Product p) {
+    if (p.imagePath != null && File(p.imagePath!).existsSync()) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(p.imagePath!),width:double.infinity,height:double.infinity,fit:BoxFit.cover));
+    return Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)));
+  }
+
   Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
         Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF1F5EF),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
-          child:Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)))),
+          child:_productVisual(p)),
         Positioned(right:5,top:5,child:IconButton(onPressed:()=>setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id)),
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
       ])),
@@ -150,7 +159,7 @@ class _HomePageState extends State<HomePage> {
 
   void _details(Product p) => showModalBottomSheet(context:context,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
     builder:(ctx)=>Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Center(child:Text(p.emoji,style:const TextStyle(fontSize:76))),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      SizedBox(height:170,width:double.infinity,child:p.imagePath != null && File(p.imagePath!).existsSync() ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(File(p.imagePath!),fit:BoxFit.cover)) : Center(child:Text(p.emoji,style:const TextStyle(fontSize:76)))),const SizedBox(height:12),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${p.price}  •  ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),const SizedBox(height:12),Text(p.description),
       const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},
         child:const Text('Add to cart')))
@@ -181,18 +190,23 @@ class _HomePageState extends State<HomePage> {
   void _checkout() {
     final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController();
     final form=GlobalKey<FormState>();
+    final orderImages=<XFile>[];
+    final picker=ImagePicker();
     showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
-      builder:(ctx)=>Padding(padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>Padding(padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
         const SizedBox(height:8),Text('Total: TZS ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
         const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+255...',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
         const SizedBox(height:12),TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address / area',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your delivery location':null),
+        const SizedBox(height:12),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) setModalState(() { orderImages.addAll(picked); }); },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
+        if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
         const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
           if(!form.currentState!.validate()) return;
           final items=myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
-          setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}'));cart.clear();tab=3;});
+          setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}',orderImages.map((x)=>x.path).toList()));cart.clear();tab=3;});
           Navigator.pop(ctx);
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
         },child:const Text('Place order')))
@@ -203,7 +217,7 @@ class _HomePageState extends State<HomePage> {
     _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('My orders',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(orders.isEmpty) const Expanded(child:Center(child:Text('No orders yet'))),
     if(orders.isNotEmpty) Expanded(child:ListView(children:orders.map((o)=>Card(margin:const EdgeInsets.fromLTRB(16,4,16,10),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(o.number,style:const TextStyle(fontWeight:FontWeight.w900,color:green)),Text(o.items),const SizedBox(height:6),Text('TZS ${o.total} • Cash on delivery'),Text('Delivery: ${o.address}'),Text('Contact: ${o.phone}'),const Text('Saved on this device — not sent to a seller.',style:TextStyle(fontSize:11,color:Colors.deepOrange))
+      Text(o.number,style:const TextStyle(fontWeight:FontWeight.w900,color:green)),Text(o.items),const SizedBox(height:6),Text('TZS ${o.total} • Cash on delivery'),Text('Delivery: ${o.address}'),Text('Contact: ${o.phone}'),if(o.imagePaths.isNotEmpty) Padding(padding:const EdgeInsets.only(top:10),child:Wrap(spacing:8,runSpacing:8,children:o.imagePaths.where((path)=>File(path).existsSync()).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.file(File(path),width:72,height:72,fit:BoxFit.cover))).toList())),const Text('Saved on this device — not sent to a seller.',style:TextStyle(fontSize:11,color:Colors.deepOrange))
     ]))).toList()))
   ]);
 
@@ -222,10 +236,14 @@ class _HomePageState extends State<HomePage> {
   Future<void> _addProduct() async {
     final name=TextEditingController(), price=TextEditingController(), location=TextEditingController(text:'Dar es Salaam'), description=TextEditingController();
     String category='Groceries', emoji='🛍️';
+    String? imagePath;
+    final picker=ImagePicker();
     final form=GlobalKey<FormState>();
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('Add a product'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600); if(picked!=null) setDialog(()=>imagePath=picked.path); },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Choose product photo')),
+        if(imagePath!=null) Padding(padding:const EdgeInsets.only(bottom:10),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(imagePath!),height:120,width:double.infinity,fit:BoxFit.cover))),
         TextFormField(controller:name,decoration:const InputDecoration(labelText:'Product name'),validator:(v)=>v==null||v.trim().isEmpty?'Enter product name':null),
         TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter a valid price':null),
         TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
@@ -236,7 +254,7 @@ class _HomePageState extends State<HomePage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
         if(!form.currentState!.validate()) return;
         final rawPrice=int.parse(price.text.replaceAll(',','').trim());
-        final product=Product('user-\u0024{DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim());
+        final product=Product('user-\u0024{DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:imagePath);
         setState(()=>myProducts.insert(0,product));
         await _saveProducts();
         if(ctx.mounted) Navigator.pop(ctx);
