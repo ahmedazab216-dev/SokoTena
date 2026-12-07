@@ -55,7 +55,8 @@ const products = [
 class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths);
+  final bool online;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
 }
 
 class HomePage extends StatefulWidget {
@@ -240,12 +241,202 @@ class _HomePageState extends State<HomePage> {
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
+        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:() async {
           if(!form.currentState!.validate()) return;
-          final items=myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
-          setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}',orderImages.map((x)=>x.path).toList()));cart.clear();tab=3;});
-          Navigator.pop(ctx);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
+          if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in from Account before placing an online order.')));
+            return;
+          }
+          final user = Supabase.instance.client.auth.currentUser!;
+          final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
+          final uuidPattern = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+      ]))))));
+  }
+
+  Widget _orders() {
+    final orderCards = orders.map((order) {
+      final photoWidgets = order.imagePaths
+          .where((path) => File(path).existsSync())
+          .map((path) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(path),
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                ),
+              ))
+          .toList();
+
+      return Card(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                order.number,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: green,
+                ),
+              ),
+              Text(order.items),
+              const SizedBox(height: 6),
+              Text('TZS ${order.total} • Cash on delivery'),
+              Text('Delivery: ${order.address}'),
+              Text('Contact: ${order.phone}'),
+              if (photoWidgets.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: photoWidgets,
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                order.online ? 'Submitted to the SokoTena marketplace.' : 'Saved on this device only.',
+                style: TextStyle(fontSize: 11, color: Colors.deepOrange),
+              ),
+            ],
+          ),
+        ),
+      );
+    }).toList();
+
+    return Column(
+      children: [
+        _header(),
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'My orders',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: ink,
+              ),
+            ),
+          ),
+        ),
+        if (orders.isEmpty)
+          const Expanded(
+            child: Center(child: Text('No orders yet')),
+          )
+        else
+          Expanded(
+            child: ListView(children: orderCards),
+          ),
+      ],
+    );
+  }
+
+  Widget _account() => Column(children:[
+    _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
+    const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
+    Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your Tanzanian phone number to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.phone ?? ''}',textAlign:TextAlign.center)),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_phoneSignIn,icon:const Icon(Icons.phone_android),label:const Text('Sign in with phone')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:const Text('Sign out')))),
+    const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
+    const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
+    const SizedBox(height:12),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:const Text('Add a product')))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+    const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
+  ]);
+
+  Future<void> _phoneSignIn() async {
+    final phone = TextEditingController(text:'+255');
+    final otp = TextEditingController();
+    final form = GlobalKey<FormState>();
+    bool codeSent = false;
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:Text(codeSent ? 'Enter verification code' : 'Sign in to SokoTena'),
+      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(!codeSent) TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+2557...'),validator:(v)=>v==null||v.trim().length<9?'Enter a valid phone number':null)
+        else TextFormField(controller:otp,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'SMS verification code'),validator:(v)=>v==null||v.trim().length<4?'Enter the code':null),
+        const SizedBox(height:8),const Text('A text message may be sent. Your number must be able to receive SMS.',style:TextStyle(fontSize:11,color:Colors.black54))
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
+        if(!form.currentState!.validate()) return;
+        try {
+          if(!codeSent) {
+            await Supabase.instance.client.auth.signInWithOtp(phone:phone.text.trim());
+            setDialog(()=>codeSent=true);
+          } else {
+            await Supabase.instance.client.auth.verifyOTP(phone:phone.text.trim(),token:otp.text.trim(),type:OtpType.sms);
+            if(ctx.mounted) Navigator.pop(ctx);
+            if(mounted) { await _loadOnlineProducts(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Phone verified. You are signed in.'))); }
+          }
+        } catch(e) {
+          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sign-in failed: $e')));
+        }
+      },child:Text(codeSent?'Verify':'Send code'))]
+    )));
+  }
+
+  Future<void> _addProduct() async {
+    final name=TextEditingController(), price=TextEditingController(), location=TextEditingController(text:'Dar es Salaam'), description=TextEditingController();
+    String category='Groceries', emoji='🛍️';
+    String? imagePath;
+    final picker=ImagePicker();
+    final form=GlobalKey<FormState>();
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:const Text('Add a product'),
+      content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600); if(picked!=null) { final savedPath=await _persistPickedImage(picked); setDialog(()=>imagePath=savedPath); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Choose product photo')),
+        if(imagePath!=null) Padding(padding:const EdgeInsets.only(bottom:10),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(imagePath!),height:120,width:double.infinity,fit:BoxFit.cover))),
+        TextFormField(controller:name,decoration:const InputDecoration(labelText:'Product name'),validator:(v)=>v==null||v.trim().isEmpty?'Enter product name':null),
+        TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter a valid price':null),
+        TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
+        TextFormField(controller:description,decoration:const InputDecoration(labelText:'Description')),
+        const SizedBox(height:10),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Groceries','Electronics','Fashion','Home'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Groceries')),
+        const SizedBox(height:10),DropdownButtonFormField<String>(value:emoji,decoration:const InputDecoration(labelText:'Product icon'),items:['🛍️','🍅','🍌','🥑','📱','🎧','👕','👟','🪑','🥤'].map((v)=>DropdownMenuItem(value:v,child:Text(v,style:const TextStyle(fontSize:22)))).toList(),onChanged:(v)=>setDialog(()=>emoji=v??'🛍️')),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
+        if(!form.currentState!.validate()) return;
+        final rawPrice=int.parse(price.text.replaceAll(',','').trim());
+        final product=Product('user-\u0024{DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:imagePath);
+        setState(()=>myProducts.insert(0,product));
+        await _saveProducts();
+        if(ctx.mounted) Navigator.pop(ctx);
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product saved on this phone and added to your shop.')));
+      },child:const Text('Save product'))]
+    )));
+  }
+}
+);
+          if(selected.isEmpty || selected.any((p)=>!uuidPattern.hasMatch(p.id))) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Only products published in the online marketplace can be ordered online.')));
+            return;
+          }
+          try {
+            final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
+              'p_customer_name':name.text.trim(),
+              'p_customer_phone':phone.text.trim(),
+              'p_delivery_address':address.text.trim(),
+              'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
+            });
+            for (final photo in orderImages) {
+              final file = File(photo.path);
+              final ext = photo.path.split('.').last.toLowerCase();
+              final objectPath = '${user.id}/${orderId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+              await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await file.readAsBytes());
+            }
+            final items=selected.map((p)=>'${p.name} x${cart[p.id]}').join(', ');
+            setState((){orders.insert(0,LocalOrder('ST-${orderId.toString().substring(0,8)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}',orderImages.map((x)=>x.path).toList(),online:true));cart.clear();tab=3;});
+            if(ctx.mounted) Navigator.pop(ctx);
+            if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order sent successfully to the online marketplace.')));
+          } catch(e) {
+            if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order was not sent: $e')));
+          }
         },child:const Text('Place order')))
       ]))))));
   }
