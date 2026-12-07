@@ -37,10 +37,10 @@ class SokoTenaApp extends StatelessWidget {
 
 class Product {
   final String id, name, category, emoji, price, location, description;
-  final String? imagePath;
-  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath});
-  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath};
-  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath']);
+  final String? imagePath, imageUrl;
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath, this.imageUrl});
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl']);
 }
 
 const products = [
@@ -82,6 +82,22 @@ class _HomePageState extends State<HomePage> {
       final decoded = jsonDecode(raw) as List;
       if (mounted) setState(() { myProducts = decoded.map((e)=>Product.fromJson(Map<String,dynamic>.from(e))).toList(); productsLoaded = true; });
     } else if (mounted) { setState(()=>productsLoaded=true); }
+    await _loadOnlineProducts();
+  }
+
+  Future<void> _loadOnlineProducts() async {
+    if (!supabaseReady) return;
+    try {
+      final rows = await Supabase.instance.client.from('products').select().eq('is_active', true).order('created_at', ascending: false);
+      final online = rows.map<Product>((row) => Product(
+        row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
+        (row['price_tzs'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
+        imageUrl: row['image_url'] as String?,
+      )).toList();
+      if (mounted && online.isNotEmpty) setState(() { myProducts = online; });
+    } catch (e) {
+      debugPrint('SokoTena online products: $e');
+    }
   }
 
   Future<void> _saveProducts() async {
@@ -157,6 +173,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _productVisual(Product p) {
     if (p.imagePath != null && File(p.imagePath!).existsSync()) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(p.imagePath!),width:double.infinity,height:double.infinity,fit:BoxFit.cover));
+    if (p.imageUrl != null && p.imageUrl!.isNotEmpty) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)))));
     return Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)));
   }
 
@@ -179,7 +196,7 @@ class _HomePageState extends State<HomePage> {
 
   void _details(Product p) => showModalBottomSheet(context:context,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
     builder:(ctx)=>Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      SizedBox(height:170,width:double.infinity,child:p.imagePath != null && File(p.imagePath!).existsSync() ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(File(p.imagePath!),fit:BoxFit.cover)) : Center(child:Text(p.emoji,style:const TextStyle(fontSize:76)))),const SizedBox(height:12),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      SizedBox(height:170,width:double.infinity,child:p.imagePath != null && File(p.imagePath!).existsSync() ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(File(p.imagePath!),fit:BoxFit.cover)) : p.imageUrl != null && p.imageUrl!.isNotEmpty ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(p.imageUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Center(child:Text(p.emoji,style:const TextStyle(fontSize:76))))) : Center(child:Text(p.emoji,style:const TextStyle(fontSize:76)))),const SizedBox(height:12),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${p.price}  •  ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),const SizedBox(height:12),Text(p.description),
       const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},
         child:const Text('Add to cart')))
@@ -319,14 +336,48 @@ class _HomePageState extends State<HomePage> {
   Widget _account() => Column(children:[
     _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
-    const Padding(padding:EdgeInsets.all(20),child:Text('Customer and seller accounts will be activated when the secure online service is connected.',textAlign:TextAlign.center)),
+    Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your Tanzanian phone number to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.phone ?? ''}',textAlign:TextAlign.center)),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_phoneSignIn,icon:const Icon(Icons.phone_android),label:const Text('Sign in with phone')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:const Text('Sign out')))),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
     const SizedBox(height:12),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:const Text('Add a product')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
-    const Padding(padding:EdgeInsets.all(16),child:Text('Products added here are saved on this phone only. They will become visible to all customers after the online store is connected.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.deepOrange)))
+    const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]);
+
+  Future<void> _phoneSignIn() async {
+    final phone = TextEditingController(text:'+255');
+    final otp = TextEditingController();
+    final form = GlobalKey<FormState>();
+    bool codeSent = false;
+    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      title:Text(codeSent ? 'Enter verification code' : 'Sign in to SokoTena'),
+      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(!codeSent) TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+2557...'),validator:(v)=>v==null||v.trim().length<9?'Enter a valid phone number':null)
+        else TextFormField(controller:otp,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'SMS verification code'),validator:(v)=>v==null||v.trim().length<4?'Enter the code':null),
+        const SizedBox(height:8),const Text('A text message may be sent. Your number must be able to receive SMS.',style:TextStyle(fontSize:11,color:Colors.black54))
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
+        if(!form.currentState!.validate()) return;
+        try {
+          if(!codeSent) {
+            await Supabase.instance.client.auth.signInWithOtp(phone:phone.text.trim());
+            setDialog(()=>codeSent=true);
+          } else {
+            await Supabase.instance.client.auth.verifyOTP(phone:phone.text.trim(),token:otp.text.trim(),type:OtpType.sms);
+            if(ctx.mounted) Navigator.pop(ctx);
+            if(mounted) { await _loadOnlineProducts(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Phone verified. You are signed in.'))); }
+          }
+        } catch(e) {
+          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sign-in failed: $e')));
+        }
+      },child:Text(codeSent?'Verify':'Send code'))]
+    )));
+  }
 
   Future<void> _addProduct() async {
     final name=TextEditingController(), price=TextEditingController(), location=TextEditingController(text:'Dar es Salaam'), description=TextEditingController();
