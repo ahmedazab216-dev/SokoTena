@@ -280,22 +280,33 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     try {
+      // The database creates the order and its items atomically.
+      // A later photo-upload problem must not make the customer retry
+      // and accidentally create a duplicate order.
       final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
         'p_customer_name':name.text.trim(),
         'p_customer_phone':phone.text.trim(),
         'p_delivery_address':address.text.trim(),
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
+
+      var photosUploaded = true;
       for (final photo in orderImages) {
-        final ext = photo.path.split('.').last.toLowerCase();
-        final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
-        await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
+        try {
+          final ext = photo.path.split('.').last.toLowerCase();
+          final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
+        } catch (photoError) {
+          photosUploaded = false;
+          debugPrint('SokoTena order photo upload failed: $photoError');
+        }
       }
+
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
       setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order submitted to SokoTena.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(photosUploaded ? 'Order submitted to SokoTena.' : 'Order submitted successfully, but one or more photos could not be uploaded.'))));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
