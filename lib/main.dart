@@ -297,7 +297,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 order.online ? 'Submitted to the SokoTena marketplace.' : 'Saved on this device only.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
