@@ -11,6 +11,11 @@ drop policy if exists "Customers add items to own orders" on public.order_items;
 -- details). Add a narrowly scoped status RPC in a future migration if needed.
 drop policy if exists "Sellers update orders containing their products" on public.orders;
 
+-- Prevent clients from inserting arbitrary order headers or forged totals.
+-- All order creation must go through place_marketplace_order(), which
+-- recalculates item prices and creates the order + line items atomically.
+drop policy if exists "Customers create own orders" on public.orders;
+
 -- These helpers are used by RLS policies and should not be callable by anon.
 revoke all on function public.user_owns_order(uuid) from public;
 revoke all on function public.seller_has_order(uuid) from public;
