@@ -5,13 +5,13 @@ This project uses Supabase for customer/seller authentication, shared listings, 
 ## 1. Create the project
 Create a Supabase project for SokoTena in the Supabase dashboard. Keep the database password private; the mobile app does not need it.
 
-## 2. Create the database
-Open **SQL Editor**, create a new query, paste the complete contents of `migrations/202612070001_initial_marketplace.sql`, and run it.
+## 2. Create the database (mobile-friendly links)
+Open the [SokoTena Supabase SQL Editor](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/sql/new) while signed in to the project. Open the [complete migration SQL file](https://raw.githubusercontent.com/ahmedazab216-dev/SokoTena/main/supabase/migrations/202612070001_initial_marketplace.sql), copy all of its contents, paste into a new SQL Editor query, and tap **Run**. This is a required one-time activation step; a GitHub APK build cannot execute SQL inside the user's private Supabase project.
 
 The migration creates profiles, products, orders and order items, row-level security policies, product-photo and private order-photo buckets, and a database function that calculates order totals from current database prices.
 
 ## 3. Enable phone sign-in
-In **Authentication → Providers → Phone**, enable Phone. Configure an SMS provider supported by Supabase and verify its sender settings. Test SMS delivery before enabling real customer registration. SMS provider charges may apply.
+In [Supabase Authentication settings](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/auth/providers), enable **Phone**. Configure an SMS provider supported by Supabase and verify its sender settings. Test SMS delivery before enabling real customer registration. SMS provider charges may apply.
 
 The app now includes phone OTP sign-in. Until a supported SMS provider is configured and verified, OTP sign-in will fail and customers cannot submit online orders.
 
