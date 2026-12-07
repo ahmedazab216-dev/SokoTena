@@ -306,7 +306,7 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(photosUploaded ? 'Order submitted to SokoTena.' : 'Order submitted successfully, but one or more photos could not be uploaded.'))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order submitted to SokoTena.' : 'Order submitted successfully, but one or more photos could not be uploaded.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
