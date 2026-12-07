@@ -55,7 +55,8 @@ const products = [
 class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths);
+  final bool online;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
 }
 
 class HomePage extends StatefulWidget {
@@ -240,16 +241,50 @@ class _HomePageState extends State<HomePage> {
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){
-          if(!form.currentState!.validate()) return;
-          final items=myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>'${p.name} x${cart[p.id]}').join(', ');
-          setState((){orders.insert(0,LocalOrder('ST-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}',orderImages.map((x)=>x.path).toList()));cart.clear();tab=3;});
-          Navigator.pop(ctx);
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this device. Seller connection is not active yet.')));
-        },child:const Text('Place order')))
+        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>_submitOrder(ctx,form,name,phone,address,orderImages),child:const Text('Place order')))
       ]))))));
   }
 
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages) async {
+    if (!form.currentState!.validate()) return;
+    if (!supabaseReady) {
+      final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in from Account before placing an online order.')));
+      return;
+    }
+    final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
+    final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
+    if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose products published in the online marketplace.')));
+      return;
+    }
+    try {
+      final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
+        'p_customer_name':name.text.trim(),
+        'p_customer_phone':phone.text.trim(),
+        'p_delivery_address':address.text.trim(),
+        'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
+      });
+      for (final photo in orderImages) {
+        final ext = photo.path.split('.').last.toLowerCase();
+        final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+        await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
+      }
+      final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order submitted to SokoTena.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
+    }
+  }
   Widget _orders() {
     final orderCards = orders.map((order) {
       final photoWidgets = order.imagePaths
@@ -294,8 +329,8 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
               const SizedBox(height: 8),
-              const Text(
-                'Saved on this device — not sent to a seller.',
+              Text(
+                order.online ? 'Submitted to the SokoTena marketplace.' : 'Saved on this device only.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
             ],
