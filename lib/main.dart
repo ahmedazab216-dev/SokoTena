@@ -221,13 +221,88 @@ class _HomePageState extends State<HomePage> {
       ]))))));
   }
 
-  Widget _orders() => Column(children:[
-    _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('My orders',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
-    if(orders.isEmpty) const Expanded(child:Center(child:Text('No orders yet'))),
-    if(orders.isNotEmpty) Expanded(child:ListView(children:orders.map((o)=>Card(margin:const EdgeInsets.fromLTRB(16,4,16,10),child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(o.number,style:const TextStyle(fontWeight:FontWeight.w900,color:green)),Text(o.items),const SizedBox(height:6),Text('TZS ${o.total} • Cash on delivery'),Text('Delivery: ${o.address}'),Text('Contact: ${o.phone}'),if(o.imagePaths.isNotEmpty) Padding(padding:const EdgeInsets.only(top:10),child:Wrap(spacing:8,runSpacing:8,children:o.imagePaths.where((path)=>File(path).existsSync()).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.file(File(path),width:72,height:72,fit:BoxFit.cover))).toList())),const Text('Saved on this device — not sent to a seller.',style:TextStyle(fontSize:11,color:Colors.deepOrange))
-    ]))).toList()))
-  ]);
+  Widget _orders() {
+    final orderCards = orders.map((order) {
+      final photoWidgets = order.imagePaths
+          .where((path) => File(path).existsSync())
+          .map((path) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(path),
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                ),
+              ))
+          .toList();
+
+      return Card(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                order.number,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: green,
+                ),
+              ),
+              Text(order.items),
+              const SizedBox(height: 6),
+              Text('TZS ${order.total} • Cash on delivery'),
+              Text('Delivery: ${order.address}'),
+              Text('Contact: ${order.phone}'),
+              if (photoWidgets.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: photoWidgets,
+                  ),
+                ),
+              const SizedBox(height: 8),
+              const Text(
+                'Saved on this device — not sent to a seller.',
+                style: TextStyle(fontSize: 11, color: Colors.deepOrange),
+              ),
+            ],
+          ),
+        ),
+      );
+    }).toList();
+
+    return Column(
+      children: [
+        _header(),
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'My orders',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: ink,
+              ),
+            ),
+          ),
+        ),
+        if (orders.isEmpty)
+          const Expanded(
+            child: Center(child: Text('No orders yet')),
+          )
+        else
+          Expanded(
+            child: ListView(children: orderCards),
+          ),
+      ],
+    );
+  }
 
   Widget _account() => Column(children:[
     _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
