@@ -241,19 +241,19 @@ class _HomePageState extends State<HomePage> {
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:() async {
-          if(!form.currentState!.validate()) return;
-          if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in from Account before placing an online order.')));
-            return;
-          }
-          final user = Supabase.instance.client.auth.currentUser!;
-          final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
-          final uuidPattern = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}
+        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>_submitOnlineOrder(ctx,form,name,phone,address,orderImages),child:const Text('Place order')))
       ]))))));
   }
 
-  Widget _orders() {
+  Future<void> _submitOnlineOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages) async {
+    if (!form.currentState!.validate()) return;
+    if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please sign in from Account before placing an online order.')));
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser!;
+    final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
+    final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}
     final orderCards = orders.map((order) {
       final photoWidgets = order.imagePaths
           .where((path) => File(path).existsSync())
@@ -403,44 +403,78 @@ class _HomePageState extends State<HomePage> {
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
         if(!form.currentState!.validate()) return;
         final rawPrice=int.parse(price.text.replaceAll(',','').trim());
-        final product=Product('user-\u0024{DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:imagePath);
-        setState(()=>myProducts.insert(0,product));
-        await _saveProducts();
+        final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+        if (supabaseReady && user == null) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a product.')));
+          return;
+        }
+        if (supabaseReady) {
+          try {
+            final profile = await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
+            if (profile == null || !['seller','admin'].contains(profile['role'])) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved for this account.')));
+              return;
+            }
+            String? publicImageUrl;
+            if (imagePath != null) {
+              final file = File(imagePath!);
+              final ext = imagePath!.split('.').last.toLowerCase();
+              final objectPath = user.id + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(objectPath,await file.readAsBytes());
+              publicImageUrl = Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(objectPath);
+            }
+            final row = await Supabase.instance.client.from('products').insert({
+              'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),
+              'price_tzs':rawPrice,'location':location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),
+              'image_url':publicImageUrl,'emoji':emoji,'is_active':true
+            }).select().single();
+            final onlineProduct = Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:row['image_url'] as String?);
+            setState(()=>myProducts.insert(0,onlineProduct));
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product publishing failed: ' + e.toString())));
+            return;
+          }
+        } else {
+          final product=Product('user-' + DateTime.now().microsecondsSinceEpoch.toString(),name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:imagePath);
+          setState(()=>myProducts.insert(0,product));
+          await _saveProducts();
+        }
         if(ctx.mounted) Navigator.pop(ctx);
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Product saved on this phone and added to your shop.')));
+        if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Product published online.':'Product saved on this phone only.')));
       },child:const Text('Save product'))]
     )));
   }
 }
 );
-          if(selected.isEmpty || selected.any((p)=>!uuidPattern.hasMatch(p.id))) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Only products published in the online marketplace can be ordered online.')));
-            return;
-          }
-          try {
-            final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
-              'p_customer_name':name.text.trim(),
-              'p_customer_phone':phone.text.trim(),
-              'p_delivery_address':address.text.trim(),
-              'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
-            });
-            for (final photo in orderImages) {
-              final file = File(photo.path);
-              final ext = photo.path.split('.').last.toLowerCase();
-              final objectPath = '${user.id}/${orderId}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await file.readAsBytes());
-            }
-            final items=selected.map((p)=>'${p.name} x${cart[p.id]}').join(', ');
-            setState((){orders.insert(0,LocalOrder('ST-${orderId.toString().substring(0,8)}',name.text.trim(),phone.text.trim(),address.text.trim(),items,'${money(total)}',orderImages.map((x)=>x.path).toList(),online:true));cart.clear();tab=3;});
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order sent successfully to the online marketplace.')));
-          } catch(e) {
-            if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order was not sent: $e')));
-          }
-        },child:const Text('Place order')))
-      ]))))));
+    if (selected.isEmpty || selected.any((p)=>!uuidPattern.hasMatch(p.id))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Only products published in the online marketplace can be ordered online.')));
+      return;
+    }
+    try {
+      final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
+        'p_customer_name':name.text.trim(),
+        'p_customer_phone':phone.text.trim(),
+        'p_delivery_address':address.text.trim(),
+        'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
+      });
+      for (final photo in orderImages) {
+        final file = File(photo.path);
+        final ext = photo.path.split('.').last.toLowerCase();
+        final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+        await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await file.readAsBytes());
+      }
+      final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setState(() {
+        orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true));
+        cart.clear();
+        tab=3;
+      });
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order submitted to SokoTena.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
+    }
   }
-
   Widget _orders() {
     final orderCards = orders.map((order) {
       final photoWidgets = order.imagePaths
