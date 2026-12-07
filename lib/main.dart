@@ -84,6 +84,7 @@ class _HomePageState extends State<HomePage> {
       if (mounted) setState(() { myProducts = decoded.map((e)=>Product.fromJson(Map<String,dynamic>.from(e))).toList(); productsLoaded = true; });
     } else if (mounted) { setState(()=>productsLoaded=true); }
     await _loadOnlineProducts();
+    await _loadOnlineOrders();
   }
 
   Future<void> _loadOnlineProducts() async {
@@ -95,12 +96,25 @@ class _HomePageState extends State<HomePage> {
         (row['price_tzs'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
         imageUrl: row['image_url'] as String?,
       )).toList();
-      if (mounted && online.isNotEmpty) setState(() { myProducts = online; });
+      if (mounted) setState(() { myProducts = online; });
     } catch (e) {
       debugPrint('SokoTena online products: $e');
     }
   }
 
+  Future<void> _loadOnlineOrders() async {
+    if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) return;
+    try {
+      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false);
+      final loaded = rows.map<LocalOrder>((row) {
+        final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
+      }).toList();
+      if (mounted) setState(() { orders..clear()..addAll(loaded); });
+    } catch (e) {
+      debugPrint('SokoTena online orders: $e');
+    }
+  }
   Future<void> _saveProducts() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
@@ -279,6 +293,7 @@ class _HomePageState extends State<HomePage> {
       }
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
       setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order submitted to SokoTena.')));
     } catch (e) {
@@ -330,7 +345,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               const SizedBox(height: 8),
               Text(
-                order.online ? 'Submitted to the SokoTena marketplace.' : 'Saved on this device only.',
+                order.online ? 'Online marketplace order.' : 'Saved on this phone only.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
             ],
@@ -405,7 +420,7 @@ class _HomePageState extends State<HomePage> {
           } else {
             await Supabase.instance.client.auth.verifyOTP(phone:phone.text.trim(),token:otp.text.trim(),type:OtpType.sms);
             if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Phone verified. You are signed in.'))); }
+            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Phone verified. You are signed in.'))); }
           }
         } catch(e) {
           if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sign-in failed: $e')));
