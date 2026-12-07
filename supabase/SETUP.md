@@ -10,6 +10,10 @@ Open the [SokoTena Supabase SQL Editor](https://supabase.com/dashboard/project/i
 
 The migration creates profiles, products, orders and order items, row-level security policies, product-photo and private order-photo buckets, and a database function that calculates order totals from current database prices.
 
+## 2A. Apply the security hardening migration
+
+After the initial migration, open the [Supabase SQL Editor](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/sql/new) and run the complete contents of [202612070002_security_hardening.sql](https://raw.githubusercontent.com/ahmedazab216-dev/SokoTena/main/supabase/migrations/202612070002_security_hardening.sql). This removes broad seller order-row updates and blocks direct client insertion of order items; order creation remains through the trusted database function.
+
 ## 3. Enable phone sign-in
 In [Supabase Authentication settings](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/auth/providers), enable **Phone**. Configure an SMS provider supported by Supabase and verify its sender settings. Test SMS delivery before enabling real customer registration. SMS provider charges may apply.
 
