@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -35,12 +36,29 @@ class SokoTenaApp extends StatelessWidget {
   );
 }
 
+class ProductVideoPlayer extends StatefulWidget {
+  final String url;
+  const ProductVideoPlayer({super.key,required this.url});
+  @override State<ProductVideoPlayer> createState()=>_ProductVideoPlayerState();
+}
+class _ProductVideoPlayerState extends State<ProductVideoPlayer> {
+  late final VideoPlayerController controller;
+  @override void initState(){super.initState();controller=VideoPlayerController.networkUrl(Uri.parse(widget.url))..initialize().then((_){if(mounted)setState((){});});}
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    const Text('Seller video',style:TextStyle(fontWeight:FontWeight.bold,color:ink)),const SizedBox(height:8),
+    if(!controller.value.isInitialized) const SizedBox(height:160,child:Center(child:CircularProgressIndicator()))
+    else AspectRatio(aspectRatio:controller.value.aspectRatio,child:Stack(alignment:Alignment.center,children:[VideoPlayer(controller),IconButton(onPressed:(){setState(()=>controller.value.isPlaying?controller.pause():controller.play());},icon:Icon(controller.value.isPlaying?Icons.pause_circle:Icons.play_circle,color:Colors.white,size:58))]))
+  ]);
+}
+
 class Product {
   final String id, name, category, emoji, price, location, description;
-  final String? imagePath, imageUrl;
-  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath, this.imageUrl});
-  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl};
-  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl']);
+  final String? imagePath, imageUrl, videoUrl, condition;
+  final List<String> imagePaths, imageUrls;
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath,this.imageUrl,this.videoUrl,this.condition,this.imagePaths=const [],this.imageUrls=const []});
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl,'videoUrl':videoUrl,'condition':condition,'imagePaths':imagePaths,'imageUrls':imageUrls};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl'],videoUrl:j['videoUrl'],condition:j['condition'],imagePaths:List<String>.from(j['imagePaths'] ?? (j['imagePath']==null?[]:[j['imagePath']])),imageUrls:List<String>.from(j['imageUrls'] ?? (j['imageUrl']==null?[]:[j['imageUrl']])));
 }
 
 const products = [
@@ -95,6 +113,8 @@ class _HomePageState extends State<HomePage> {
         row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
         (row['price_tzs'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
         imageUrl: row['image_url'] as String?,
+        imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
+        videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
       )).toList();
       if (mounted) setState(() { myProducts = online; });
     } catch (e) {
@@ -187,9 +207,11 @@ class _HomePageState extends State<HomePage> {
   ]);
 
   Widget _productVisual(Product p) {
-    if (p.imagePath != null && File(p.imagePath!).existsSync()) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(p.imagePath!),width:double.infinity,height:double.infinity,fit:BoxFit.cover));
-    if (p.imageUrl != null && p.imageUrl!.isNotEmpty) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(p.imageUrl!,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)))));
-    return Center(child:Text(p.emoji,style:const TextStyle(fontSize:58)));
+    final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
+    final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
+    if(local.isNotEmpty && File(local.first).existsSync()) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(local.first),width:double.infinity,height:double.infinity,fit:BoxFit.cover));
+    if(remote.isNotEmpty) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(remote.first,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:44))));
+    return const Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Colors.black38));
   }
 
   Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
@@ -209,13 +231,20 @@ class _HomePageState extends State<HomePage> {
       ]))
     ])));
 
-  void _details(Product p) => showModalBottomSheet(context:context,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
-    builder:(ctx)=>Padding(padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      SizedBox(height:170,width:double.infinity,child:p.imagePath != null && File(p.imagePath!).existsSync() ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.file(File(p.imagePath!),fit:BoxFit.cover)) : p.imageUrl != null && p.imageUrl!.isNotEmpty ? ClipRRect(borderRadius:BorderRadius.circular(16),child:Image.network(p.imageUrl!,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Center(child:Text(p.emoji,style:const TextStyle(fontSize:76))))) : Center(child:Text(p.emoji,style:const TextStyle(fontSize:76)))),const SizedBox(height:12),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
-      Text('TZS ${p.price}  •  ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),const SizedBox(height:12),Text(p.description),
-      const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},
-        child:const Text('Add to cart')))
-    ])));
+  void _details(Product p) => showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+    builder:(ctx)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty || p.imagePath!=null || p.imageUrl!=null)
+        SizedBox(height:230,child:PageView(children:[
+          ...((p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!])).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity)))),
+          ...((p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!])).map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45)))))),
+        ])),
+      const SizedBox(height:14),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      Text('TZS ${p.price} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+      if(p.condition!=null) Padding(padding:const EdgeInsets.only(top:8),child:Chip(label:Text(p.condition!))),
+      const SizedBox(height:12),Text(p.description),
+      if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
+      const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
+    ]))));
 
   Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
@@ -453,65 +482,60 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _addProduct() async {
-    final name=TextEditingController(), price=TextEditingController(), location=TextEditingController(text:'Dar es Salaam'), description=TextEditingController();
-    String category='Groceries', emoji='🛍️';
-    String? imagePath;
-    final picker=ImagePicker();
-    final form=GlobalKey<FormState>();
+    final name=TextEditingController(),price=TextEditingController(),location=TextEditingController(text:'Dar es Salaam'),description=TextEditingController();
+    String category='Electronics',condition='Used - Good condition';
+    final photos=<XFile>[]; XFile? video;
+    final picker=ImagePicker(); final form=GlobalKey<FormState>();
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:const Text('Add a product'),
+      title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickImage(source:ImageSource.gallery,imageQuality:82,maxWidth:1600); if(picked!=null) { final savedPath=await _persistPickedImage(picked); setDialog(()=>imagePath=savedPath); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:const Text('Choose product photo')),
-        if(imagePath!=null) Padding(padding:const EdgeInsets.only(bottom:10),child:ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.file(File(imagePath!),height:120,width:double.infinity,fit:BoxFit.cover))),
-        TextFormField(controller:name,decoration:const InputDecoration(labelText:'Product name'),validator:(v)=>v==null||v.trim().isEmpty?'Enter product name':null),
-        TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter a valid price':null),
+        OutlinedButton.icon(onPressed:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty)setDialog(()=>photos.addAll(files.take(10-photos.length)));},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:()=>setDialog(()=>photos.removeAt(i)),child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
+        OutlinedButton.icon(onPressed:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
+        if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
+        TextFormField(controller:name,decoration:const InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
-        TextFormField(controller:description,decoration:const InputDecoration(labelText:'Description')),
-        const SizedBox(height:10),DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Groceries','Electronics','Fashion','Home'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Groceries')),
-        const SizedBox(height:10),DropdownButtonFormField<String>(value:emoji,decoration:const InputDecoration(labelText:'Product icon'),items:['🛍️','🍅','🍌','🥑','📱','🎧','👕','👟','🪑','🥤'].map((v)=>DropdownMenuItem(value:v,child:Text(v,style:const TextStyle(fontSize:22)))).toList(),onChanged:(v)=>setDialog(()=>emoji=v??'🛍️')),
+        TextFormField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
+        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:const InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
+        DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Electronics','Vehicles','Furniture','Home appliances','Fashion','Phones','Other'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Other')),
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
-        if(!form.currentState!.validate()) return;
-        final rawPrice=int.parse(price.text.replaceAll(',','').trim());
-        final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
-        if (supabaseReady && user == null) {
-          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a product.')));
-          return;
-        }
-        if (supabaseReady) {
-          try {
-            final profile = await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if (profile == null || !['seller','admin'].contains(profile['role'])) {
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved for this account.')));
-              return;
+        if(!form.currentState!.validate())return;
+        if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+        final amount=int.parse(price.text.replaceAll(',','').trim());
+        final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
+        if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
+        if(supabaseReady){
+          try{
+            final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
+            if(profile==null||!['seller','admin'].contains(profile['role'])){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));return;}
+            final urls=<String>[];
+            for(final photo in photos){
+              final ext=photo.path.split('.').last.toLowerCase();
+              final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes());
+              urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
             }
-            String? publicImageUrl;
-            if (imagePath != null) {
-              final file = File(imagePath!);
-              final ext = imagePath!.split('.').last.toLowerCase();
-              final objectPath = user.id + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(objectPath,await file.readAsBytes());
-              publicImageUrl = Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(objectPath);
+            String? videoUrl;
+            if(video!=null){
+              final ext=video!.path.split('.').last.toLowerCase();
+              final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
+              videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
             }
-            final row = await Supabase.instance.client.from('products').insert({
-              'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),
-              'price_tzs':rawPrice,'location':location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),
-              'image_url':publicImageUrl,'emoji':emoji,'is_active':true
-            }).select().single();
-            final onlineProduct = Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:row['image_url'] as String?);
-            setState(()=>myProducts.insert(0,onlineProduct));
-          } catch (e) {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Product publishing failed: ' + e.toString())));
-            return;
-          }
-        } else {
-          final product=Product('user-' + DateTime.now().microsecondsSinceEpoch.toString(),name.text.trim(),category,emoji,rawPrice.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:imagePath);
-          setState(()=>myProducts.insert(0,product));
-          await _saveProducts();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'location':location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
+            setState(()=>myProducts.insert(0,product));
+          }catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));return;}
+        }else{
+          final paths=await Future.wait(photos.map(_persistPickedImage));
+          final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
+          setState(()=>myProducts.insert(0,product));await _saveProducts();
         }
-        if(ctx.mounted) Navigator.pop(ctx);
-        if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Product published online.':'Product saved on this phone only.')));
-      },child:const Text('Save product'))]
+        if(ctx.mounted)Navigator.pop(ctx);
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
+      },child:const Text('Publish listing'))]
     )));
   }
 }
