@@ -190,8 +190,16 @@ create policy "Public can view SokoTena product photos" on storage.objects
   for select using (bucket_id = 'sokotena-products');
 
 drop policy if exists "Authenticated users upload SokoTena product photos" on storage.objects;
-create policy "Authenticated users upload SokoTena product photos" on storage.objects
-  for insert to authenticated with check (bucket_id = 'sokotena-products');
+drop policy if exists "Sellers upload own SokoTena product photos" on storage.objects;
+create policy "Sellers upload own SokoTena product photos" on storage.objects
+  for insert to authenticated with check (
+    bucket_id = 'sokotena-products'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role in ('seller','admin')
+    )
+  );
 
 
 -- Create an order and its line items atomically. Prices are read from the
@@ -290,9 +298,13 @@ create policy "Customers upload own order photos" on storage.objects
   );
 
 drop policy if exists "Customers read own order photos" on storage.objects;
-create policy "Customers read own order photos" on storage.objects
+drop policy if exists "Customers and relevant sellers read order photos" on storage.objects;
+create policy "Customers and relevant sellers read order photos" on storage.objects
   for select to authenticated
   using (
     bucket_id = 'sokotena-order-photos'
-    and (storage.foldername(name))[1] = (select auth.uid())::text
+    and (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      or public.seller_has_order(((storage.foldername(name))[2])::uuid)
+    )
   );
