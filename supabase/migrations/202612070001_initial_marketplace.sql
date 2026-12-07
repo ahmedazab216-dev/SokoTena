@@ -94,12 +94,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.orders o
     where o.id = order_uuid and o.customer_id = auth.uid()
   );
-$;
+$$;
 
 create or replace function public.seller_has_order(order_uuid uuid)
 returns boolean
@@ -107,12 +107,12 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1 from public.order_items oi
     where oi.order_id = order_uuid and oi.seller_id = auth.uid()
   );
-$;
+$$;
 
 alter table public.profiles enable row level security;
 alter table public.products enable row level security;
