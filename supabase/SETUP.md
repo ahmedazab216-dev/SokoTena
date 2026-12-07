@@ -12,7 +12,11 @@ The migration creates profiles, products, orders and order items, row-level secu
 
 ## 2A. Apply the security hardening migration
 
-After the initial migration, open the [Supabase SQL Editor](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/sql/new) and run the complete contents of [202612070002_security_hardening.sql](https://raw.githubusercontent.com/ahmedazab216-dev/SokoTena/main/supabase/migrations/202612070002_security_hardening.sql). This removes broad seller order-row updates and blocks direct client insertion of order items; order creation remains through the trusted database function.
+After the initial migration, open the [Supabase SQL Editor](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/sql/new) and run the complete contents of [202612070002_security_hardening.sql](https://raw.githubusercontent.com/ahmedazab216-dev/SokoTena/main/supabase/migrations/202612070002_security_hardening.sql). This removes broad seller order-row updates and blocks direct client insertion of both order headers and order items; all order creation remains through the trusted database function.
+
+## 2B. Enable multiple listing photos and videos
+
+After migrations 001 and 002, run the complete contents of [202612070003_listing_media.sql](https://raw.githubusercontent.com/ahmedazab216-dev/SokoTena/main/supabase/migrations/202612070003_listing_media.sql) in the same SQL Editor. This adds the listing photo array, optional video URL, item condition, and the Storage size/type limits used by the current listing screen.
 
 ## 3. Enable email sign-in
 In [Supabase Authentication settings](https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/auth/providers), make sure **Email** sign-in is enabled. The Android app now uses email address + password; it no longer sends SMS codes and does not require Twilio.
@@ -39,4 +43,4 @@ In **Project Settings → API**, copy the Project URL and anon/publishable publi
 The Flutter app accepts `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_ANON_KEY=...`.
 
 ## Current status
-The Flutter app now contains Supabase email/password sign-in and account creation, shared product loading, seller-only product publishing with product-photo upload, and online cash-on-delivery order submission with private order-photo uploads. These online features remain inactive until the SQL migrations are run in the real Supabase project and Email Auth is enabled. The Android build receives the Project URL and public publishable key from the GitHub Actions workflow. Payment gateways and delivery integrations are separate later steps.
+The Flutter app now contains Supabase email/password sign-in and account creation, shared product loading, seller-only product publishing with product-photo upload, and online cash-on-delivery order submission with private order-photo uploads. These online features remain inactive until migrations 001, 002 and 003 have been run in the real Supabase project and Email Auth is enabled. The Android build receives the Project URL and public publishable key from the GitHub Actions workflow. Payment gateways and delivery integrations are separate later steps.
