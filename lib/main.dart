@@ -397,11 +397,11 @@ class _HomePageState extends State<HomePage> {
   Widget _account() => Column(children:[
     _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
-    Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your Tanzanian phone number to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.phone ?? ''}',textAlign:TextAlign.center)),
+    Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_phoneSignIn,icon:const Icon(Icons.phone_android),label:const Text('Sign in with phone')))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:const Text('Sign in with email')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:const Text('Sign out')))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:const Text('Sign out'))),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
     const SizedBox(height:12),
@@ -410,33 +410,45 @@ class _HomePageState extends State<HomePage> {
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]);
 
-  Future<void> _phoneSignIn() async {
-    final phone = TextEditingController(text:'+255');
-    final otp = TextEditingController();
+  Future<void> _emailSignIn() async {
+    final email = TextEditingController();
+    final password = TextEditingController();
     final form = GlobalKey<FormState>();
-    bool codeSent = false;
+    bool createAccount = false;
+    bool busy = false;
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:Text(codeSent ? 'Enter verification code' : 'Sign in to SokoTena'),
+      title:Text(createAccount ? 'Create your SokoTena account' : 'Sign in to SokoTena'),
       content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        if(!codeSent) TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+2557...'),validator:(v)=>v==null||v.trim().length<9?'Enter a valid phone number':null)
-        else TextFormField(controller:otp,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'SMS verification code'),validator:(v)=>v==null||v.trim().length<4?'Enter the code':null),
-        const SizedBox(height:8),const Text('A text message may be sent. Your number must be able to receive SMS.',style:TextStyle(fontSize:11,color:Colors.black54))
+        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
+        const SizedBox(height:12),
+        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:const InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
+        const SizedBox(height:10),
+        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoTena? Create an account'))
       ])),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
+      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:busy?null:() async {
         if(!form.currentState!.validate()) return;
+        setDialog(()=>busy=true);
         try {
-          if(!codeSent) {
-            await Supabase.instance.client.auth.signInWithOtp(phone:phone.text.trim());
-            setDialog(()=>codeSent=true);
-          } else {
-            await Supabase.instance.client.auth.verifyOTP(phone:phone.text.trim(),token:otp.text.trim(),type:OtpType.sms);
+          if(createAccount) {
+            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text);
             if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Phone verified. You are signed in.'))); }
+            if(mounted) {
+              await _loadOnlineProducts();
+              await _loadOnlineOrders();
+              setState((){});
+              final needsEmailConfirmation = response.session == null;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoTena account has been created and you are signed in.')));
+            }
+          } else {
+            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
+            if(ctx.mounted) Navigator.pop(ctx);
+            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoTena.'))); }
           }
         } catch(e) {
-          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Sign-in failed: $e')));
+          setDialog(()=>busy=false);
+          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account sign-in failed: $e')));
         }
-      },child:Text(codeSent?'Verify':'Send code'))]
+      },child:Text(busy?'Please wait...':createAccount?'Create account':'Sign in'))]
     )));
   }
 
