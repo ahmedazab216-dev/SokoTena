@@ -13,7 +13,21 @@ The migration creates profiles, products, orders and order items, row-level secu
 ## 3. Enable phone sign-in
 In **Authentication → Providers → Phone**, enable Phone. Configure an SMS provider supported by Supabase and verify its sender settings. Test SMS delivery before enabling real customer registration. SMS provider charges may apply.
 
+The app now includes phone OTP sign-in. Until a supported SMS provider is configured and verified, OTP sign-in will fail and customers cannot submit online orders.
+
 New sign-ups receive the customer role by default. Seller/admin roles must be assigned by the company through a trusted administrative process. A public mobile client must never promote its own account.
+
+After the owner has signed in once, approve the company's seller account from the Supabase SQL Editor using the owner's exact phone number in international format:
+
+```sql
+update public.profiles p
+set role = 'seller'
+from auth.users u
+where p.id = u.id
+  and u.phone = '+255XXXXXXXXX';
+```
+
+Replace the example number with the verified company phone number. Do not grant `admin` to ordinary sellers.
 
 ## 4. App connection values
 In **Project Settings → API**, copy the Project URL and anon/publishable public key. These are intended for the mobile client. Never put the database password, service_role key, or secret API keys in the app or GitHub source.
@@ -21,4 +35,4 @@ In **Project Settings → API**, copy the Project URL and anon/publishable publi
 The Flutter app accepts `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPABASE_ANON_KEY=...`.
 
 ## Current status
-The database migration and Flutter connection foundation are prepared in GitHub, but they are not active until the migration is run in a real Supabase project and its Project URL/public key are supplied to the Android build. Phone OTP requires SMS provider setup. Payment gateways and delivery integrations are separate later steps.
+The Flutter app now contains Supabase phone OTP sign-in, shared product loading, seller-only product publishing with product-photo upload, and online cash-on-delivery order submission with private order-photo uploads. These online features remain inactive until the SQL migration is run in the real Supabase project and Phone Auth plus an SMS provider are configured. The Android build receives the Project URL and public publishable key from the GitHub Actions workflow. Payment gateways and delivery integrations are separate later steps.
