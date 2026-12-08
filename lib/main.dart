@@ -458,120 +458,21 @@ class _HomePageState extends State<HomePage> {
         if(withApiKey) request.headers.set('apikey',supabaseAnonKey);
         final response=await request.close().timeout(const Duration(seconds:15));
         final body=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:8));
-        results.add('$label: HTTP ${response.statusCode}\\nIP: $ips\\nResponse: ${body.length>250?body.substring(0,250):body}');
+        results.add('$label: HTTP \${response.statusCode}\nIP: $ips\nResponse: \${body.length>250?body.substring(0,250):body}');
       } catch(e) {
-        results.add('$label: FAILED\\n${e.runtimeType}: $e');
+        results.add('$label: FAILED\n\${e.runtimeType}: $e');
       }
     }
     await check('General internet (example.com)',Uri.parse('https://example.com'));
     await check('Supabase server root',Uri.parse(supabaseUrl));
-    await check('Supabase Auth service + public API key',Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+  Future<void> _emailSignIn() async {
-    final email = TextEditingController();
-    final password = TextEditingController();
-    final form = GlobalKey<FormState>();
-    bool createAccount = false;
-    bool busy = false;
-    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:Text(createAccount ? 'Create your SokoTena account' : 'Sign in to SokoTena'),
-      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
-        const SizedBox(height:12),
-        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:const InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
-        const SizedBox(height:10),
-        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoTena? Create an account'))
-      ])),
-      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:busy?null:() async {
-        if(!form.currentState!.validate()) return;
-        setDialog(()=>busy=true);
-        try {
-          if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text);
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) {
-              await _loadOnlineProducts();
-              await _loadOnlineOrders();
-              setState((){});
-              final needsEmailConfirmation = response.session == null;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoTena account has been created and you are signed in.')));
-            }
-          } else {
-            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoTena.'))); }
-          }
-        } catch(e) {
-          setDialog(()=>busy=false);
-          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account sign-in failed: $e')));
-        }
-      },child:Text(busy?'Please wait...':createAccount?'Create account':'Sign in'))]
-    )));
-  }
-
-  Future<void> _addProduct() async {
-    final name=TextEditingController(),price=TextEditingController(),location=TextEditingController(text:'Dar es Salaam'),description=TextEditingController();
-    String category='Electronics',condition='Used - Good condition';
-    final photos=<XFile>[]; XFile? video;
-    final picker=ImagePicker(); final form=GlobalKey<FormState>();
-    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:const Text('Create a used-item listing'),
-      content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        OutlinedButton.icon(onPressed:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty)setDialog(()=>photos.addAll(files.take(10-photos.length)));},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
-        if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:()=>setDialog(()=>photos.removeAt(i)),child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
-        OutlinedButton.icon(onPressed:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
-        if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
-        TextFormField(controller:name,decoration:const InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
-        TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
-        TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
-        TextFormField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
-        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:const InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
-        DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Electronics','Vehicles','Furniture','Home appliances','Fashion','Phones','Other'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Other')),
-      ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
-        if(!form.currentState!.validate())return;
-        if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
-        final amount=int.parse(price.text.replaceAll(',','').trim());
-        final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
-        if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
-        if(supabaseReady){
-          try{
-            final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if(profile==null||!['seller','admin'].contains(profile['role'])){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));return;}
-            final urls=<String>[];
-            for(final photo in photos){
-              final ext=photo.path.split('.').last.toLowerCase();
-              final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes());
-              urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
-            }
-            String? videoUrl;
-            if(video!=null){
-              final ext=video!.path.split('.').last.toLowerCase();
-              final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
-              videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
-            }
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'location':location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
-            setState(()=>myProducts.insert(0,product));
-          }catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));return;}
-        }else{
-          final paths=await Future.wait(photos.map(_persistPickedImage));
-          final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
-          setState(()=>myProducts.insert(0,product));await _saveProducts();
-        }
-        if(ctx.mounted)Navigator.pop(ctx);
-        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
-      },child:const Text('Publish listing'))]
-    )));
-  }
-}
-), '')}/auth/v1/settings'),withApiKey:true);
+    final authSettingsUri=Uri.parse(supabaseUrl.replaceFirst(RegExp(r'/+$'), '') + '/auth/v1/settings');
+    await check('Supabase Auth service + public API key',authSettingsUri,withApiKey:true);
     client.close(force:true);
     if(!mounted) return;
     Navigator.of(context,rootNavigator:true).pop();
     await showDialog(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('SokoTena connection test'),
-      content:SingleChildScrollView(child:SelectableText(results.join('\\n\\n'))),
+      content:SingleChildScrollView(child:SelectableText(results.join('\n\n'))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))],
     ));
   }
