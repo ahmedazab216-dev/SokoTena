@@ -424,7 +424,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _account() => Column(children:[
-    _header(),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
+    _header(),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:const Text('Test server connection')))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
     Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
@@ -438,6 +439,40 @@ class _HomePageState extends State<HomePage> {
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]);
+
+  Future<void> _testServerConnection() async {
+    if (supabaseUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase URL is missing from this build.')));
+      return;
+    }
+    showDialog(context:context,barrierDismissible:false,builder:(ctx)=>const AlertDialog(
+      content:Row(children:[CircularProgressIndicator(),SizedBox(width:16),Expanded(child:Text('Testing phone internet and SokoTena server...'))]),
+    ));
+    final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
+    final results=<String>[];
+    Future<void> check(String label, Uri uri) async {
+      try {
+        final addresses=await InternetAddress.lookup(uri.host).timeout(const Duration(seconds:12));
+        final ips=addresses.map((a)=>a.address).join(', ');
+        final request=await client.getUrl(uri).timeout(const Duration(seconds:12));
+        final response=await request.close().timeout(const Duration(seconds:15));
+        final body=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:8));
+        results.add('$label: CONNECTED\\nIP: $ips\\nHTTPS status: ${response.statusCode}\\nResponse: ${body.length>100?body.substring(0,100):body}');
+      } catch(e) {
+        results.add('$label: FAILED\\n${e.runtimeType}: $e');
+      }
+    }
+    await check('General internet (example.com)',Uri.parse('https://example.com'));
+    await check('SokoTena Supabase',Uri.parse(supabaseUrl));
+    client.close(force:true);
+    if(!mounted) return;
+    Navigator.of(context,rootNavigator:true).pop();
+    await showDialog(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('SokoTena connection test'),
+      content:SingleChildScrollView(child:SelectableText(results.join('\\n\\n'))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))],
+    ));
+  }
 
   Future<void> _emailSignIn() async {
     final email = TextEditingController();
