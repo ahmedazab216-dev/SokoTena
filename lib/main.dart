@@ -458,9 +458,9 @@ class _HomePageState extends State<HomePage> {
         if(withApiKey) request.headers.set('apikey',supabaseAnonKey);
         final response=await request.close().timeout(const Duration(seconds:15));
         final body=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:8));
-        results.add('$label: HTTP \${response.statusCode}\nIP: $ips\nResponse: \${body.length>250?body.substring(0,250):body}');
+        results.add('$label: HTTP ${response.statusCode}\nIP: $ips\nResponse: ${body.length>250?body.substring(0,250):body}');
       } catch(e) {
-        results.add('$label: FAILED\n\${e.runtimeType}: $e');
+        results.add('$label: FAILED\n${e.runtimeType}: $e');
       }
     }
     await check('General internet (example.com)',Uri.parse('https://example.com'));
