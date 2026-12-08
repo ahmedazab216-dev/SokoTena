@@ -24,6 +24,10 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sokotena
+      - name: Ensure Android network permission
+        run: |
+          grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+          grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
       - name: Install dependencies
         run: flutter pub get
       - name: Build release APK
