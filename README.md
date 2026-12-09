@@ -1,23 +1,43 @@
-# SokoTena Android MVP source
+# SokoTena Android marketplace
 
-Flutter marketplace MVP for Tanzania, owned by AUTOMAN BEY COMPANY LIMITED.
+SokoTena is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY LIMITED**. The current app is an MVP connected to a Supabase backend when built with the configured public Supabase URL and publishable key.
 
-## Included in this MVP
-- Flutter mobile UI for Android.
-- English, Kiswahili, French and Arabic UI translations.
-- Arabic right-to-left layout.
-- Demo listings, search, category shortcuts, saved items and add-listing form.
-- Direct Deal / planned In-app Checkout explanation.
+## Current app capabilities
 
-## Build the APK using GitHub Actions
-1. Create a GitHub repository and upload the contents of this folder.
-2. Open the repository's **Actions** tab.
-3. Run **Build SokoTena Android APK** (or push to `main`).
-4. When it completes, download the artifact named **SokoTena-Android-APK**.
-5. Extract it; it contains `app-release.apk`. Transfer it to your Android phone and install it.
+- Android app identity: `com.automanbey.sokotena`.
+- English, Kiswahili, French and Arabic interface options.
+- Marketplace browsing, search, categories, saved items and shopping cart.
+- Email/password account creation and sign-in through Supabase Auth.
+- Online product listing and order retrieval through Supabase.
+- Listing form supports up to 10 photos and an optional video up to 60 seconds.
+- Listing publication requires an authenticated account with an approved `seller` or `admin` profile role.
+- Orders use the database order-placement function and currently show **cash on delivery**; no live card/mobile-money payment gateway is integrated.
+- Product and order media use Supabase Storage.
 
-## Build status
-The APK has NOT been built in this workspace because Flutter SDK and Android SDK are not installed here. The included workflow can build it on GitHub Actions, but an APK only exists after that workflow succeeds.
+## Build with GitHub Actions
 
-## Not production-ready yet
-No backend/database, cloud image storage, real registration/OTP, live chat, payment provider, escrow, delivery partner, tracking, or admin/moderation dashboard is connected. Demo listings are local sample data only. Tanzanian legal and provider approvals must be completed before processing real payments.
+1. Open the repository's **Actions** tab.
+2. Run **Build SokoTena Android APK and AAB**, or push a change to `main`.
+3. Download the `SokoTena-Android-APK` artifact and extract `app-release.apk` for Android device testing.
+4. The AAB artifact is a review/test build until persistent release signing is configured. Do not upload a temporary/debug-signed AAB to Google Play.
+
+The workflow runs `flutter test`, verifies the Android application ID and namespace, and builds both APK and AAB. Its build number is derived from the GitHub Actions run number.
+
+## Release signing is required before Google Play
+
+Until all four GitHub Actions repository secrets are configured, the workflow uses a temporary signing key for device testing only:
+
+- `ANDROID_KEYSTORE_BASE64`
+- `ANDROID_KEYSTORE_PASSWORD`
+- `ANDROID_KEY_ALIAS`
+- `ANDROID_KEY_PASSWORD`
+
+See [Android release signing setup](docs/ANDROID_SIGNING_SETUP.md). Keep the keystore and passwords private and backed up. The same persistent signing key must be used for future updates.
+
+## Backend and production limitations
+
+The app uses the configured Supabase project for authentication, product data, order data and media storage. A successful build does **not** prove that production authentication, database policies, storage policies, seller approval, or order processing have been verified against live accounts. These need an end-to-end test.
+
+The current checkout supports cash on delivery only. A mobile-money/card payment provider, escrow, delivery partner integration, live chat, customer-facing seller approval flow, and full admin/moderation dashboard are not yet implemented. Legal, payment-provider and operational approvals must be completed before processing real payments.
+
+The CI workflow does not apply database migrations or change the Supabase database.
