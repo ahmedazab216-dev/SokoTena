@@ -17,11 +17,11 @@ Future<void> main() async {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
   }
-  runApp(const SokoTenaApp());
+  runApp(const SokoLinkApp());
 }
 
 const ink = Color(0xFF102544);
-const green = Color(0xFF1769E0); // SokoTena primary cobalt blue
+const green = Color(0xFF1769E0); // SokoLink primary cobalt blue
 const flagBlue = Color(0xFF0EA5E9); // bright blue accent
 const flagYellow = Color(0xFFF2C66D); // restrained champagne accent
 const gold = Color(0xFFD6AD62);
@@ -99,11 +99,11 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) =>
       oldDelegate.style != style;
 }
-class SokoTenaApp extends StatelessWidget {
-  const SokoTenaApp({super.key});
+class SokoLinkApp extends StatelessWidget {
+  const SokoLinkApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'SokoTena',
+    title: 'SokoLink',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(
       useMaterial3: true,
@@ -228,8 +228,8 @@ class _HomePageState extends State<HomePage> {
   String tr(String key) {
     const words={
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
-      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOTENA':{'ar':'أهلاً بك في سوكوتينا','sw':'KARIBU SOKOTENA','fr':'BIENVENUE CHEZ SOKOTENA'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoTena':{'ar':'أهلاً بك في سوكوتينا','sw':'Karibu SokoTena','fr':'Bienvenue sur SokoTena'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic Tanzania':{'ar':'ألوان تنزانيا الكلاسيكية','sw':'Rangi za Tanzania','fr':'Tanzanie classique'},'Green & Blue':{'ar':'الأخضر والأزرق','sw':'Kijani na bluu','fr':'Vert et bleu'},'Soft Gradient':{'ar':'تدرج هادئ','sw':'Mchanganyiko laini','fr':'Dégradé doux'}
+      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic Tanzania':{'ar':'ألوان تنزانيا الكلاسيكية','sw':'Rangi za Tanzania','fr':'Tanzanie classique'},'Green & Blue':{'ar':'الأخضر والأزرق','sw':'Kijani na bluu','fr':'Vert et bleu'},'Soft Gradient':{'ar':'تدرج هادئ','sw':'Mchanganyiko laini','fr':'Dégradé doux'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -301,11 +301,11 @@ class _HomePageState extends State<HomePage> {
           });
           return;
         } catch (legacyError) {
-          debugPrint('SokoTena legacy Tanzania products: $legacyError');
+          debugPrint('SokoLink legacy Tanzania products: $legacyError');
         }
       }
       if (mounted) setState(() => loadingMoreProducts = false);
-      debugPrint('SokoTena online products: $e');
+      debugPrint('SokoLink online products: $e');
     }
   }
 
@@ -319,7 +319,7 @@ class _HomePageState extends State<HomePage> {
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) {
-      debugPrint('SokoTena online orders: $e');
+      debugPrint('SokoLink online orders: $e');
     }
   }
   Future<void> _saveProducts() async {
@@ -450,7 +450,7 @@ class _HomePageState extends State<HomePage> {
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('SokoTena', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
+        const Text('SokoLink', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
         Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
       ])),
       Container(
@@ -472,7 +472,7 @@ class _HomePageState extends State<HomePage> {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
       decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF123B78),Color(0xFF1769E0),Color(0xFF0EA5E9)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
       child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('WELCOME TO SOKOTENA'),style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)), 
+        Text(tr('WELCOME TO SOKOLINK'),style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)), 
         const SizedBox(height:12),const Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
         const SizedBox(height:8),const Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
       ])),const Text('🛍️',style:TextStyle(fontSize:65))])))),
@@ -644,7 +644,7 @@ class _HomePageState extends State<HomePage> {
           await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
         } catch (photoError) {
           photosUploaded = false;
-          debugPrint('SokoTena order photo upload failed: $photoError');
+          debugPrint('SokoLink order photo upload failed: $photoError');
         }
       }
 
@@ -652,7 +652,7 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order submitted to SokoTena.' : 'Order submitted successfully, but one or more photos could not be uploaded.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order submitted to SokoLink.' : 'Order submitted successfully, but one or more photos could not be uploaded.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
@@ -743,7 +743,7 @@ class _HomePageState extends State<HomePage> {
   Widget _account() => SingleChildScrollView(child: Column(children:[
     _header(),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:Text(tr('Test server connection'))))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
-    const SizedBox(height:12),Text(tr('Welcome to SokoTena'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
+    const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
     Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
@@ -781,11 +781,11 @@ class _HomePageState extends State<HomePage> {
     final area = TextEditingController();
     final form = GlobalKey<FormState>();
     await showDialog(context: context, builder: (dialogContext) => AlertDialog(
-      title: const Text('Become a SokoTena seller'),
+      title: const Text('Become a SokoLink seller'),
       content: Form(key: form, child: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Send your details. The SokoTena team will review your request before seller access is granted.'),
+          const Text('Send your details. The SokoLink team will review your request before seller access is granted.'),
           const SizedBox(height: 12),
           TextFormField(controller: business, decoration: const InputDecoration(labelText: 'Name / business name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your name or business name' : null),
           TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone'), validator: (v) => v == null || v.trim().length < 8 ? 'Enter a valid phone number' : null),
@@ -852,7 +852,7 @@ class _HomePageState extends State<HomePage> {
     if(!mounted) return;
     Navigator.of(context,rootNavigator:true).pop();
     await showDialog(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('SokoTena connection test'),
+      title:const Text('SokoLink connection test'),
       content:SingleChildScrollView(child:SelectableText(results.join('\n\n'))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))],
     ));
@@ -865,13 +865,13 @@ class _HomePageState extends State<HomePage> {
     bool createAccount = false;
     bool busy = false;
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:Text(createAccount ? 'Create your SokoTena account' : 'Sign in to SokoTena'),
+      title:Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
       content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
         TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
         const SizedBox(height:12),
         TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:const InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
         const SizedBox(height:10),
-        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoTena? Create an account'))
+        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoLink? Create an account'))
       ])),
       actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:busy?null:() async {
         if(!form.currentState!.validate()) return;
@@ -885,12 +885,12 @@ class _HomePageState extends State<HomePage> {
               await _loadOnlineOrders();
               setState((){});
               final needsEmailConfirmation = response.session == null;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoTena account has been created and you are signed in.')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoLink account has been created and you are signed in.')));
             }
           } else {
             await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
             if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoTena.'))); }
+            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
           }
         } catch(e) {
           setDialog(()=>busy=false);
