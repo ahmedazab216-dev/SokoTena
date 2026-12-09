@@ -455,28 +455,66 @@ class _HomePageState extends State<HomePage> {
       ]),
   );
 
-  Widget _header() => Padding(padding:const EdgeInsets.fromLTRB(20,16,20,12),child:Row(children:[
-    Container(
-      width:52,height:52,
-      decoration:BoxDecoration(
-        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[green,flagBlue,Color(0xFF075985)]),
-        borderRadius:BorderRadius.circular(17),
-        border:Border.all(color:flagYellow,width:2),
-        boxShadow:[BoxShadow(color:ink.withOpacity(.20),blurRadius:11,offset:const Offset(0,4))]
+  Widget _header() => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+    child: Row(children: [
+      Container(
+        width: 52, height: 52,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [green, flagBlue, Color(0xFF075985)]),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: flagYellow, width: 2),
+          boxShadow: [BoxShadow(color: ink.withOpacity(.20), blurRadius: 11, offset: const Offset(0, 4))],
+        ),
+        child: Stack(alignment: Alignment.center, children: [
+          const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 31),
+          Positioned(bottom: 7, left: 8, child: Container(width: 10, height: 4, decoration: BoxDecoration(color: flagYellow, borderRadius: BorderRadius.circular(3)))),
+          Positioned(bottom: 7, right: 8, child: Container(width: 10, height: 4, decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(3)))),
+        ]),
       ),
-      child:Stack(alignment:Alignment.center,children:[
-        const Icon(Icons.shopping_bag_rounded,color:Colors.white,size:31),
-        Positioned(bottom:7,left:8,child:Container(width:10,height:4,decoration:BoxDecoration(color:flagYellow,borderRadius:BorderRadius.circular(3)))),
-        Positioned(bottom:7,right:8,child:Container(width:10,height:4,decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(3)))),
-      ])
-    ),
-    const SizedBox(width:11),
-    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
-      Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
-    ])),
-    TextButton.icon(onPressed:_chooseCountry,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),backgroundColor:Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),foregroundColor:green),icon:const Icon(Icons.public,size:19),label:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(width:3),const Icon(Icons.keyboard_arrow_down,size:18)]))
-  ]));
+      const SizedBox(width: 11),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('SokoTena', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
+        Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      ])),
+      const SizedBox(width: 6),
+      Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('COUNTRY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.black54, letterSpacing: .7)),
+        const SizedBox(height: 5),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          _countryChoice('TZ', '🇹🇿', 'TZ'),
+          const SizedBox(width: 5),
+          _countryChoice('KE', '🇰🇪', 'KE'),
+        ]),
+      ]),
+    ]),
+  );
+
+  Widget _countryChoice(String code, String flag, String label) {
+    final selected = countryCode == code;
+    return InkWell(
+      onTap: selected ? null : () => _setCountry(code),
+      borderRadius: BorderRadius.circular(11),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+        decoration: BoxDecoration(
+          color: selected ? green : Colors.white,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: selected ? green : const Color(0xFFD8E2EF), width: 1.2),
+          boxShadow: selected ? [BoxShadow(color: green.withOpacity(.18), blurRadius: 7, offset: const Offset(0, 2))] : null,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(flag, style: const TextStyle(fontSize: 15)),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: selected ? Colors.white : ink)),
+          if (selected) ...[
+            const SizedBox(width: 3),
+            const Icon(Icons.check, size: 12, color: Colors.white),
+          ],
+        ]),
+      ),
+    );
+  }
 
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
