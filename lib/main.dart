@@ -33,27 +33,18 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect=Offset.zero & size;
-    if(style==1){
-      canvas.drawRect(rect,Paint()..color=const Color(0xFFF0F7F1));
-      final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.72,0)..lineTo(0,size.height*.72)..close();
-      canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.10));
-      final bluePanel=Path()..moveTo(size.width,0)..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
-      canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.10));
-    } else if(style==2){
-      canvas.drawRect(rect,Paint()..color=const Color(0xFFF4F6F8));
-      canvas.drawRect(rect,Paint()..shader=const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFE7F4E9),Color(0xFFE8F4FA),Color(0xFFFFF8DF)]).createShader(rect));
-      final accent=Path()..moveTo(0,size.height*.18)..lineTo(size.width*.38,0)..lineTo(size.width*.46,0)..lineTo(0,size.height*.27)..close();
-      canvas.drawPath(accent,Paint()..color=Colors.black.withOpacity(.045));
-    } else {
-      canvas.drawRect(rect,Paint()..color=cream);
-      final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.72,0)..lineTo(0,size.height*.72)..close();
-      canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.055));
-      final bluePanel=Path()..moveTo(size.width,size.height*.28)..lineTo(size.width,size.height)..lineTo(size.width*.28,size.height)..close();
-      canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.065));
-    }
-    final diagonal=Path()..moveTo(-size.width*.12,size.height*.82)..lineTo(size.width*1.12,size.height*.18);
-    canvas.drawPath(diagonal,Paint()..color=flagYellow.withOpacity(.16)..style=PaintingStyle.stroke..strokeWidth=size.width*.075);
-    canvas.drawPath(diagonal,Paint()..color=Colors.black.withOpacity(.075)..style=PaintingStyle.stroke..strokeWidth=size.width*.038);
+    canvas.drawRect(rect,Paint()..color=const Color(0xFFF8FBF8));
+    // Strong, clearly visible Tanzania-inspired green and blue fields.
+    final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.76,0)..lineTo(0,size.height*.76)..close();
+    canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.20));
+    final bluePanel=Path()..moveTo(size.width,size.height*.22)..lineTo(size.width,size.height)..lineTo(size.width*.22,size.height)..close();
+    canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.25));
+    // Broad golden diagonal with a slim dark separator, inspired by the flag.
+    final diagonal=Path()..moveTo(-size.width*.10,size.height*.78)..lineTo(size.width*1.10,size.height*.18);
+    canvas.drawPath(diagonal,Paint()..color=Colors.black.withOpacity(.10)..style=PaintingStyle.stroke..strokeWidth=size.width*.115);
+    canvas.drawPath(diagonal,Paint()..color=flagYellow.withOpacity(.82)..style=PaintingStyle.stroke..strokeWidth=size.width*.082);
+    // A subtle blue wash keeps blue visible across the full screen.
+    canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[flagBlue.withOpacity(.035),Colors.transparent,green.withOpacity(.035)]).createShader(rect));
   }
   @override
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style;
@@ -322,14 +313,18 @@ class _HomePageState extends State<HomePage> {
 
   Widget _header() => Padding(padding:const EdgeInsets.fromLTRB(20,16,20,12),child:Row(children:[
     Container(
-      width:48,height:48,
+      width:52,height:52,
       decoration:BoxDecoration(
-        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF12352A),Color(0xFF087C54),Color(0xFF075985)]),
-        borderRadius:BorderRadius.circular(16),
-        border:Border.all(color:gold.withOpacity(.9),width:1.4),
-        boxShadow:[BoxShadow(color:ink.withOpacity(.16),blurRadius:10,offset:const Offset(0,4))]
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[green,flagBlue,Color(0xFF075985)]),
+        borderRadius:BorderRadius.circular(17),
+        border:Border.all(color:flagYellow,width:2),
+        boxShadow:[BoxShadow(color:ink.withOpacity(.20),blurRadius:11,offset:const Offset(0,4))]
       ),
-      child:const Icon(Icons.storefront_rounded,color:Color(0xFFFFE08A),size:29)
+      child:Stack(alignment:Alignment.center,children:[
+        const Icon(Icons.shopping_bag_rounded,color:Colors.white,size:31),
+        Positioned(bottom:7,left:8,child:Container(width:10,height:4,decoration:BoxDecoration(color:flagYellow,borderRadius:BorderRadius.circular(3)))),
+        Positioned(bottom:7,right:8,child:Container(width:10,height:4,decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(3)))),
+      ])
     ),
     const SizedBox(width:11),
     Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
