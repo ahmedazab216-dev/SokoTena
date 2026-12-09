@@ -187,6 +187,7 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int tab = 0, category = 0, backgroundStyle = 0;
   String appLanguage = 'en';
+  String countryCode = 'TZ';
   String search = '';
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -203,13 +204,23 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; });
+    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode=prefs.getString('sokotena_country')??'TZ'; });
   }
   Future<void> _setBackground(int value) async {
     setState(()=>backgroundStyle=value);
     final prefs=await SharedPreferences.getInstance();
     await prefs.setInt('sokotena_background_style',value);
   }
+  Future<void> _setCountry(String value) async {
+    setState(() { countryCode=value; myProducts=[]; productsOffset=0; hasMoreProducts=true; });
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('sokotena_country',value);
+    await _loadOnlineProducts();
+  }
+  String get currencyCode => countryCode=='KE' ? 'KES' : 'TZS';
+  String get countryName => countryCode=='KE' ? 'Kenya 🇰🇪' : 'Tanzania 🇹🇿';
+  String get defaultCity => countryCode=='KE' ? 'Nairobi' : 'Dar es Salaam';
+
   Future<void> _setLanguage(String value) async {
     setState(()=>appLanguage=value);
     final prefs=await SharedPreferences.getInstance();
@@ -243,13 +254,14 @@ class _HomePageState extends State<HomePage> {
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition')
           .eq('is_active', true)
+          .eq('country_code', countryCode)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       final online = rows.map<Product>((row) => Product(
         row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
-        (row['price_tzs'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
+        (row['price_amount'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
         imageUrl: row['image_url'] as String?,
         imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
         videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
@@ -408,7 +420,7 @@ class _HomePageState extends State<HomePage> {
       const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
       Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
     ])),
-    const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF1769E0)))
+    PopupMenuButton<String>(initialValue:countryCode,onSelected:_setCountry,itemBuilder:(context)=>const [PopupMenuItem(value:'TZ',child:Text('🇹🇿 Tanzania')) ,PopupMenuItem(value:'KE',child:Text('🇰🇪 Kenya'))],child:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF1769E0))),const Icon(Icons.arrow_drop_down,color:Color(0xFF1769E0))]))
   ]));
 
   Widget _shop() => CustomScrollView(slivers:[
@@ -456,7 +468,7 @@ class _HomePageState extends State<HomePage> {
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
         Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Text(p.location,style:const TextStyle(fontSize:10,color:Colors.black54))]),
-        const SizedBox(height:8),Row(children:[Expanded(child:Text('TZS ${p.price}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${p.price}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
     ])));
@@ -840,7 +852,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _addProduct() async {
     final name=TextEditingController(),price=TextEditingController(),description=TextEditingController();
-    String location='Dar es Salaam';
+    String location=defaultCity;
     String category='Phones & Tablets',condition='Used - Good condition';
     final photos=<XFile>[]; XFile? video;
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
@@ -882,8 +894,8 @@ class _HomePageState extends State<HomePage> {
               await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
               videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
             }
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
             setState(()=>myProducts.insert(0,product));
           }catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));return;}
         }else{
