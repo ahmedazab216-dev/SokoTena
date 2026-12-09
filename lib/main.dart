@@ -209,36 +209,12 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode=prefs.getString('sokotena_country')??'TZ'; });
+    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
   }
   Future<void> _setBackground(int value) async {
     setState(()=>backgroundStyle=value);
     final prefs=await SharedPreferences.getInstance();
     await prefs.setInt('sokotena_background_style',value);
-  }
-  Future<void> _setCountry(String value) async {
-    if (value != 'TZ' && value != 'KE') return;
-    setState(() { countryCode=value; myProducts=[]; cart.clear(); productsOffset=0; hasMoreProducts=true; });
-    final prefs=await SharedPreferences.getInstance();
-    await prefs.setString('sokotena_country',value);
-    await _loadOnlineProducts();
-  }
-
-  Future<void> _chooseCountry() async {
-    final selected = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12), child: Align(alignment: Alignment.centerLeft, child: Text('Choose your country', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)))),
-          ListTile(leading: const Text('🇹🇿', style: TextStyle(fontSize: 26)), title: const Text('Tanzania'), subtitle: const Text('Tanzanian Shilling • TZS'), trailing: countryCode == 'TZ' ? const Icon(Icons.check_circle, color: green) : null, onTap: () => Navigator.pop(sheetContext, 'TZ')),
-          ListTile(leading: const Text('🇰🇪', style: TextStyle(fontSize: 26)), title: const Text('Kenya'), subtitle: const Text('Kenyan Shilling • KES'), trailing: countryCode == 'KE' ? const Icon(Icons.check_circle, color: green) : null, onTap: () => Navigator.pop(sheetContext, 'KE')),
-          const SizedBox(height: 12),
-        ],
-      )),
-    );
-    if (selected != null && selected != countryCode) await _setCountry(selected);
   }
   String get currencyCode => countryCode=='KE' ? 'KES' : 'TZS';
   String get countryName => countryCode=='KE' ? 'Kenya 🇰🇪' : 'Tanzania 🇹🇿';
@@ -477,44 +453,17 @@ class _HomePageState extends State<HomePage> {
         const Text('SokoTena', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
         Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
       ])),
-      const SizedBox(width: 6),
-      Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('COUNTRY', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.black54, letterSpacing: .7)),
-        const SizedBox(height: 5),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          _countryChoice('TZ', '🇹🇿', 'TZ'),
-          const SizedBox(width: 5),
-          _countryChoice('KE', '🇰🇪', 'KE'),
-        ]),
-      ]),
-    ]),
-  );
-
-  Widget _countryChoice(String code, String flag, String label) {
-    final selected = countryCode == code;
-    return InkWell(
-      onTap: selected ? null : () => _setCountry(code),
-      borderRadius: BorderRadius.circular(11),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-        decoration: BoxDecoration(
-          color: selected ? green : Colors.white,
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: selected ? green : const Color(0xFFD8E2EF), width: 1.2),
-          boxShadow: selected ? [BoxShadow(color: green.withOpacity(.18), blurRadius: 7, offset: const Offset(0, 2))] : null,
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text(flag, style: const TextStyle(fontSize: 15)),
-          const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: selected ? Colors.white : ink)),
-          if (selected) ...[
-            const SizedBox(width: 3),
-            const Icon(Icons.check, size: 12, color: Colors.white),
-          ],
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFD8E2EF))),
+        child: const Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('🇹🇿', style: TextStyle(fontSize: 17)),
+          SizedBox(width: 6),
+          Text('Tanzania', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: green)),
         ]),
       ),
-    );
-  }
+    ]),
+  );
 
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
