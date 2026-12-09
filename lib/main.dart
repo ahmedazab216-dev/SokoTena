@@ -628,13 +628,13 @@ class _HomePageState extends State<HomePage> {
               await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
               videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
             }
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'location':location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
             final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_tzs'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
             setState(()=>myProducts.insert(0,product));
           }catch(e){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));return;}
         }else{
           final paths=await Future.wait(photos.map(_persistPickedImage));
-          final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location.text.trim().isEmpty?'Dar es Salaam':location.text.trim(),description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
+          final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
           setState(()=>myProducts.insert(0,product));await _saveProducts();
         }
         if(ctx.mounted)Navigator.pop(ctx);
