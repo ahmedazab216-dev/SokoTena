@@ -634,6 +634,9 @@ class _HomePageState extends State<HomePage> {
         'p_delivery_address':address.text.trim(),
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
+      final orderRow = await Supabase.instance.client.from('orders')
+          .select('order_number').eq('id',orderId.toString()).single();
+      final orderNumber = (orderRow['order_number'] ?? 'ST-' + orderId.toString().substring(0,8)).toString();
 
       var photosUploaded = true;
       for (final photo in orderImages) {
@@ -648,10 +651,10 @@ class _HomePageState extends State<HomePage> {
       }
 
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
-      setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order submitted to SokoLink.' : 'Order submitted successfully, but one or more photos could not be uploaded.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order confirmed! Your order code is ' + orderNumber : 'Order confirmed! Code: ' + orderNumber + '. One or more photos could not be uploaded.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
