@@ -20,34 +20,31 @@ Future<void> main() async {
   runApp(const SokoTenaApp());
 }
 
-const ink = Color(0xFF12352A);
-const green = Color(0xFF1EB53A);
-const flagBlue = Color(0xFF00A3DD);
-const flagYellow = Color(0xFFFCD116);
-const gold = Color(0xFFD5A52A);
-const cream = Color(0xFFF7FAF6);
+const ink = Color(0xFF102544);
+const green = Color(0xFF1769E0); // SokoTena primary cobalt blue
+const flagBlue = Color(0xFF0EA5E9); // bright blue accent
+const flagYellow = Color(0xFFF2C66D); // restrained champagne accent
+const gold = Color(0xFFD6AD62);
+const cream = Color(0xFFF4F7FC);
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   final int style;
   const TanzaniaFlagBackgroundPainter(this.style);
   @override
   void paint(Canvas canvas, Size size) {
-    final rect=Offset.zero & size;
-    canvas.drawRect(rect,Paint()..color=const Color(0xFFF8FBF8));
-    // Strong, clearly visible Tanzania-inspired green and blue fields.
-    final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.76,0)..lineTo(0,size.height*.76)..close();
-    canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.20));
-    final bluePanel=Path()..moveTo(size.width,size.height*.22)..lineTo(size.width,size.height)..lineTo(size.width*.22,size.height)..close();
-    canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.25));
-    // Broad golden diagonal with a slim dark separator, inspired by the flag.
-    final diagonal=Path()..moveTo(-size.width*.10,size.height*.78)..lineTo(size.width*1.10,size.height*.18);
-    canvas.drawPath(diagonal,Paint()..color=Colors.black.withOpacity(.10)..style=PaintingStyle.stroke..strokeWidth=size.width*.115);
-    canvas.drawPath(diagonal,Paint()..color=flagYellow.withOpacity(.82)..style=PaintingStyle.stroke..strokeWidth=size.width*.082);
-    // A subtle blue wash keeps blue visible across the full screen.
-    canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topRight,end:Alignment.bottomLeft,colors:[flagBlue.withOpacity(.035),Colors.transparent,green.withOpacity(.035)]).createShader(rect));
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..shader = const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFF7FAFF), Color(0xFFF0F6FF), Color(0xFFF8FAFD)],
+    ).createShader(rect));
+    final glow = Paint()..color = const Color(0xFF1769E0).withOpacity(.055);
+    canvas.drawCircle(Offset(size.width * .98, size.height * .05), size.width * .48, glow);
+    final lowerGlow = Paint()..color = const Color(0xFF0EA5E9).withOpacity(.045);
+    canvas.drawCircle(Offset(size.width * .02, size.height * .88), size.width * .42, lowerGlow);
   }
   @override
-  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style;
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) => oldDelegate.style != style;
 }
 class SokoTenaApp extends StatelessWidget {
   const SokoTenaApp({super.key});
@@ -55,8 +52,35 @@ class SokoTenaApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'SokoTena',
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(useMaterial3: true, scaffoldBackgroundColor: cream,
-      colorScheme: ColorScheme.fromSeed(seedColor: green)),
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: cream,
+      colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(
+        primary: green,
+        secondary: flagBlue,
+        surface: Colors.white,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: ink,
+        elevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        elevation: 2,
+        shadowColor: Color(0x14102544),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+        border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFE4EAF3))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5)),
+      ),
+    ),
     home: const HomePage(),
   );
 }
@@ -331,7 +355,7 @@ class _HomePageState extends State<HomePage> {
       const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
       Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
     ])),
-    const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink))
+    const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF1769E0)))
   ]));
 
   Widget _shop() => CustomScrollView(slivers:[
@@ -339,7 +363,7 @@ class _HomePageState extends State<HomePage> {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
       decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
-      decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF126B3A),Color(0xFF087C75),Color(0xFF075985)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
+      decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF123B78),Color(0xFF1769E0),Color(0xFF0EA5E9)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
       child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr('WELCOME TO SOKOTENA'),style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)), 
         const SizedBox(height:12),const Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
@@ -371,7 +395,7 @@ class _HomePageState extends State<HomePage> {
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
-        Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF1F5EF),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
+        Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF0F5FC),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
           child:_productVisual(p)),
         Positioned(right:5,top:5,child:IconButton(onPressed:()=>setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id)),
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
