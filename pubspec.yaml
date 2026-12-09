@@ -1,5 +1,5 @@
 name: sokotena
-description: SokoTena marketplace app for Tanzania.
+description: SokoLink marketplace connecting buyers and sellers in Tanzania.
 publish_to: 'none'
 version: 0.2.0+2
 environment:
