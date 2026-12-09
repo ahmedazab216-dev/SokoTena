@@ -217,10 +217,28 @@ class _HomePageState extends State<HomePage> {
     await prefs.setInt('sokotena_background_style',value);
   }
   Future<void> _setCountry(String value) async {
+    if (value != 'TZ' && value != 'KE') return;
     setState(() { countryCode=value; myProducts=[]; cart.clear(); productsOffset=0; hasMoreProducts=true; });
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString('sokotena_country',value);
     await _loadOnlineProducts();
+  }
+
+  Future<void> _chooseCountry() async {
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12), child: Align(alignment: Alignment.centerLeft, child: Text('Choose your country', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink)))),
+          ListTile(leading: const Text('🇹🇿', style: TextStyle(fontSize: 26)), title: const Text('Tanzania'), subtitle: const Text('Tanzanian Shilling • TZS'), trailing: countryCode == 'TZ' ? const Icon(Icons.check_circle, color: green) : null, onTap: () => Navigator.pop(sheetContext, 'TZ')),
+          ListTile(leading: const Text('🇰🇪', style: TextStyle(fontSize: 26)), title: const Text('Kenya'), subtitle: const Text('Kenyan Shilling • KES'), trailing: countryCode == 'KE' ? const Icon(Icons.check_circle, color: green) : null, onTap: () => Navigator.pop(sheetContext, 'KE')),
+          const SizedBox(height: 12),
+        ],
+      )),
+    );
+    if (selected != null && selected != countryCode) await _setCountry(selected);
   }
   String get currencyCode => countryCode=='KE' ? 'KES' : 'TZS';
   String get countryName => countryCode=='KE' ? 'Kenya 🇰🇪' : 'Tanzania 🇹🇿';
@@ -457,7 +475,7 @@ class _HomePageState extends State<HomePage> {
       const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
       Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
     ])),
-    PopupMenuButton<String>(initialValue:countryCode,onSelected:_setCountry,itemBuilder:(context)=>const [PopupMenuItem(value:'TZ',child:Text('🇹🇿 Tanzania')) ,PopupMenuItem(value:'KE',child:Text('🇰🇪 Kenya'))],child:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:Color(0xFF1769E0))),const Icon(Icons.arrow_drop_down,color:Color(0xFF1769E0))]))
+    TextButton.icon(onPressed:_chooseCountry,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),backgroundColor:Colors.white,borderRadius:BorderRadius.circular(14),foregroundColor:green),icon:const Icon(Icons.public,size:19),label:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(width:3),const Icon(Icons.keyboard_arrow_down,size:18)]))
   ]));
 
   Widget _shop() => CustomScrollView(slivers:[
@@ -757,7 +775,7 @@ class _HomePageState extends State<HomePage> {
       ChoiceChip(label:Text(tr('Soft Gradient')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.gradient,color:gold)),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
-    const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
+    ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
     const SizedBox(height:12),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Request seller access')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
