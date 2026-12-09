@@ -20,38 +20,44 @@ Future<void> main() async {
   runApp(const SokoTenaApp());
 }
 
-const ink = Color(0xFF142D24);
-const green = Color(0xFFD6A300);
-const cream = Color(0xFFF7F8F4);
+const ink = Color(0xFF12352A);
+const green = Color(0xFF1EB53A);
+const flagBlue = Color(0xFF00A3DD);
+const flagYellow = Color(0xFFFCD116);
+const gold = Color(0xFFD5A52A);
+const cream = Color(0xFFF7FAF6);
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   const TanzaniaFlagBackgroundPainter();
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..color = const Color(0xFFF7F8F4));
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFFFCD116).withOpacity(.16));
-    final blue = Path()
-      ..moveTo(size.width, 0)
+    canvas.drawRect(Offset.zero & size, Paint()..color = cream);
+    // Very soft corner panels echo the four colours of the Tanzanian flag.
+    final greenPanel = Path()
+      ..moveTo(0, 0)..lineTo(size.width * .72, 0)
+      ..lineTo(0, size.height * .72)..close();
+    canvas.drawPath(greenPanel, Paint()..color = green.withOpacity(.055));
+    final bluePanel = Path()
+      ..moveTo(size.width, size.height * .28)
       ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(blue, Paint()..color = const Color(0xFF00A3DD).withOpacity(.13));
-    final yellow = Paint()..color = const Color(0xFFFCD116).withOpacity(.24)..style = PaintingStyle.stroke..strokeWidth = size.width * .105;
-    final black = Paint()..color = const Color(0xFF000000).withOpacity(.12)..style = PaintingStyle.stroke..strokeWidth = size.width * .065;
-    final diagonal = Path()..moveTo(-size.width * .08, size.height * .82)..lineTo(size.width * 1.08, size.height * .18);
-    canvas.drawPath(diagonal, yellow);
-    canvas.drawPath(diagonal, black);
+      ..lineTo(size.width * .28, size.height)..close();
+    canvas.drawPath(bluePanel, Paint()..color = flagBlue.withOpacity(.065));
+    // The black diagonal with narrow yellow borders is the flag's signature.
+    final diagonal = Path()
+      ..moveTo(-size.width * .12, size.height * .82)
+      ..lineTo(size.width * 1.12, size.height * .18);
+    canvas.drawPath(diagonal, Paint()
+      ..color = flagYellow.withOpacity(.16)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .075);
+    canvas.drawPath(diagonal, Paint()
+      ..color = Colors.black.withOpacity(.075)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.width * .038);
   }
   @override
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) => false;
 }
-
 class SokoTenaApp extends StatelessWidget {
   const SokoTenaApp({super.key});
   @override
@@ -290,7 +296,16 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _header() => Padding(padding:const EdgeInsets.fromLTRB(20,16,20,12),child:Row(children:[
-    Container(width:46,height:46,decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.shopping_basket_rounded,color:Colors.white,size:27)),
+    Container(
+      width:48,height:48,
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF12352A),Color(0xFF087C54),Color(0xFF075985)]),
+        borderRadius:BorderRadius.circular(16),
+        border:Border.all(color:gold.withOpacity(.9),width:1.4),
+        boxShadow:[BoxShadow(color:ink.withOpacity(.16),blurRadius:10,offset:const Offset(0,4))]
+      ),
+      child:const Icon(Icons.storefront_rounded,color:Color(0xFFFFE08A),size:29)
+    ),
     const SizedBox(width:11),
     const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
@@ -304,7 +319,7 @@ class _HomePageState extends State<HomePage> {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
       decoration:InputDecoration(hintText:'Search products...',prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
-      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFB88A00),Color(0xFFE0B800)]),borderRadius:BorderRadius.circular(22)),
+      decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF126B3A),Color(0xFF087C75),Color(0xFF075985)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
       child:const Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('WELCOME TO SOKOTENA',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
         SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
