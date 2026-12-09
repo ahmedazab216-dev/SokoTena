@@ -139,7 +139,72 @@ class _HomePageState extends State<HomePage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
   }
-  final cats = ['All','Groceries','Electronics','Fashion','Home'];
+  final cats = [
+    'All',
+    'Phones & Tablets',
+    'Computers & Accessories',
+    'TVs & Audio',
+    'Cameras & Photography',
+    'Video Games & Consoles',
+    'Home Appliances',
+    'Furniture',
+    'Home & Garden',
+    'Kitchen & Dining',
+    'Clothing',
+    'Shoes',
+    'Bags & Accessories',
+    'Watches & Jewellery',
+    'Baby & Kids',
+    'Toys & Games',
+    'Sports & Outdoors',
+    'Vehicles',
+    'Motorcycles & Scooters',
+    'Car Parts & Accessories',
+    'Bicycles',
+    'Tools & Equipment',
+    'Building Materials',
+    'Books & Stationery',
+    'Musical Instruments',
+    'Business & Industrial Equipment',
+    'Agriculture & Farming',
+    'Pets & Pet Supplies',
+    'Health & Beauty',
+    'Collectibles & Antiques',
+    'Other',
+  ];
+  final regions = [
+    'Dar es Salaam',
+    'Arusha',
+    'Dodoma',
+    'Geita',
+    'Iringa',
+    'Kagera',
+    'Katavi',
+    'Kigoma',
+    'Kilimanjaro',
+    'Lindi',
+    'Manyara',
+    'Mara',
+    'Mbeya',
+    'Morogoro',
+    'Mtwara',
+    'Mwanza',
+    'Njombe',
+    'Pwani',
+    'Rukwa',
+    'Ruvuma',
+    'Shinyanga',
+    'Simiyu',
+    'Singida',
+    'Songwe',
+    'Tabora',
+    'Tanga',
+    'Kaskazini Pemba',
+    'Kusini Pemba',
+    'Kaskazini Unguja',
+    'Kusini Unguja',
+    'Mjini Magharibi',
+  ];
 
   Future<String> _persistPickedImage(XFile image) async {
     final directory=await getApplicationDocumentsDirectory();
@@ -520,8 +585,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _addProduct() async {
-    final name=TextEditingController(),price=TextEditingController(),location=TextEditingController(text:'Dar es Salaam'),description=TextEditingController();
-    String category='Electronics',condition='Used - Good condition';
+    final name=TextEditingController(),price=TextEditingController(),description=TextEditingController();
+    String location='Dar es Salaam';
+    String category='Phones & Tablets',condition='Used - Good condition';
     final photos=<XFile>[]; XFile? video;
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
@@ -533,10 +599,10 @@ class _HomePageState extends State<HomePage> {
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,decoration:const InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
-        TextFormField(controller:location,decoration:const InputDecoration(labelText:'Seller location')),
+        DropdownButtonFormField<String>(value:location,decoration:const InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
         TextFormField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:const InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
-        DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),items:['Electronics','Vehicles','Furniture','Home appliances','Fashion','Phones','Other'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Other')),
+        DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setDialog(()=>category=v??'Other')),
       ]))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:() async {
         if(!form.currentState!.validate())return;
