@@ -435,18 +435,19 @@ class _HomePageState extends State<HomePage> {
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
     child: Row(children: [
       Container(
-        width: 52, height: 52,
+        width: 64, height: 52,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [green, flagBlue, Color(0xFF075985)]),
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: flagYellow, width: 2),
-          boxShadow: [BoxShadow(color: ink.withOpacity(.20), blurRadius: 11, offset: const Offset(0, 4))],
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFE6EDE8)),
+          boxShadow: [BoxShadow(color: ink.withOpacity(.10), blurRadius: 8, offset: const Offset(0, 3))],
         ),
-        child: Stack(alignment: Alignment.center, children: [
-          const Icon(Icons.shopping_bag_rounded, color: Colors.white, size: 31),
-          Positioned(bottom: 7, left: 8, child: Container(width: 10, height: 4, decoration: BoxDecoration(color: flagYellow, borderRadius: BorderRadius.circular(3)))),
-          Positioned(bottom: 7, right: 8, child: Container(width: 10, height: 4, decoration: BoxDecoration(color: green, borderRadius: BorderRadius.circular(3)))),
-        ]),
+        clipBehavior: Clip.antiAlias,
+        child: Image.memory(
+          base64Decode('$b64'),
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const Icon(Icons.handshake_rounded, color: green, size: 34),
+        ),
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
