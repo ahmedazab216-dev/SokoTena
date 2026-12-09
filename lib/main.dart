@@ -21,7 +21,7 @@ Future<void> main() async {
 }
 
 const ink = Color(0xFF142D24);
-const green = Color(0xFF16834A);
+const green = Color(0xFFD6A300);
 const cream = Color(0xFFF7F8F4);
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
@@ -35,7 +35,7 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
       ..lineTo(size.width, 0)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(path, Paint()..color = const Color(0xFF1EB53A).withOpacity(.13));
+    canvas.drawPath(path, Paint()..color = const Color(0xFFFCD116).withOpacity(.16));
     final blue = Path()
       ..moveTo(size.width, 0)
       ..lineTo(size.width, size.height)
@@ -287,7 +287,7 @@ class _HomePageState extends State<HomePage> {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
       decoration:InputDecoration(hintText:'Search products...',prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
-      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF155D3A),Color(0xFF23975A)]),borderRadius:BorderRadius.circular(22)),
+      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFB88A00),Color(0xFFE0B800)]),borderRadius:BorderRadius.circular(22)),
       child:const Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('WELCOME TO SOKOTENA',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
         SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
