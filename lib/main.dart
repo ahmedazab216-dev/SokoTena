@@ -278,6 +278,38 @@ class _HomePageState extends State<HomePage> {
         loadingMoreProducts = false;
       });
     } catch (e) {
+      // Backward-compatible Tanzania read while the country/currency migration
+      // is awaiting deployment. Kenya requires the new schema and never falls
+      // back to TZS products.
+      if (countryCode == 'TZ') {
+        try {
+          const pageSize = 40;
+          final start = loadMore ? productsOffset : 0;
+          final legacyRows = await Supabase.instance.client
+              .from('products')
+              .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+              .eq('is_active', true)
+              .order('created_at', ascending: false)
+              .range(start, start + pageSize - 1);
+          final legacyProducts = legacyRows.map<Product>((row) => Product(
+            row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other',
+            row['emoji'] ?? '🛍️', (row['price_tzs'] ?? 0).toString(),
+            row['location'] ?? '', row['description'] ?? '',
+            imageUrl: row['image_url'] as String?,
+            imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
+            videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
+          )).toList();
+          if (mounted) setState(() {
+            myProducts = loadMore ? [...myProducts, ...legacyProducts] : legacyProducts;
+            productsOffset = start + legacyProducts.length;
+            hasMoreProducts = legacyProducts.length == pageSize;
+            loadingMoreProducts = false;
+          });
+          return;
+        } catch (legacyError) {
+          debugPrint('SokoTena legacy Tanzania products: $legacyError');
+        }
+      }
       if (mounted) setState(() => loadingMoreProducts = false);
       debugPrint('SokoTena online products: $e');
     }
