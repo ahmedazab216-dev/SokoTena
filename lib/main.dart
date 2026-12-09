@@ -653,7 +653,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _account() => Column(children:[
+  Widget _account() => SingleChildScrollView(child: Column(children:[
     _header(),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:Text(tr('Test server connection'))))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoTena'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
@@ -680,7 +680,7 @@ class _HomePageState extends State<HomePage> {
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
-  ]);
+  ]));
 
   Future<void> _testServerConnection() async {
     if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
