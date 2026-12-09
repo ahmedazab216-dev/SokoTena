@@ -1,4 +1,4 @@
-name: Build SokoTena Android APK and AAB
+name: Build SokoLink Android APK and AAB
 on:
   workflow_dispatch:
   push:
@@ -25,6 +25,10 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sokotena --org=com.automanbey
+      - name: Set Android launcher display name
+        run: |
+          sed -i 's/android:label="sokotena"/android:label="SokoLink"/' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:label="SokoLink"' android/app/src/main/AndroidManifest.xml
       - name: Verify Android application identity
         run: |
           grep -R -nE 'applicationId|versionCode|versionName' android/app
@@ -115,12 +119,12 @@ jobs:
       - name: Upload APK for device testing
         uses: actions/upload-artifact@v4
         with:
-          name: SokoTena-Android-APK
+          name: SokoLink-Android-APK
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
       - name: Upload AAB for internal build review
         uses: actions/upload-artifact@v4
         with:
-          name: SokoTena-Android-AAB-Release-Candidate
+          name: SokoLink-Android-AAB-Release-Candidate
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
