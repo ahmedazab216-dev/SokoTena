@@ -19,13 +19,13 @@ SokoTena is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY
 1. Open the repository's **Actions** tab.
 2. Run **Build SokoTena Android APK and AAB**, or push a change to `main`.
 3. Download the `SokoTena-Android-APK` artifact and extract `app-release.apk` for Android device testing.
-4. The AAB artifact is a review/test build until persistent release signing is configured. Do not upload a temporary/debug-signed AAB to Google Play.
+4. The workflow now requires the persistent release keystore and verifies both APK and AAB signatures before uploading artifacts.
 
-The workflow runs `flutter test`, verifies the Android application ID and namespace, and builds both APK and AAB. Its build number is derived from the GitHub Actions run number.
+The workflow runs `flutter test`, verifies the Android application ID and namespace, builds both APK and AAB, and checks their release signatures. Its build number is derived from the GitHub Actions run number.
 
-## Release signing is required before Google Play
+## Persistent release signing
 
-Until all four GitHub Actions repository secrets are configured, the workflow uses a temporary signing key for device testing only:
+The workflow requires all four GitHub Actions repository secrets and fails closed if any are missing. The APK and AAB signatures are verified before artifact upload:
 
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
