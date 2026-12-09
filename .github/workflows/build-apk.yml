@@ -26,7 +26,10 @@ jobs:
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sokotena --org=com.automanbey
       - name: Verify Android application identity
-        run: grep -R -nE 'applicationId|versionCode|versionName' android/app
+        run: |
+          grep -R -nE 'applicationId|versionCode|versionName' android/app
+          grep -R -q 'applicationId = "com.automanbey.sokotena"' android/app
+          grep -R -q 'namespace = "com.automanbey.sokotena"' android/app
       - name: Ensure Android network permission
         run: |
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
