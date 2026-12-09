@@ -475,7 +475,7 @@ class _HomePageState extends State<HomePage> {
       const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
       Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
     ])),
-    TextButton.icon(onPressed:_chooseCountry,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),backgroundColor:Colors.white,borderRadius:BorderRadius.circular(14),foregroundColor:green),icon:const Icon(Icons.public,size:19),label:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(width:3),const Icon(Icons.keyboard_arrow_down,size:18)]))
+    TextButton.icon(onPressed:_chooseCountry,style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12,vertical:10),backgroundColor:Colors.white,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),foregroundColor:green),icon:const Icon(Icons.public,size:19),label:Row(mainAxisSize:MainAxisSize.min,children:[Text(countryName,style:const TextStyle(fontSize:12,fontWeight:FontWeight.w800)),const SizedBox(width:3),const Icon(Icons.keyboard_arrow_down,size:18)]))
   ]));
 
   Widget _shop() => CustomScrollView(slivers:[
