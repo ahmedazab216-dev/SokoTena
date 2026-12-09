@@ -118,6 +118,9 @@ class _HomePageState extends State<HomePage> {
   final List<LocalOrder> orders = [];
   List<Product> myProducts = [...products];
   bool productsLoaded = false;
+  int productsOffset = 0;
+  bool hasMoreProducts = true;
+  bool loadingMoreProducts = false;
 
   @override
   void initState() { super.initState(); _loadProducts(); }
@@ -133,10 +136,18 @@ class _HomePageState extends State<HomePage> {
     await _loadOnlineOrders();
   }
 
-  Future<void> _loadOnlineProducts() async {
-    if (!supabaseReady) return;
+  Future<void> _loadOnlineProducts({bool loadMore = false}) async {
+    if (!supabaseReady || (loadMore && (loadingMoreProducts || !hasMoreProducts))) return;
+    if (loadMore && mounted) setState(() => loadingMoreProducts = true);
     try {
-      final rows = await Supabase.instance.client.from('products').select().eq('is_active', true).order('created_at', ascending: false);
+      const pageSize = 40;
+      final start = loadMore ? productsOffset : 0;
+      final rows = await Supabase.instance.client
+          .from('products')
+          .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+          .eq('is_active', true)
+          .order('created_at', ascending: false)
+          .range(start, start + pageSize - 1);
       final online = rows.map<Product>((row) => Product(
         row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
         (row['price_tzs'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
@@ -144,8 +155,14 @@ class _HomePageState extends State<HomePage> {
         imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
         videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
       )).toList();
-      if (mounted) setState(() { myProducts = online; });
+      if (mounted) setState(() {
+        myProducts = loadMore ? [...myProducts, ...online] : online;
+        productsOffset = start + online.length;
+        hasMoreProducts = online.length == pageSize;
+        loadingMoreProducts = false;
+      });
     } catch (e) {
+      if (mounted) setState(() => loadingMoreProducts = false);
       debugPrint('SokoTena online products: $e');
     }
   }
@@ -298,8 +315,13 @@ class _HomePageState extends State<HomePage> {
       selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
-    SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,24),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73)))
+    SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73))),
+    if (supabaseReady && hasMoreProducts && category == 0 && search.trim().isEmpty)
+      SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
+        onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
+        icon:loadingMoreProducts?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more),
+        label:Text(loadingMoreProducts?'Loading...':'Load more products')))))
   ]);
 
   Widget _productVisual(Product p) {
