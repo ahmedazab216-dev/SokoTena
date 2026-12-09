@@ -100,8 +100,6 @@ create policy "Customers and sellers read paid or COD order items" on public.ord
   );
 
 -- Replace the legacy four-argument order RPC with a payment-method-aware version.
-drop function if exists public.place_marketplace_order(text,text,text,jsonb);
-
 create or replace function public.place_marketplace_order(
   p_customer_name text,
   p_customer_phone text,
@@ -177,6 +175,27 @@ begin
   return v_order_id;
 end;
 $;
+
+-- Backward-compatible four-argument RPC: the app can continue submitting
+-- COD orders on the currently deployed database/API contract.
+create or replace function public.place_marketplace_order(
+  p_customer_name text,
+  p_customer_phone text,
+  p_delivery_address text,
+  p_items jsonb
+)
+returns uuid
+language sql
+security definer
+set search_path = ''
+as $
+  select public.place_marketplace_order(
+    p_customer_name, p_customer_phone, p_delivery_address, p_items, 'cash_on_delivery'
+  );
+$;
+
+revoke all on function public.place_marketplace_order(text,text,text,jsonb) from public;
+grant execute on function public.place_marketplace_order(text,text,text,jsonb) to authenticated;
 
 revoke all on function public.place_marketplace_order(text,text,text,jsonb,text) from public;
 grant execute on function public.place_marketplace_order(text,text,text,jsonb,text) to authenticated;
