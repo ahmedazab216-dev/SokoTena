@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,6 +18,14 @@ Future<void> main() async {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
   }
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.white,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarDividerColor: Colors.white,
+  ));
   runApp(const SokoLinkApp());
 }
 
@@ -420,7 +429,7 @@ class _HomePageState extends State<HomePage> {
       Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
       SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
     ]),
-    bottomNavigationBar: NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
+    bottomNavigationBar: SafeArea(top:false,bottom:true,child:NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
       onDestinationSelected:(i)=>setState(()=>tab=i),
       destinations:[
         NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
@@ -428,7 +437,7 @@ class _HomePageState extends State<HomePage> {
         NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
         NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
         NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
-      ]),
+      ])),
   );
 
   Widget _header() => Padding(
@@ -634,9 +643,14 @@ class _HomePageState extends State<HomePage> {
         'p_delivery_address':address.text.trim(),
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
-      final orderRow = await Supabase.instance.client.from('orders')
-          .select('order_number').eq('id',orderId.toString()).single();
-      final orderNumber = (orderRow['order_number'] ?? 'ST-' + orderId.toString().substring(0,8)).toString();
+      final orderNumberResult = await Supabase.instance.client.rpc(
+        'get_my_order_number',
+        params: {'p_order_id': orderId.toString()},
+      );
+      final orderNumber = orderNumberResult?.toString() ?? '';
+      if (orderNumber.isEmpty || orderNumber == 'null') {
+        throw Exception('Your order was submitted, but its reference code could not be retrieved. Please open My Orders or contact support before placing it again.');
+      }
 
       var photosUploaded = true;
       for (final photo in orderImages) {
@@ -654,7 +668,29 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order confirmed! Your order code is ' + orderNumber : 'Order confirmed! Code: ' + orderNumber + '. One or more photos could not be uploaded.')));
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Order confirmed'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Your order reference code is:'),
+                const SizedBox(height: 12),
+                SelectableText(orderNumber, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: green)),
+                if (!photosUploaded) ...[
+                  const SizedBox(height: 12),
+                  const Text('One or more attached photos could not be uploaded.'),
+                ],
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
