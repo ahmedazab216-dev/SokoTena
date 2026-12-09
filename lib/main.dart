@@ -513,63 +513,31 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:12),
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
-        const SizedBox(height:12),const ListTile(contentPadding:EdgeInsets.zero,leading:Icon(Icons.payments_outlined,color:green),title:Text('Cash on delivery'),subtitle:Text('Pay the seller when your order arrives')),
-        const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>_submitOrder(ctx,form,name,phone,address,orderImages),child:const Text('Place order')))
+        const SizedBox(height:16),
+        Container(width:double.infinity,padding:const EdgeInsets.all(16),
+          decoration:BoxDecoration(color:const Color(0xFFEAF2FF),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFB9D2F5))),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            const Row(children:[Icon(Icons.lock_outline,color:green),SizedBox(width:8),Expanded(child:Text('Secure online payment only',style:TextStyle(fontWeight:FontWeight.w800,color:ink)))]),
+            const SizedBox(height:8),
+            const Text('M-Pesa • Tigo Pesa • NMB Bank • Cards',style:TextStyle(fontWeight:FontWeight.w700,color:green)),
+            const SizedBox(height:6),
+            const Text('Online payment is being connected. Your order will only be confirmed after the payment provider verifies the transaction.',style:TextStyle(fontSize:12,color:Colors.black87)),
+          ])),
+        const SizedBox(height:12),
+        SizedBox(width:double.infinity,child:FilledButton(onPressed:null,child:const Text('Online payment setup in progress')))
       ]))))));
   }
 
   Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages) async {
-    if (!form.currentState!.validate()) return;
-    if (!supabaseReady) {
-      final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
-      setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
-      if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
-      return;
-    }
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in from Account before placing an online order.')));
-      return;
-    }
-    final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
-    final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
-    if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose products published in the online marketplace.')));
-      return;
-    }
-    try {
-      // The database creates the order and its items atomically.
-      // A later photo-upload problem must not make the customer retry
-      // and accidentally create a duplicate order.
-      final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
-        'p_customer_name':name.text.trim(),
-        'p_customer_phone':phone.text.trim(),
-        'p_delivery_address':address.text.trim(),
-        'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
-      });
-
-      var photosUploaded = true;
-      for (final photo in orderImages) {
-        try {
-          final ext = photo.path.split('.').last.toLowerCase();
-          final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
-          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
-        } catch (photoError) {
-          photosUploaded = false;
-          debugPrint('SokoTena order photo upload failed: $photoError');
-        }
-      }
-
-      final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
-      setState(() { orders.insert(0,LocalOrder('ST-' + orderId.toString().substring(0,8),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
-      await _loadOnlineOrders();
-      if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(photosUploaded ? 'Order submitted to SokoTena.' : 'Order submitted successfully, but one or more photos could not be uploaded.')));
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
+    // SokoTena is online-payment-only. Do not create an order until a
+    // trusted gateway has been integrated and its server webhook verifies payment.
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content:Text('Online payment is not connected yet. No order has been placed.')),
+      );
     }
   }
+
   Widget _orders() {
     final orderCards = orders.map((order) {
       final photoWidgets = order.imagePaths
@@ -601,7 +569,7 @@ class _HomePageState extends State<HomePage> {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('TZS ${order.total} • Cash on delivery'),
+              Text('TZS ${order.total} • Online payment required'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
@@ -615,7 +583,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               const SizedBox(height: 8),
               Text(
-                order.online ? 'Online marketplace order.' : 'Saved on this phone only.',
+                order.online ? 'Online marketplace order.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
             ],
