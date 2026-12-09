@@ -30,21 +30,74 @@ const cream = Color(0xFFF4F7FC);
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   final int style;
   const TanzaniaFlagBackgroundPainter(this.style);
+
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFF7FAFF), Color(0xFFF0F6FF), Color(0xFFF8FAFD)],
-    ).createShader(rect));
-    final glow = Paint()..color = const Color(0xFF1769E0).withOpacity(.055);
-    canvas.drawCircle(Offset(size.width * .98, size.height * .05), size.width * .48, glow);
-    final lowerGlow = Paint()..color = const Color(0xFF0EA5E9).withOpacity(.045);
-    canvas.drawCircle(Offset(size.width * .02, size.height * .88), size.width * .42, lowerGlow);
+    final colors = switch (style) {
+      0 => const [Color(0xFFEAF2FF), Color(0xFFF7FAFF), Color(0xFFE8F4FF)],
+      1 => const [Color(0xFFE9F8F1), Color(0xFFEAF3FF), Color(0xFFF7FBFF)],
+      _ => const [Color(0xFFF5F8FF), Color(0xFFE5F0FF), Color(0xFFFDFEFF)],
+    };
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ).createShader(rect),
+    );
+
+    if (style == 0) {
+      // A subtle Tanzania-inspired diagonal ribbon, with blue kept dominant.
+      final ribbon = Path()
+        ..moveTo(size.width * .72, 0)
+        ..lineTo(size.width, 0)
+        ..lineTo(size.width, size.height * .17)
+        ..lineTo(size.width * .80, size.height * .25)
+        ..close();
+      canvas.drawPath(ribbon, Paint()..color = const Color(0xFF1769E0).withOpacity(.10));
+      final goldRibbon = Path()
+        ..moveTo(size.width * .78, 0)
+        ..lineTo(size.width * .84, 0)
+        ..lineTo(size.width * .91, size.height * .20)
+        ..lineTo(size.width * .86, size.height * .22)
+        ..close();
+      canvas.drawPath(goldRibbon, Paint()..color = const Color(0xFFF2C66D).withOpacity(.22));
+    } else if (style == 1) {
+      canvas.drawCircle(
+        Offset(size.width * .96, size.height * .10),
+        size.width * .43,
+        Paint()..color = const Color(0xFF16A36A).withOpacity(.09),
+      );
+      canvas.drawCircle(
+        Offset(size.width * .04, size.height * .86),
+        size.width * .40,
+        Paint()..color = const Color(0xFF1769E0).withOpacity(.09),
+      );
+    } else {
+      canvas.drawCircle(
+        Offset(size.width * .98, size.height * .08),
+        size.width * .46,
+        Paint()..color = const Color(0xFF1769E0).withOpacity(.08),
+      );
+      canvas.drawCircle(
+        Offset(size.width * .02, size.height * .90),
+        size.width * .38,
+        Paint()..color = const Color(0xFF0EA5E9).withOpacity(.07),
+      );
+      canvas.drawCircle(
+        Offset(size.width * .78, size.height * .58),
+        size.width * .16,
+        Paint()..color = Colors.white.withOpacity(.38),
+      );
+    }
   }
+
   @override
-  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) => oldDelegate.style != style;
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) =>
+      oldDelegate.style != style;
 }
 class SokoTenaApp extends StatelessWidget {
   const SokoTenaApp({super.key});
