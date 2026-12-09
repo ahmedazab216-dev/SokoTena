@@ -10,20 +10,15 @@ alter table public.orders
   add column if not exists payment_reference text,
   add column if not exists paid_at timestamptz;
 
--- Remove the original COD-only constraint and default. Existing COD rows are
--- retained as historical records but are not considered paid.
+-- Keep cash on delivery as an explicit option, alongside future electronic methods.
 alter table public.orders
   drop constraint if exists orders_payment_method_check,
   alter column payment_method drop not null,
   alter column payment_method drop default;
 
-update public.orders
-set payment_method = null
-where payment_method = 'cash_on_delivery';
-
 alter table public.orders
   add constraint orders_payment_method_check
-    check (payment_method is null or payment_method in ('mpesa','tigopesa','nmb_bank','card')),
+    check (payment_method is null or payment_method in ('cash_on_delivery','mpesa','tigopesa','nmb_bank','card')),
   add constraint orders_payment_status_check
     check (payment_status in ('unpaid','initiated','pending','paid','failed','cancelled','refunded')),
   add constraint orders_payment_provider_check
@@ -33,7 +28,8 @@ create unique index if not exists orders_payment_reference_unique
   on public.orders (payment_reference)
   where payment_reference is not null;
 
--- New orders remain in a non-fulfillable state until a provider confirms payment.
+-- Online orders remain non-fulfillable until a provider confirms payment. COD orders
+-- use the ordinary pending status and are fulfilled only under the buyer/seller agreement.
 alter table public.orders
   drop constraint if exists orders_status_check,
   alter column status set default 'awaiting_payment';
@@ -79,14 +75,14 @@ revoke all on public.payment_webhook_events from anon, authenticated;
 
 -- Sellers must not see or act on an order until payment is verified.
 drop policy if exists "Sellers read orders containing their products" on public.orders;
-create policy "Sellers read paid orders containing their products" on public.orders
+create policy "Sellers read paid or COD orders containing their products" on public.orders
   for select to authenticated using (
-    payment_status = 'paid'
+    (payment_status = 'paid' or (payment_method = 'cash_on_delivery' and status <> 'cancelled'))
     and public.seller_has_order(orders.id)
   );
 
 drop policy if exists "Customers and sellers read relevant order items" on public.order_items;
-create policy "Customers and sellers read paid order items" on public.order_items
+create policy "Customers and sellers read paid or COD order items" on public.order_items
   for select to authenticated using (
     exists (
       select 1 from public.orders o
@@ -97,10 +93,93 @@ create policy "Customers and sellers read paid order items" on public.order_item
       seller_id = (select auth.uid())
       and exists (
         select 1 from public.orders o
-        where o.id = order_id and o.payment_status = 'paid'
+        where o.id = order_id
+          and (o.payment_status = 'paid' or (o.payment_method = 'cash_on_delivery' and o.status <> 'cancelled'))
       )
     )
   );
+
+-- Replace the legacy four-argument order RPC with a payment-method-aware version.
+drop function if exists public.place_marketplace_order(text,text,text,jsonb);
+
+create or replace function public.place_marketplace_order(
+  p_customer_name text,
+  p_customer_phone text,
+  p_delivery_address text,
+  p_items jsonb,
+  p_payment_method text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_customer uuid := auth.uid();
+  v_order_id uuid;
+  v_order_number text;
+  v_subtotal bigint := 0;
+  v_item jsonb;
+  v_product record;
+  v_quantity integer;
+  v_status text;
+begin
+  if v_customer is null then raise exception 'Sign in is required'; end if;
+  if coalesce(trim(p_customer_name), '') = ''
+     or coalesce(trim(p_customer_phone), '') = ''
+     or coalesce(trim(p_delivery_address), '') = '' then
+    raise exception 'Customer name, phone and delivery address are required';
+  end if;
+  -- Electronic methods are enabled only after a trusted provider integration
+  -- is deployed. Never accept a client assertion that a payment has succeeded.
+  if p_payment_method <> 'cash_on_delivery' then
+    raise exception 'Online payment is not available yet';
+  end if;
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) = 0 then
+    raise exception 'The cart is empty';
+  end if;
+
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    v_quantity := (v_item ->> 'quantity')::integer;
+    if v_quantity < 1 or v_quantity > 100 then raise exception 'Invalid item quantity'; end if;
+    select id, seller_id, name, price_tzs into v_product
+    from public.products
+    where id = (v_item ->> 'product_id')::uuid and is_active = true;
+    if not found then raise exception 'A product is no longer available'; end if;
+    v_subtotal := v_subtotal + (v_product.price_tzs * v_quantity);
+  end loop;
+
+  v_order_number := 'ST-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+  v_status := 'pending';
+  insert into public.orders (
+    customer_id, order_number, customer_name, customer_phone,
+    delivery_address, payment_method, payment_status, status,
+    subtotal_tzs, total_tzs
+  ) values (
+    v_customer, v_order_number, trim(p_customer_name), trim(p_customer_phone),
+    trim(p_delivery_address), 'cash_on_delivery', 'unpaid', v_status,
+    v_subtotal, v_subtotal
+  ) returning id into v_order_id;
+
+  for v_item in select value from jsonb_array_elements(p_items) loop
+    v_quantity := (v_item ->> 'quantity')::integer;
+    select id, seller_id, name, price_tzs into v_product
+    from public.products
+    where id = (v_item ->> 'product_id')::uuid and is_active = true;
+    insert into public.order_items (
+      order_id, product_id, seller_id, product_name,
+      unit_price_tzs, quantity, line_total_tzs
+    ) values (
+      v_order_id, v_product.id, v_product.seller_id, v_product.name,
+      v_product.price_tzs, v_quantity, v_product.price_tzs * v_quantity
+    );
+  end loop;
+  return v_order_id;
+end;
+$;
+
+revoke all on function public.place_marketplace_order(text,text,text,jsonb,text) from public;
+grant execute on function public.place_marketplace_order(text,text,text,jsonb,text) to authenticated;
 
 -- Only a service-role webhook/payment verifier may transition an order to paid.
 create or replace function public.prevent_unverified_paid_order()
