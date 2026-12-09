@@ -443,10 +443,8 @@ class _HomePageState extends State<HomePage> {
           boxShadow: [BoxShadow(color: ink.withOpacity(.10), blurRadius: 8, offset: const Offset(0, 3))],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Image.memory(
-          base64Decode('$b64'),
-          fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(Icons.handshake_rounded, color: green, size: 34),
+        child: const Center(
+          child: Icon(Icons.handshake_rounded, color: green, size: 36),
         ),
       ),
       const SizedBox(width: 11),
