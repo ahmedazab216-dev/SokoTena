@@ -24,6 +24,34 @@ const ink = Color(0xFF142D24);
 const green = Color(0xFF16834A);
 const cream = Color(0xFFF7F8F4);
 
+class TanzaniaFlagBackgroundPainter extends CustomPainter {
+  const TanzaniaFlagBackgroundPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..color = const Color(0xFFF7F8F4));
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = const Color(0xFF1EB53A).withOpacity(.13));
+    final blue = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(blue, Paint()..color = const Color(0xFF00A3DD).withOpacity(.13));
+    final yellow = Paint()..color = const Color(0xFFFCD116).withOpacity(.24)..style = PaintingStyle.stroke..strokeWidth = size.width * .105;
+    final black = Paint()..color = const Color(0xFF000000).withOpacity(.12)..style = PaintingStyle.stroke..strokeWidth = size.width * .065;
+    final diagonal = Path()..moveTo(-size.width * .08, size.height * .82)..lineTo(size.width * 1.08, size.height * .18);
+    canvas.drawPath(diagonal, yellow);
+    canvas.drawPath(diagonal, black);
+  }
+  @override
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) => false;
+}
+
 class SokoTenaApp extends StatelessWidget {
   const SokoTenaApp({super.key});
   @override
@@ -229,7 +257,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+    body: Stack(children:[
+      const Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter())),
+      SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+    ]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
       onDestinationSelected:(i)=>setState(()=>tab=i),
       destinations:[
