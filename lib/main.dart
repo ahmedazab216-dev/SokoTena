@@ -306,17 +306,17 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Stack(children:[
-      const Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
+      Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
       SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
     ]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
       onDestinationSelected:(i)=>setState(()=>tab=i),
       destinations:[
-        const NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:tr('Shop')),
-        const NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:tr('Saved')),
+        NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
+        NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
         NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
-        const NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:tr('Orders')),
-        const NavigationDestination(icon:Icon(Icons.person_outline),label:tr('Account')),
+        NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
+        NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
       ]),
   );
 
@@ -332,9 +332,9 @@ class _HomePageState extends State<HomePage> {
       child:const Icon(Icons.storefront_rounded,color:Color(0xFFFFE08A),size:29)
     ),
     const SizedBox(width:11),
-    const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
-      Text(tr('Your market. Your choice.'),style:TextStyle(fontSize:11,color:Colors.black54))
+    Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
+      Text(tr('Your market. Your choice.'),style:const TextStyle(fontSize:11,color:Colors.black54))
     ])),
     const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink))
   ]));
@@ -345,11 +345,11 @@ class _HomePageState extends State<HomePage> {
       decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
       decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF126B3A),Color(0xFF087C75),Color(0xFF075985)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
-      child:const Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('WELCOME TO SOKOTENA'),style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
-        SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
-        SizedBox(height:8),Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
-      ])),Text('🛍️',style:TextStyle(fontSize:65))])))),
+      child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr('WELCOME TO SOKOTENA'),style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)), 
+        const SizedBox(height:12),const Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
+        const SizedBox(height:8),const Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
+      ])),const Text('🛍️',style:TextStyle(fontSize:65))])))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
       selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
