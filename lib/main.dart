@@ -702,10 +702,62 @@ class _HomePageState extends State<HomePage> {
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
     const SizedBox(height:12),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Request seller access')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]));
+
+  Future<void> _requestSellerAccess() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in with your email before requesting seller access.')));
+      return;
+    }
+    final business = TextEditingController();
+    final phone = TextEditingController();
+    final area = TextEditingController();
+    final form = GlobalKey<FormState>();
+    await showDialog(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Become a SokoTena seller'),
+      content: Form(key: form, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Send your details. The SokoTena team will review your request before seller access is granted.'),
+          const SizedBox(height: 12),
+          TextFormField(controller: business, decoration: const InputDecoration(labelText: 'Name / business name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your name or business name' : null),
+          TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone'), validator: (v) => v == null || v.trim().length < 8 ? 'Enter a valid phone number' : null),
+          TextFormField(controller: area, decoration: const InputDecoration(labelText: 'City / area'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your area' : null),
+        ],
+      ))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton(onPressed: () async {
+          if (!form.currentState!.validate()) return;
+          try {
+            final client = Supabase.instance.client;
+            final previous = await client.from('seller_applications').select('status').eq('user_id', user.id).maybeSingle();
+            if (previous != null) {
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              final status = (previous['status'] ?? 'pending').toString();
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'approved' ? 'Seller access is already approved.' : status == 'rejected' ? 'Your request was declined. Please contact support.' : 'Your seller request is awaiting review.')));
+              return;
+            }
+            await client.from('seller_applications').insert({
+              'user_id': user.id,
+              'business_name': business.text.trim(),
+              'contact_phone': phone.text.trim(),
+              'location': area.text.trim(),
+            });
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller request submitted for review.')));
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not submit seller request. Please try again after the seller database update is applied.')));
+          }
+        }, child: const Text('Submit request')),
+      ],
+    ));
+  }
 
   Future<void> _testServerConnection() async {
     if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
