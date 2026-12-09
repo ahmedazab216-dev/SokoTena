@@ -60,3 +60,30 @@ create policy "Admins review seller applications" on public.seller_applications
       where p.id = (select auth.uid()) and p.role = 'admin'
     )
   );
+
+-- Promote the applicant only after an administrator approves the request.
+-- The trigger runs with a tightly scoped definer function so customers cannot
+-- grant themselves seller privileges through the application table.
+create or replace function public.apply_seller_approval()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.status = 'approved' and old.status is distinct from new.status then
+    update public.profiles
+      set role = 'seller'
+      where id = new.user_id;
+    new.reviewed_at := coalesce(new.reviewed_at, now());
+  elsif new.status = 'rejected' and old.status is distinct from new.status then
+    new.reviewed_at := coalesce(new.reviewed_at, now());
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists seller_application_approval on public.seller_applications;
+create trigger seller_application_approval
+  before update of status on public.seller_applications
+  for each row execute function public.apply_seller_approval();
