@@ -19,7 +19,7 @@ create table if not exists public.seller_applications (
 
 alter table public.seller_applications enable row level security;
 revoke all on public.seller_applications from anon, authenticated;
-grant select, insert on public.seller_applications to authenticated;
+grant select, insert, update on public.seller_applications to authenticated;
 
 create policy "Users read own seller application" on public.seller_applications
   for select to authenticated
@@ -45,3 +45,18 @@ create policy "Admins read seller applications" on public.seller_applications
 grant usage on schema public to authenticated;
 
 commit;
+
+create policy "Admins review seller applications" on public.seller_applications
+  for update to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid()) and p.role = 'admin'
+    )
+  );
