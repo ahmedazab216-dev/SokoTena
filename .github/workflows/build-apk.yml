@@ -41,7 +41,7 @@ jobs:
           if [ -f test/widget_test.dart ] && grep -q 'package:material_ui/material_ui.dart' test/widget_test.dart; then
             rm test/widget_test.dart
           fi
-      - name: Configure persistent Android release signing (if secrets are set)
+      - name: Require persistent Android release signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -49,9 +49,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "::warning::Persistent signing secrets are not configured; this APK is for testing only and must not be used as an update to an installed release."
-            echo "SOKOTENA_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
-            exit 0
+            echo "::error::All persistent Android release-signing secrets are required. Refusing to build an ambiguously signed release."
+            exit 1
           fi
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/sokotena-release.jks
           keytool -list -keystore android/app/sokotena-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
@@ -104,6 +103,15 @@ jobs:
           flutter build appbundle --release --build-number "${GITHUB_RUN_NUMBER}"
           --dart-define=SUPABASE_URL=https://iwduulyrenqssxxiseix.supabase.co
           --dart-define=SUPABASE_ANON_KEY=sb_publishable_t7KrMonRMeTU7vqYORurzQ_gfsX8aOZ
+      - name: Verify persistent APK and AAB signatures
+        run: |
+          APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APK_SIGNER"
+          "$APK_SIGNER" verify --verbose --print-certs build/app/outputs/flutter-apk/app-release.apk
+          AAB_VERIFY_OUTPUT="$(jarsigner -verify -verbose build/app/outputs/bundle/release/app-release.aab 2>&1)"
+          echo "$AAB_VERIFY_OUTPUT"
+          echo "$AAB_VERIFY_OUTPUT" | grep -qi "jar verified."
+
       - name: Upload APK for device testing
         uses: actions/upload-artifact@v4
         with:
@@ -113,6 +121,6 @@ jobs:
       - name: Upload AAB for internal build review
         uses: actions/upload-artifact@v4
         with:
-          name: SokoTena-Android-AAB-TEST-ONLY-UNTIL-RELEASE-SIGNED
+          name: SokoTena-Android-AAB-Release-Candidate
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
