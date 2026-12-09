@@ -199,7 +199,12 @@ class _HomePageState extends State<HomePage> {
   bool loadingMoreProducts = false;
 
   @override
-  void initState() { super.initState(); _loadPreferences(); _loadProducts(); }
+  void initState() { super.initState(); _initializeApp(); }
+
+  Future<void> _initializeApp() async {
+    await _loadPreferences();
+    await _loadProducts();
+  }
 
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
@@ -212,7 +217,7 @@ class _HomePageState extends State<HomePage> {
     await prefs.setInt('sokotena_background_style',value);
   }
   Future<void> _setCountry(String value) async {
-    setState(() { countryCode=value; myProducts=[]; productsOffset=0; hasMoreProducts=true; });
+    setState(() { countryCode=value; myProducts=[]; cart.clear(); productsOffset=0; hasMoreProducts=true; });
     final prefs=await SharedPreferences.getInstance();
     await prefs.setString('sokotena_country',value);
     await _loadOnlineProducts();
@@ -511,6 +516,14 @@ class _HomePageState extends State<HomePage> {
   ]);
 
   void _checkout() {
+    if (countryCode=='KE') {
+      showDialog(context:context,builder:(ctx)=>AlertDialog(
+        title:const Text('Kenya checkout is coming soon'),
+        content:const Text('Kenya listings and KES prices are being prepared. Orders, delivery and payment in Kenya will be enabled after the Kenya payment and delivery setup is completed.'),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
+      ));
+      return;
+    }
     final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController();
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
@@ -519,9 +532,9 @@ class _HomePageState extends State<HomePage> {
     showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>Padding(padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
-        const SizedBox(height:8),Text('Total: TZS ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+        const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
-        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:'+255...',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Phone number',hintText:countryCode=='KE'?'+254...':'+255...',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
         const SizedBox(height:12),TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address / area',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your delivery location':null),
         const SizedBox(height:12),
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
