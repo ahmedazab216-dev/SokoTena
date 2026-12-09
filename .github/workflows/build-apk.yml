@@ -38,6 +38,47 @@ jobs:
           if [ -f test/widget_test.dart ] && grep -q 'package:material_ui/material_ui.dart' test/widget_test.dart; then
             rm test/widget_test.dart
           fi
+      - name: Configure persistent Android release signing (if secrets are set)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::warning::Persistent signing secrets are not configured; this APK is for testing only and must not be used as an update to an installed release."
+            echo "SOKOTENA_SIGNING_MODE=temporary" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/sokotena-release.jks
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          if not p.exists():
+              raise SystemExit("Expected Kotlin Gradle file android/app/build.gradle.kts was not generated.")
+          s = p.read_text()
+          marker = "    buildTypes {"
+          if marker not in s:
+              raise SystemExit("Could not safely locate buildTypes block; refusing to alter signing configuration.")
+          signing = '''    signingConfigs {
+                  create("release") {
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                      storeFile = file("sokotena-release.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                  }
+              }
+
+          '''
+          if 'create("release")' not in s:
+              s = s.replace(marker, signing + marker, 1)
+          debug_line = 'signingConfig = signingConfigs.getByName("debug")'
+          if debug_line not in s:
+              raise SystemExit("Could not find generated debug signing line; refusing to produce an ambiguously signed release.")
+          s = s.replace(debug_line, 'signingConfig = signingConfigs.getByName("release")', 1)
+          p.write_text(s)
+          PY
+          echo "SOKOTENA_SIGNING_MODE=persistent" >> "$GITHUB_ENV"
       - name: Run automated tests
         run: flutter test
       - name: Build release APK
