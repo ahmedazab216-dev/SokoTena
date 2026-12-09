@@ -1,6 +1,6 @@
-# SokoTena Android marketplace
+# SokoLink Android marketplace
 
-SokoTena is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY LIMITED**. The current app is an MVP connected to a Supabase backend when built with the configured public Supabase URL and publishable key.
+SokoLink is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY LIMITED**. The current app is an MVP connected to a Supabase backend when built with the configured public Supabase URL and publishable key.
 
 ## Current app capabilities
 
@@ -17,8 +17,8 @@ SokoTena is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY
 ## Build with GitHub Actions
 
 1. Open the repository's **Actions** tab.
-2. Run **Build SokoTena Android APK and AAB**, or push a change to `main`.
-3. Download the `SokoTena-Android-APK` artifact and extract `app-release.apk` for Android device testing.
+2. Run **Build SokoLink Android APK and AAB**, or push a change to `main`.
+3. Download the `SokoLink-Android-APK` artifact and extract `app-release.apk` for Android device testing.
 4. The workflow now requires the persistent release keystore and verifies both APK and AAB signatures before uploading artifacts.
 
 The workflow runs `flutter test`, verifies the Android application ID and namespace, builds both APK and AAB, and checks their release signatures. Its build number is derived from the GitHub Actions run number.
