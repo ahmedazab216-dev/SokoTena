@@ -24,7 +24,7 @@ jobs:
         with:
           channel: stable
       - name: Generate Android project files
-        run: flutter create . --platforms=android --project-name=sokotena --org=com.example
+        run: flutter create . --platforms=android --project-name=sokotena --org=com.automanbey
       - name: Verify Android application identity
         run: grep -R -nE 'applicationId|versionCode|versionName' android/app
       - name: Ensure Android network permission
