@@ -317,7 +317,7 @@ class _HomePageState extends State<HomePage> {
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
       gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73))),
-    if (supabaseReady && hasMoreProducts && category == 0 && search.trim().isEmpty)
+    if (supabaseReady && hasMoreProducts)
       SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
         onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
         icon:loadingMoreProducts?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more),
