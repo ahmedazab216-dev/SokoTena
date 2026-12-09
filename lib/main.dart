@@ -28,35 +28,35 @@ const gold = Color(0xFFD5A52A);
 const cream = Color(0xFFF7FAF6);
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
-  const TanzaniaFlagBackgroundPainter();
+  final int style;
+  const TanzaniaFlagBackgroundPainter(this.style);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = cream);
-    // Very soft corner panels echo the four colours of the Tanzanian flag.
-    final greenPanel = Path()
-      ..moveTo(0, 0)..lineTo(size.width * .72, 0)
-      ..lineTo(0, size.height * .72)..close();
-    canvas.drawPath(greenPanel, Paint()..color = green.withOpacity(.055));
-    final bluePanel = Path()
-      ..moveTo(size.width, size.height * .28)
-      ..lineTo(size.width, size.height)
-      ..lineTo(size.width * .28, size.height)..close();
-    canvas.drawPath(bluePanel, Paint()..color = flagBlue.withOpacity(.065));
-    // The black diagonal with narrow yellow borders is the flag's signature.
-    final diagonal = Path()
-      ..moveTo(-size.width * .12, size.height * .82)
-      ..lineTo(size.width * 1.12, size.height * .18);
-    canvas.drawPath(diagonal, Paint()
-      ..color = flagYellow.withOpacity(.16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .075);
-    canvas.drawPath(diagonal, Paint()
-      ..color = Colors.black.withOpacity(.075)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.width * .038);
+    final rect=Offset.zero & size;
+    if(style==1){
+      canvas.drawRect(rect,Paint()..color=const Color(0xFFF0F7F1));
+      final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.72,0)..lineTo(0,size.height*.72)..close();
+      canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.10));
+      final bluePanel=Path()..moveTo(size.width,0)..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
+      canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.10));
+    } else if(style==2){
+      canvas.drawRect(rect,Paint()..color=const Color(0xFFF4F6F8));
+      canvas.drawRect(rect,Paint()..shader=const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFE7F4E9),Color(0xFFE8F4FA),Color(0xFFFFF8DF)]).createShader(rect));
+      final accent=Path()..moveTo(0,size.height*.18)..lineTo(size.width*.38,0)..lineTo(size.width*.46,0)..lineTo(0,size.height*.27)..close();
+      canvas.drawPath(accent,Paint()..color=Colors.black.withOpacity(.045));
+    } else {
+      canvas.drawRect(rect,Paint()..color=cream);
+      final greenPanel=Path()..moveTo(0,0)..lineTo(size.width*.72,0)..lineTo(0,size.height*.72)..close();
+      canvas.drawPath(greenPanel,Paint()..color=green.withOpacity(.055));
+      final bluePanel=Path()..moveTo(size.width,size.height*.28)..lineTo(size.width,size.height)..lineTo(size.width*.28,size.height)..close();
+      canvas.drawPath(bluePanel,Paint()..color=flagBlue.withOpacity(.065));
+    }
+    final diagonal=Path()..moveTo(-size.width*.12,size.height*.82)..lineTo(size.width*1.12,size.height*.18);
+    canvas.drawPath(diagonal,Paint()..color=flagYellow.withOpacity(.16)..style=PaintingStyle.stroke..strokeWidth=size.width*.075);
+    canvas.drawPath(diagonal,Paint()..color=Colors.black.withOpacity(.075)..style=PaintingStyle.stroke..strokeWidth=size.width*.038);
   }
   @override
-  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) => false;
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style;
 }
 class SokoTenaApp extends StatelessWidget {
   const SokoTenaApp({super.key});
@@ -117,7 +117,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  int tab = 0, category = 0;
+  int tab = 0, category = 0, backgroundStyle = 0;
+  String appLanguage = 'en';
   String search = '';
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -129,7 +130,31 @@ class _HomePageState extends State<HomePage> {
   bool loadingMoreProducts = false;
 
   @override
-  void initState() { super.initState(); _loadProducts(); }
+  void initState() { super.initState(); _loadPreferences(); _loadProducts(); }
+
+  Future<void> _loadPreferences() async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!mounted)return;
+    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; });
+  }
+  Future<void> _setBackground(int value) async {
+    setState(()=>backgroundStyle=value);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setInt('sokotena_background_style',value);
+  }
+  Future<void> _setLanguage(String value) async {
+    setState(()=>appLanguage=value);
+    final prefs=await SharedPreferences.getInstance();
+    await prefs.setString('sokotena_language',value);
+  }
+  String tr(String key) {
+    const words={
+      'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
+      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOTENA':{'ar':'أهلاً بك في سوكوتينا','sw':'KARIBU SOKOTENA','fr':'BIENVENUE CHEZ SOKOTENA'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
+      'Welcome to SokoTena':{'ar':'أهلاً بك في سوكوتينا','sw':'Karibu SokoTena','fr':'Bienvenue sur SokoTena'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic Tanzania':{'ar':'ألوان تنزانيا الكلاسيكية','sw':'Rangi za Tanzania','fr':'Tanzanie classique'},'Green & Blue':{'ar':'الأخضر والأزرق','sw':'Kijani na bluu','fr':'Vert et bleu'},'Soft Gradient':{'ar':'تدرج هادئ','sw':'Mchanganyiko laini','fr':'Dégradé doux'}
+    };
+    return words[key]?[appLanguage]??key;
+  }
 
   Future<void> _loadProducts() async {
     final prefs = await SharedPreferences.getInstance();
@@ -281,17 +306,17 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Stack(children:[
-      const Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter())),
+      const Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
       SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
     ]),
     bottomNavigationBar: NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
       onDestinationSelected:(i)=>setState(()=>tab=i),
       destinations:[
-        const NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:'Shop'),
-        const NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:'Saved'),
-        NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:'Cart'),
-        const NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:'Orders'),
-        const NavigationDestination(icon:Icon(Icons.person_outline),label:'Account'),
+        const NavigationDestination(icon:Icon(Icons.storefront_outlined),selectedIcon:Icon(Icons.storefront),label:tr('Shop')),
+        const NavigationDestination(icon:Icon(Icons.favorite_border),selectedIcon:Icon(Icons.favorite),label:tr('Saved')),
+        NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
+        const NavigationDestination(icon:Icon(Icons.receipt_long_outlined),label:tr('Orders')),
+        const NavigationDestination(icon:Icon(Icons.person_outline),label:tr('Account')),
       ]),
   );
 
@@ -309,7 +334,7 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(width:11),
     const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Text('SokoTena',style:TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
-      Text('Your market. Your choice.',style:TextStyle(fontSize:11,color:Colors.black54))
+      Text(tr('Your market. Your choice.'),style:TextStyle(fontSize:11,color:Colors.black54))
     ])),
     const Text('Tanzania 🇹🇿',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink))
   ]));
@@ -317,11 +342,11 @@ class _HomePageState extends State<HomePage> {
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
-      decoration:InputDecoration(hintText:'Search products...',prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
+      decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
       decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF126B3A),Color(0xFF087C75),Color(0xFF075985)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
       child:const Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text('WELCOME TO SOKOTENA',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
+        Text(tr('WELCOME TO SOKOTENA'),style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)),
         SizedBox(height:12),Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
         SizedBox(height:8),Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
       ])),Text('🛍️',style:TextStyle(fontSize:65))])))),
@@ -558,17 +583,29 @@ class _HomePageState extends State<HomePage> {
 
   Widget _account() => Column(children:[
     _header(),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:const Text('Test server connection')))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
-    const SizedBox(height:12),const Text('Welcome to SokoTena',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:Text(tr('Test server connection'))))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
+    const SizedBox(height:12),Text(tr('Welcome to SokoTena'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:ink)),
     Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:const Text('Sign in with email')))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:const Text('Sign out'))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
+      value:appLanguage,decoration:const InputDecoration(filled:true,fillColor:Colors.white,border:OutlineInputBorder()),
+      items:const [DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'sw',child:Text('Kiswahili')),DropdownMenuItem(value:'fr',child:Text('Français')),DropdownMenuItem(value:'ar',child:Text('العربية'))],
+      onChanged:(v){if(v!=null)_setLanguage(v);}
+    )),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
+      ChoiceChip(label:Text(tr('Classic Tanzania')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.flag,color:green)),
+      ChoiceChip(label:Text(tr('Green & Blue')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.palette_outlined,color:flagBlue)),
+      ChoiceChip(label:Text(tr('Soft Gradient')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.gradient,color:gold)),
+    ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     const ListTile(leading:Icon(Icons.location_on_outlined,color:green),title:Text('Tanzania')),
     const SizedBox(height:12),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:const Text('Add a product')))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]);
