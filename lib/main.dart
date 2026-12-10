@@ -765,9 +765,11 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height:8),
           DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:const InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedRegion=v??regions.first; selectedDistrict=regionDistricts[selectedRegion]!.first; selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first; });}),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:const InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedDistrict=v??selectedDistrict)),
+          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:const InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedDistrict=v??selectedDistrict; final wards=regionDistrictWards['$selectedRegion|$selectedDistrict']??[]; selectedWard=wards.isNotEmpty?wards.first:''; });}),
           const SizedBox(height:12),
-          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Street, neighbourhood or landmark (optional)',hintText:'e.g. Mbezi, Sinza, Kariakoo')),
+          DropdownButtonFormField<String>(value:selectedWard.isEmpty?null:selectedWard,isExpanded:true,decoration:const InputDecoration(labelText:'Ward / Local area (Kata)'),items:(regionDistrictWards['$selectedRegion|$selectedDistrict']??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedWard=v??'')),
+          const SizedBox(height:12),
+          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Street, neighbourhood or landmark (optional)',hintText:'House number, street or nearby landmark')),
         ] else
           const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
@@ -798,7 +800,8 @@ class _HomePageState extends State<HomePage> {
         SizedBox(width:double.infinity,child:FilledButton(
           onPressed:codAgreement?(){
             if(!form.currentState!.validate())return;
-            final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'$selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
+            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
+            final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination);
           }:null,
           child:const Text('Place COD order'),
