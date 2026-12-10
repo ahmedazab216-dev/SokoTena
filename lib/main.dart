@@ -590,7 +590,7 @@ class _HomePageState extends State<HomePage> {
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pickup',groupValue:fulfillmentMethod,title:const Text('Pickup from seller'),subtitle:const Text('I will collect the item myself'),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
         if(fulfillmentMethod=='delivery') ...[
           const SizedBox(height:8),
-          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:const InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>{selectedRegion=v??regions.first;selectedDistrict=regionDistricts[selectedRegion]!.first;})),
+          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:const InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedRegion=v??regions.first; selectedDistrict=regionDistricts[selectedRegion]!.first; });}),
           const SizedBox(height:12),
           DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:const InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedDistrict=v??selectedDistrict)),
           const SizedBox(height:12),
