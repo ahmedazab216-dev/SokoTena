@@ -368,39 +368,40 @@ class _HomePageState extends State<HomePage> {
     'Collectibles & Antiques',
     'Other',
   ];
-  final regions = [
-    'Dar es Salaam',
-    'Arusha',
-    'Dodoma',
-    'Geita',
-    'Iringa',
-    'Kagera',
-    'Katavi',
-    'Kigoma',
-    'Kilimanjaro',
-    'Lindi',
-    'Manyara',
-    'Mara',
-    'Mbeya',
-    'Morogoro',
-    'Mtwara',
-    'Mwanza',
-    'Njombe',
-    'Pwani',
-    'Rukwa',
-    'Ruvuma',
-    'Shinyanga',
-    'Simiyu',
-    'Singida',
-    'Songwe',
-    'Tabora',
-    'Tanga',
-    'Kaskazini Pemba',
-    'Kusini Pemba',
-    'Kaskazini Unguja',
-    'Kusini Unguja',
-    'Mjini Magharibi',
-  ];
+  final Map<String, List<String>> regionDistricts = {
+    "Dodoma": ["Kondoa", "Mpwapwa", "Kongwa", "Chamwino", "Dodoma Urban", "Bahi", "Chemba"],
+    "Arusha": ["Monduli", "Meru", "Arusha Urban", "Karatu", "Ngorongoro", "Arusha", "Longido"],
+    "Kilimanjaro": ["Rombo", "Mwanga", "Same", "Moshi", "Hai", "Moshi Urban", "Siha"],
+    "Tanga": ["Lushoto", "Korogwe", "Muheza", "Tanga Urban", "Pangani", "Handeni", "Kilindi", "Mkinga", "Korogwe Township Authority", "Handeni Mji"],
+    "Morogoro": ["Kilosa", "Morogoro", "Kilombero", "Ulanga", "Morogoro Urban", "Mvomero", "Gairo"],
+    "Pwani": ["Bagamoyo", "Kibaha", "Kisarawe", "Mkuranga", "Rufiji", "Mafia", "Kibaha Urban"],
+    "Dar es Salaam": ["Kinondoni", "Ilala", "Temeke"],
+    "Lindi": ["Kilwa", "Lindi", "Nachingwea", "Liwale", "Ruangwa", "Lindi Urban"],
+    "Mtwara": ["Mtwara", "Newala", "Masasi", "Tandahimba", "Mtwara Urban", "Nanyumbu", "Masasi  Township Authority"],
+    "Ruvuma": ["Tunduru", "Songea", "Mbinga", "Songea Urban", "Namtumbo", "Nyasa"],
+    "Iringa": ["Iringa", "Mufindi", "Iringa Urban", "Kilolo", "Mafinga Township Authority"],
+    "Mbeya": ["Chunya", "Mbeya", "Kyela", "Rungwe", "Mbarali", "Mbeya Urban"],
+    "Songwe": ["Songwe", "Ileje", "Mbozi", "Momba", "Tunduma"],
+    "Singida": ["Iramba", "Singida", "Manyoni", "Singida Urban", "Ikungi", "Mkalama"],
+    "Tabora": ["Nzega", "Igunga", "Uyui", "Urambo", "Sikonge", "Tabora Urban", "Kaliua"],
+    "Rukwa": ["Kalambo", "Sumbawanga", "Nkasi", "Sumbawanga Urban"],
+    "Kigoma": ["Kibondo", "Kasulu", "Kigoma", "Kigoma  Urban", "Uvinza", "Buhigwe", "Kakonko", "Kasulu Township Authority"],
+    "Shinyanga": ["Shinyanga Urban", "Kishapu", "Shinyanga", "Kahama", "Kahama Township Authority"],
+    "Kagera": ["Karagwe", "Bukoba", "Muleba", "Biharamulo", "Ngara", "Bukoba Urban", "Missenyi", "Kyerwa"],
+    "Mwanza": ["Ukerewe", "Magu", "Nyamagana", "Kwimba", "Sengerema", "Ilemela", "Misungwi"],
+    "Mara": ["Tarime", "Serengeti", "Musoma", "Bunda", "Rorya", "Butiam", "Musoma Urban"],
+    "Manyara": ["Babati", "Hanang", "Mbulu", "Simanjiro", "Kiteto", "Babati Urban"],
+    "Njombe": ["Njombe Urban", "Wanging'ombe", "Makete", "Njombe", "Ludewa", "Makambako Township Authority"],
+    "Katavi": ["Mpanda Urban", "Mpanda", "Mlele"],
+    "Simiyu": ["Bariadi", "Itilima", "Meatu", "Maswa", "Busega"],
+    "Geita": ["Geita", "Nyang'hwale", "Mbogwe", "Bukombe", "Chato"],
+    "Kaskazini Unguja": ["Kaskazini A", "Kaskazini B"],
+    "Kusini Unguja": ["Kati", "Kusini"],
+    "Mjini Magharibi": ["Magharibi", "Mjini"],
+    "Kaskazini Pemba": ["Wete", "Micheweni"],
+    "Kusini Pemba": ["Chake Chake", "Mkoani"]
+  };
+  late final List<String> regions = regionDistricts.keys.toList();
 
   Future<String> _persistPickedImage(XFile image) async {
     final directory=await getApplicationDocumentsDirectory();
@@ -573,6 +574,9 @@ class _HomePageState extends State<HomePage> {
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
     var codAgreement=false;
+    var fulfillmentMethod='delivery';
+    var selectedRegion='Dar es Salaam';
+    var selectedDistrict=regionDistricts[selectedRegion]!.first;
     final picker=ImagePicker();
     showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>Padding(padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -580,7 +584,19 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
         const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:'Phone number',hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
-        const SizedBox(height:12),TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Delivery address / area',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your delivery location':null),
+        const SizedBox(height:16),
+        const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:const Text('Delivery to my address'),subtitle:const Text('Choose your region and district'),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pickup',groupValue:fulfillmentMethod,title:const Text('Pickup from seller'),subtitle:const Text('I will collect the item myself'),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        if(fulfillmentMethod=='delivery') ...[
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:const InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>{selectedRegion=v??regions.first;selectedDistrict=regionDistricts[selectedRegion]!.first;})),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:const InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedDistrict=v??selectedDistrict)),
+          const SizedBox(height:12),
+          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Street, neighbourhood or landmark (optional)',hintText:'e.g. Mbezi, Sinza, Kariakoo')),
+        ] else
+          const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
         OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
@@ -607,17 +623,21 @@ class _HomePageState extends State<HomePage> {
         )),
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
-          onPressed:codAgreement?()=>_submitOrder(ctx,form,name,phone,address,orderImages):null,
+          onPressed:codAgreement?(){
+            if(!form.currentState!.validate())return;
+            final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'$selectedRegion, $selectedDistrict${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination);
+          }:null,
           child:const Text('Place COD order'),
         ))
       ]))))));
   }
 
-  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages) async {
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress) async {
     if (!form.currentState!.validate()) return;
     if (!supabaseReady) {
       final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
-      setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
+      setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
       return;
@@ -640,7 +660,7 @@ class _HomePageState extends State<HomePage> {
       final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
         'p_customer_name':name.text.trim(),
         'p_customer_phone':phone.text.trim(),
-        'p_delivery_address':address.text.trim(),
+        'p_delivery_address':deliveryAddress,
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
       final orderNumberResult = await Supabase.instance.client.rpc(
@@ -665,7 +685,7 @@ class _HomePageState extends State<HomePage> {
       }
 
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
-      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),address.text.trim(),itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) {
