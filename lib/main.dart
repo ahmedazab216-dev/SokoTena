@@ -820,6 +820,8 @@ class _HomePageState extends State<HomePage> {
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
     var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
     final picker=ImagePicker();
+    var submittingOrder=false;
+    var submitStatus='Submitting your order...';
     showModalBottomSheet(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Colors.white,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>AnimatedPadding(duration:const Duration(milliseconds:180),curve:Curves.easeOut,padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(key:const PageStorageKey('sokolink-checkout-scroll'),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
@@ -858,22 +860,24 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
-          onPressed:(){
+          onPressed:submittingOrder?null:(){
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
-            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim());
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
-          child:Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
+          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
 
-  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference) async {
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, void Function(bool,String) setOrderBusy) async {
     if (!form.currentState!.validate()) return;
+    setOrderBusy(true,'Submitting your order...');
     if (!supabaseReady) {
       final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
       setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
+      setOrderBusy(false,'Order saved');
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
       return;
@@ -901,6 +905,7 @@ class _HomePageState extends State<HomePage> {
         'p_payment_reference':paymentReference,
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
+      setOrderBusy(true,'Generating your order reference...');
       // Read the persisted order number directly first. This uses the
       // customer's existing "read own orders" RLS policy and avoids making
       // successful order creation depend on an optional helper RPC.
@@ -932,6 +937,7 @@ class _HomePageState extends State<HomePage> {
       }
 
       var photosUploaded = true;
+      if(orderImages.isNotEmpty) setOrderBusy(true,'Uploading attached photos...');
       for (final photo in orderImages) {
         try {
           final ext = photo.path.split('.').last.toLowerCase();
@@ -944,6 +950,7 @@ class _HomePageState extends State<HomePage> {
       }
 
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setOrderBusy(true,'Finishing your order...');
       setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
       if (sheetContext.mounted) Navigator.pop(sheetContext);
@@ -971,6 +978,7 @@ class _HomePageState extends State<HomePage> {
         );
       }
     } catch (e) {
+      setOrderBusy(false,'Could not submit order');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
   }
