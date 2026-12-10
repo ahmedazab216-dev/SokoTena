@@ -1012,11 +1012,100 @@ class _HomePageState extends State<HomePage> {
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
     const SizedBox(height:12),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_sendFeedback,icon:const Icon(Icons.campaign_outlined),label:const Text('Complaints & Suggestions / شكاوى واقتراحات')))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showFeedbackHistory,icon:const Icon(Icons.history),label:const Text('My reports & suggestions / سجل الشكاوى والاقتراحات')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Request seller access')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]));
+
+  Future<void> _sendFeedback() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in with email before sending a report or suggestion.')));
+      return;
+    }
+    String kind = 'complaint';
+    final subject = TextEditingController();
+    final details = TextEditingController();
+    final form = GlobalKey<FormState>();
+    await showDialog(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialog) => AlertDialog(
+      title: const Text('Complaints & Suggestions'),
+      content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          value: kind,
+          decoration: const InputDecoration(labelText: 'Report type'),
+          items: const [
+            DropdownMenuItem(value: 'complaint', child: Text('Complaint / شكوى')),
+            DropdownMenuItem(value: 'suggestion', child: Text('Suggestion / اقتراح')),
+            DropdownMenuItem(value: 'service_issue', child: Text('Service issue / قصور في الخدمة')),
+            DropdownMenuItem(value: 'other', child: Text('Other / أخرى')),
+          ],
+          onChanged: (v) => setDialog(() => kind = v ?? 'complaint'),
+        ),
+        TextFormField(controller: subject, decoration: const InputDecoration(labelText: 'Subject / عنوان البلاغ'), validator: (v) => v == null || v.trim().isEmpty ? 'Please enter a subject' : null),
+        TextFormField(controller: details, maxLines: 5, decoration: const InputDecoration(labelText: 'Details / التفاصيل'), validator: (v) => v == null || v.trim().length < 10 ? 'Please add more details (at least 10 characters)' : null),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        FilledButton.icon(onPressed: () async {
+          if (!form.currentState!.validate()) return;
+          try {
+            await Supabase.instance.client.from('customer_feedback').insert({
+              'user_id': user.id,
+              'type': kind,
+              'subject': subject.text.trim(),
+              'details': details.text.trim(),
+              'status': 'received',
+            });
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your report was submitted. You can follow it in your report history.')));
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not submit. Please try again after the feedback database update is applied.')));
+          }
+        }, icon: const Icon(Icons.send), label: const Text('Send')),
+      ],
+    )));
+  }
+
+  Future<void> _showFeedbackHistory() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in with email to view your report history.')));
+      return;
+    }
+    await showModalBottomSheet(context: context, isScrollControlled: true, builder: (sheetContext) => SafeArea(
+      child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .75, child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('My reports & suggestions', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 12),
+          Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+              if (snapshot.hasError) return const Center(child: Text('Could not load history. Apply the feedback database update and try again.'));
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Center(child: Text('No reports or suggestions yet.'));
+              return ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+                final row = rows[i];
+                final type = (row['type'] ?? '').toString();
+                final status = (row['status'] ?? 'received').toString();
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(type == 'suggestion' ? Icons.lightbulb_outline : Icons.report_problem_outlined, color: green),
+                  title: Text((row['subject'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${type.replaceAll('_', ' ')} • ${row['details'] ?? ''}${row['admin_reply'] == null ? '' : '\nReply: ${row['admin_reply']}'}'),
+                  trailing: Chip(label: Text(status)),
+                );
+              });
+            },
+          )),
+        ]),
+      )),
+    ));
+  }
 
   Future<void> _requestSellerAccess() async {
     final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
