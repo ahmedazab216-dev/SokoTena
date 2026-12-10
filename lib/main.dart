@@ -745,7 +745,6 @@ class _HomePageState extends State<HomePage> {
     final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController();
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
-    var codAgreement=false;
     var fulfillmentMethod='delivery';
     var selectedRegion='Dar es Salaam';
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
@@ -777,34 +776,26 @@ class _HomePageState extends State<HomePage> {
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
-        const ListTile(
-          contentPadding:EdgeInsets.zero,
-          leading:Icon(Icons.payments_outlined,color:green),
-          title:Text('Cash on delivery'),
-          subtitle:Text('Available when you and the seller agree. Pay the seller when the order arrives.'),
+        Card(
+          margin:EdgeInsets.zero,
+          color:Color(0xFFEAF7EF),
+          child:ListTile(
+            contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:4),
+            leading:Icon(Icons.check_circle,color:Color(0xFF16834A),size:28),
+            title:Text('Cash on delivery',style:TextStyle(fontWeight:FontWeight.w800,color:ink)),
+            subtitle:Text('Default payment method. Pay when you receive or collect your order.'),
+            trailing:Text('DEFAULT',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:Color(0xFF16834A))),
+          ),
         ),
-        const ListTile(
-          contentPadding:EdgeInsets.zero,
-          leading:Icon(Icons.lock_outline,color:Colors.blueGrey),
-          title:Text('Online payment'),
-          subtitle:Text('M-Pesa • Tigo Pesa • NMB • Cards — being connected'),
-        ),
-        StatefulBuilder(builder:(context,setAgreement)=>CheckboxListTile(
-          contentPadding:EdgeInsets.zero,
-          value:codAgreement,
-          onChanged:(value)=>setAgreement(()=>codAgreement=value??false),
-          controlAffinity:ListTileControlAffinity.leading,
-          title:const Text('I agree to pay the seller when I receive or collect the item'),
-        )),
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
-          onPressed:codAgreement?(){
+          onPressed:(){
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination);
-          }:null,
-          child:const Text('Place COD order'),
+          },
+          child:const Text('Place order • Cash on delivery'),
         ))
       ]))))));
   }
@@ -839,13 +830,34 @@ class _HomePageState extends State<HomePage> {
         'p_delivery_address':deliveryAddress,
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
-      final orderNumberResult = await Supabase.instance.client.rpc(
-        'get_my_order_number',
-        params: {'p_order_id': orderId.toString()},
-      );
-      final orderNumber = orderNumberResult?.toString() ?? '';
+      // Read the persisted order number directly first. This uses the
+      // customer's existing "read own orders" RLS policy and avoids making
+      // successful order creation depend on an optional helper RPC.
+      String orderNumber = '';
+      try {
+        final orderRow = await Supabase.instance.client
+            .from('orders')
+            .select('order_number')
+            .eq('id', orderId.toString())
+            .maybeSingle();
+        orderNumber = orderRow?['order_number']?.toString() ?? '';
+      } catch (readError) {
+        debugPrint('SokoLink direct order number lookup failed: $readError');
+      }
+      // Keep compatibility with databases where the helper RPC is available.
+      if (orderNumber.isEmpty) {
+        try {
+          final orderNumberResult = await Supabase.instance.client.rpc(
+            'get_my_order_number',
+            params: {'p_order_id': orderId.toString()},
+          );
+          orderNumber = orderNumberResult?.toString() ?? '';
+        } catch (rpcError) {
+          debugPrint('SokoLink order number RPC fallback failed: $rpcError');
+        }
+      }
       if (orderNumber.isEmpty || orderNumber == 'null') {
-        throw Exception('Your order was submitted, but its reference code could not be retrieved. Please open My Orders or contact support before placing it again.');
+        throw Exception('Order was created, but its saved reference number could not be read. Check My Orders before trying again.');
       }
 
       var photosUploaded = true;
