@@ -15,8 +15,8 @@
       <path d="M 690,268 C 645,275 610,290 565,285 C 535,282 505,265 488,252 C 478,244 486,232 500,236 C 525,244 545,248 565,246 C 575,245 575,236 562,231 C 538,221 510,198 475,188 C 505,165 555,168 600,188 C 635,203 665,205 690,198 Z" transform="translate(0, 62)" />
     </clipPath>
   </defs>
-  <rect width="800" height="800" fill="#FFFFFF" />
-  <!-- Enlarge the complete brand mark to reduce unused white space on phone icons. -->
+  <rect width="800" height="800" fill="#FCD116" />
+  <!-- Enlarge the complete brand mark to reduce unused background space on phone icons. -->
   <g transform="translate(400 400) scale(1.32) translate(-400 -400)">
     <use href="#tanzania-flag-fill" clip-path="url(#sokolink-emblem)" />
     <path d="M 385,230 L 415,280" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" />
