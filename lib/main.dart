@@ -1541,12 +1541,12 @@ class _HomePageState extends State<HomePage> {
         final amount=int.parse(price.text.replaceAll(',','').trim());
         final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
         if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
-        setDialog(()=>{publishing=true;publishStatus='Checking seller access...';});
+        setDialog(() { publishing=true; publishStatus='Checking seller access...'; });
         try{
           if(supabaseReady){
             final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
             if(profile==null||!['seller','admin'].contains(profile['role'])){
-              setDialog(()=>{publishing=false;publishStatus='Preparing your listing...';});
+              setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
               return;
             }
@@ -1578,7 +1578,7 @@ class _HomePageState extends State<HomePage> {
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
-          setDialog(()=>{publishing=false;publishStatus='Preparing your listing...';});
+          setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));
           return;
         }
