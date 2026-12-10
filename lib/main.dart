@@ -785,7 +785,6 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height:8),
           TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
-          const Padding(padding:EdgeInsets.only(top:6),child:Text('Payment support: +255742033169 (Company Manager)',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700,color:ink))),
         ],
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
