@@ -38,8 +38,22 @@ jobs:
         run: |
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+      - name: Generate SokoLink logo PNG for Android launcher
+        run: |
+          python3 -m pip install --quiet cairosvg
+          python3 - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(
+              url="assets/branding/sokolink_logo.svg",
+              write_to="assets/branding/sokolink_logo.png",
+              output_width=1024,
+              output_height=1024,
+          )
+          PY
       - name: Install dependencies
         run: flutter pub get
+      - name: Generate Android launcher icon from official SokoLink logo
+        run: dart run flutter_launcher_icons
       - name: Remove Flutter-generated placeholder test
         run: |
           if [ -f test/widget_test.dart ] && grep -q 'package:material_ui/material_ui.dart' test/widget_test.dart; then
