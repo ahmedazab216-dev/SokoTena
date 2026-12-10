@@ -22,8 +22,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/sokolink_logo.svg
-  assets:
-    - assets/branding/sokolink_logo.svg
 
 flutter_launcher_icons:
   android: true
