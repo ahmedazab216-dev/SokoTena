@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <g id="tanzania-flag-fill">
+      <rect x="0" y="0" width="800" height="800" fill="#1EB53A" />
+      <polygon points="800,120 800,800 120,800" fill="#00A3DD" />
+      <polygon points="0,680 680,0 800,0 800,150 150,800 0,800" fill="#FCD116" />
+      <polygon points="0,725 725,0 800,0 800,105 105,800 0,800" fill="#000000" />
+    </g>
+    <clipPath id="sokolink-emblem">
+      <path d="M 285,235 H 375 A 85,85 0 0 1 375,405 H 285 A 85,85 0 0 1 285,235 Z
+               M 285,273 A 47,47 0 0 0 285,367 H 375 A 47,47 0 0 0 375,273 Z" clip-rule="evenodd" />
+      <path d="M 425,235 H 515 A 85,85 0 0 1 515,405 H 425 A 85,85 0 0 1 425,235 Z
+               M 425,273 A 47,47 0 0 0 425,367 H 515 A 47,47 0 0 0 425,273 Z" clip-rule="evenodd" />
+      <path d="M 110,305 C 155,295 190,280 235,285 C 265,288 295,305 312,318 C 322,326 314,338 300,334 C 275,326 255,322 235,324 C 225,325 225,334 238,339 C 262,349 290,372 325,382 C 295,405 245,402 200,382 C 165,367 135,365 110,372 Z" />
+      <path d="M 690,268 C 645,275 610,290 565,285 C 535,282 505,265 488,252 C 478,244 486,232 500,236 C 525,244 545,248 565,246 C 575,245 575,236 562,231 C 538,221 510,198 475,188 C 505,165 555,168 600,188 C 635,203 665,205 690,198 Z" transform="translate(0, 62)" />
+    </clipPath>
+  </defs>
+  <rect width="800" height="800" fill="#FFFFFF" />
+  <use href="#tanzania-flag-fill" clip-path="url(#sokolink-emblem)" />
+  <path d="M 385,230 L 415,280" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" />
+  <path d="M 385,360 L 415,410" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" />
+  <text x="400" y="545" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="800" letter-spacing="-1">
+    <tspan fill="#00A3DD">S</tspan><tspan fill="#000000">oko</tspan><tspan fill="#1EB53A">Lin</tspan><tspan fill="#FCD116">k</tspan>
+  </text>
+</svg>
