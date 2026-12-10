@@ -742,10 +742,11 @@ class _HomePageState extends State<HomePage> {
       ));
       return;
     }
-    final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController();
+    final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController(), paymentReference=TextEditingController();
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
     var fulfillmentMethod='delivery';
+    var paymentMethod='cash_on_delivery';
     var selectedRegion='Dar es Salaam';
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
     var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
@@ -776,17 +777,15 @@ class _HomePageState extends State<HomePage> {
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
-        Card(
-          margin:EdgeInsets.zero,
-          color:Color(0xFFEAF7EF),
-          child:ListTile(
-            contentPadding:EdgeInsets.symmetric(horizontal:12,vertical:4),
-            leading:Icon(Icons.check_circle,color:Color(0xFF16834A),size:28),
-            title:Text('Cash on delivery',style:TextStyle(fontWeight:FontWeight.w800,color:ink)),
-            subtitle:Text('Default payment method. Pay when you receive or collect your order.'),
-            trailing:Text('DEFAULT',style:TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:Color(0xFF16834A))),
-          ),
-        ),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:const Text('Cash on delivery'),subtitle:const Text('Pay when you receive or collect your order.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:const Text('NMB Bank transfer'),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:const Text('Vodacom Lipa'),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:const Text('Mixx by Yas'),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        if(paymentMethod!='cash_on_delivery') ...[
+          const SizedBox(height:8),
+          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
+        ],
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
@@ -794,14 +793,14 @@ class _HomePageState extends State<HomePage> {
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
-            _submitOrder(ctx,form,name,phone,address,orderImages,destination);
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim());
           },
-          child:const Text('Place order • Cash on delivery'),
+          child:Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
 
-  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress) async {
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference) async {
     if (!form.currentState!.validate()) return;
     if (!supabaseReady) {
       final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
@@ -829,6 +828,8 @@ class _HomePageState extends State<HomePage> {
         'p_customer_name':name.text.trim(),
         'p_customer_phone':phone.text.trim(),
         'p_delivery_address':deliveryAddress,
+        'p_payment_method':paymentMethod,
+        'p_payment_reference':paymentReference,
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
       // Read the persisted order number directly first. This uses the
