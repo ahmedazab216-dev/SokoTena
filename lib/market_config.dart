@@ -1,7 +1,5 @@
-/// Country and currency metadata for the planned multi-market rollout.
-///
-/// This is deliberately not wired into listings or checkout yet. The live
-/// database remains TZS-only until a reviewed Supabase migration is approved.
+/// SokoLink is a Tanzania-only marketplace.
+/// All listings, orders, and displayed prices use Tanzanian shillings (TZS).
 class MarketConfig {
   final String countryCode;
   final String countryName;
@@ -25,21 +23,10 @@ class MarketConfig {
     defaultLanguage: 'sw',
   );
 
-  static const kenya = MarketConfig(
-    countryCode: 'KE',
-    countryName: 'Kenya',
-    currencyCode: 'KES',
-    currencyName: 'Kenyan shilling',
-    defaultLanguage: 'sw',
-  );
-
-  static const supportedMarkets = <MarketConfig>[tanzania, kenya];
+  static const supportedMarkets = <MarketConfig>[tanzania];
 
   static MarketConfig? fromCountryCode(String code) {
-    for (final market in supportedMarkets) {
-      if (market.countryCode == code.trim().toUpperCase()) return market;
-    }
-    return null;
+    return code.trim().toUpperCase() == 'TZ' ? tanzania : null;
   }
 
   String formatAmount(int amount) {
