@@ -1014,11 +1014,209 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height:12),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_sendFeedback,icon:const Icon(Icons.campaign_outlined),label:const Text('Complaints & Suggestions / شكاوى واقتراحات')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showFeedbackHistory,icon:const Icon(Icons.history),label:const Text('My reports & suggestions / سجل الشكاوى والاقتراحات')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserAdmin(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _showAdminFeedbackPanel,
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  label: const Text('Admin: manage customer reports'),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Request seller access')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]));
+
+  Future<bool> _isCurrentUserAdmin() async {
+    if (!supabaseReady) return false;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return false;
+    try {
+      final profile = await Supabase.instance.client
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+      return profile?['role'] == 'admin';
+    } catch (e) {
+      debugPrint('SokoLink admin role check: $e');
+      return false;
+    }
+  }
+
+  Future<void> _showAdminFeedbackPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Customer complaints & suggestions',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                  const SizedBox(height: 6),
+                  const Text('Review reports, update their status, and send a reply to the customer.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12)),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: Supabase.instance.client
+                        .from('customer_feedback')
+                        .select('id,user_id,type,subject,details,status,admin_reply,created_at')
+                        .order('created_at', ascending: false),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load reports: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No customer reports yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const Divider(height: 20),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'received').toString();
+                            final type = (row['type'] ?? 'other').toString().replaceAll('_', ' ');
+                            final created = DateTime.tryParse((row['created_at'] ?? '').toString());
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Expanded(child: Text((row['subject'] ?? '').toString(),
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                                      Chip(label: Text(status.replaceAll('_', ' '))),
+                                    ]),
+                                    Text('${type.toUpperCase()} • Customer ID: ${row['user_id']}',
+                                      style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                                    if (created != null)
+                                      Text(created.toLocal().toString().substring(0, 16),
+                                        style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                    const SizedBox(height: 8),
+                                    Text((row['details'] ?? '').toString()),
+                                    if ((row['admin_reply'] ?? '').toString().trim().isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text('Previous reply: ${row['admin_reply']}',
+                                        style: const TextStyle(color: green, fontWeight: FontWeight.w600)),
+                                    ],
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: FilledButton.tonalIcon(
+                                        onPressed: () async {
+                                          final reply = TextEditingController(text: (row['admin_reply'] ?? '').toString());
+                                          String nextStatus = status;
+                                          final form = GlobalKey<FormState>();
+                                          final saved = await showDialog<bool>(
+                                            context: sheetContext,
+                                            builder: (dialogContext) => StatefulBuilder(
+                                              builder: (dialogContext, setDialog) => AlertDialog(
+                                                title: const Text('Update customer report'),
+                                                content: Form(
+                                                  key: form,
+                                                  child: Column(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      DropdownButtonFormField<String>(
+                                                        value: nextStatus,
+                                                        decoration: const InputDecoration(labelText: 'Status'),
+                                                        items: const [
+                                                          DropdownMenuItem(value: 'received', child: Text('Received')),
+                                                          DropdownMenuItem(value: 'under_review', child: Text('Under review')),
+                                                          DropdownMenuItem(value: 'in_progress', child: Text('In progress')),
+                                                          DropdownMenuItem(value: 'resolved', child: Text('Resolved')),
+                                                          DropdownMenuItem(value: 'closed', child: Text('Closed')),
+                                                        ],
+                                                        onChanged: (value) => setDialog(() => nextStatus = value ?? 'received'),
+                                                      ),
+                                                      const SizedBox(height: 12),
+                                                      TextFormField(
+                                                        controller: reply,
+                                                        maxLines: 4,
+                                                        decoration: const InputDecoration(labelText: 'Reply to customer'),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                actions: [
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save update')),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                          if (saved != true) return;
+                                          try {
+                                            await Supabase.instance.client
+                                              .from('customer_feedback')
+                                              .update({
+                                                'status': nextStatus,
+                                                'admin_reply': reply.text.trim().isEmpty ? null : reply.text.trim(),
+                                                'updated_at': DateTime.now().toUtc().toIso8601String(),
+                                              })
+                                              .eq('id', row['id']);
+                                            if (sheetContext.mounted) {
+                                              setSheet(() {});
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(content: Text('Customer report updated.')),
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Update failed. Check that the latest feedback SQL migrations are applied.')),
+                                            );
+                                          } finally {
+                                            reply.dispose();
+                                          }
+                                        },
+                                        icon: const Icon(Icons.edit_outlined),
+                                        label: const Text('Review / reply'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _sendFeedback() async {
     final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
