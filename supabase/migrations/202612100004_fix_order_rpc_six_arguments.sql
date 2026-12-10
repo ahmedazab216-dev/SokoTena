@@ -16,8 +16,8 @@ alter table public.orders
   add constraint orders_payment_status_check
     check (payment_status in ('pending','pending_review','paid','failed'));
 
-drop function if exists public.place_marketplace_order(text,text,text,jsonb,text);
 drop function if exists public.place_marketplace_order(text,text,text,jsonb);
+drop function if exists public.place_marketplace_order(text,text,text,jsonb,text);
 
 create or replace function public.place_marketplace_order(
   p_customer_name text,
