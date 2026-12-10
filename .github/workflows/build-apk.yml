@@ -38,6 +38,28 @@ jobs:
         run: |
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+      - name: Configure SokoLink email confirmation deep link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = "        </activity>"
+          intent_filter = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="sokolink" android:host="login-callback" />
+                      </intent-filter>
+          """
+          if 'android:scheme="sokolink"' not in s:
+              if marker not in s:
+                  raise SystemExit("Could not find MainActivity closing tag for deep-link setup.")
+              s = s.replace(marker, intent_filter + marker, 1)
+          p.write_text(s)
+          PY
+          grep -q 'android:scheme="sokolink"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
       - name: Generate SokoLink logo PNG for Android launcher
         run: |
           python3 -m pip install --quiet cairosvg
