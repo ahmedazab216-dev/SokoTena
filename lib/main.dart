@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:app_links/app_links.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -12,12 +14,26 @@ import 'package:video_player/video_player.dart';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
+StreamSubscription<Uri>? _authLinkSubscription;
+
+Future<void> _handleAuthLink(Uri uri) async {
+  if (!supabaseReady || uri.scheme != 'sokolink' || uri.host != 'login-callback') return;
+  try {
+    await Supabase.instance.client.auth.getSessionFromUrl(uri);
+  } catch (error) {
+    debugPrint('SokoLink email confirmation callback failed: $error');
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
+    final appLinks = AppLinks();
+    _authLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
+    final initialLink = await appLinks.getInitialLink();
+    if (initialLink != null) await _handleAuthLink(initialLink);
   }
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -1466,7 +1482,7 @@ class _HomePageState extends State<HomePage> {
         setDialog(()=>busy=true);
         try {
           if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text);
+            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) {
               await _loadOnlineProducts();
