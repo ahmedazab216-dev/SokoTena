@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
@@ -143,8 +144,60 @@ class SokoLinkApp extends StatelessWidget {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5)),
       ),
     ),
-    home: const HomePage(),
+    home: const SokoLinkSplashGate(),
   );
+}
+
+class SokoLinkLogo extends StatelessWidget {
+  final double size;
+  const SokoLinkLogo({super.key, this.size = 72});
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    'assets/branding/sokolink_logo.svg',
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    semanticsLabel: 'SokoLink official logo',
+  );
+}
+
+class SokoLinkSplashGate extends StatefulWidget {
+  const SokoLinkSplashGate({super.key});
+  @override
+  State<SokoLinkSplashGate> createState() => _SokoLinkSplashGateState();
+}
+
+class _SokoLinkSplashGateState extends State<SokoLinkSplashGate> {
+  bool showHome = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => showHome = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (showHome) return const HomePage();
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SokoLinkLogo(size: 220),
+            const SizedBox(height: 18),
+            const Text('SokoLink', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: ink)),
+            const SizedBox(height: 18),
+            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF1EB53A))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ProductVideoPlayer extends StatefulWidget {
@@ -626,7 +679,7 @@ class _HomePageState extends State<HomePage> {
         ),
         clipBehavior: Clip.antiAlias,
         child: const Center(
-          child: Icon(Icons.handshake_rounded, color: green, size: 36),
+          child: SokoLinkLogo(size: 62),
         ),
       ),
       const SizedBox(width: 11),
