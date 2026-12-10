@@ -7,14 +7,27 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_svg: ^2.0.10+1
   shared_preferences: ^2.3.2
   image_picker: ^1.1.2
   path_provider: ^2.1.4
   supabase_flutter: ^2.8.4
   video_player: ^2.9.2
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.3
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/sokolink_logo.svg
+  assets:
+    - assets/branding/sokolink_logo.svg
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/branding/sokolink_logo.png
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/branding/sokolink_logo.png
