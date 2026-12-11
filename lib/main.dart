@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -262,7 +263,7 @@ class HomePage extends StatefulWidget {
   @override State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -277,7 +278,9 @@ class _HomePageState extends State<HomePage> {
   bool loadingMoreProducts = false;
 
   @override
-  void initState() { super.initState(); _initializeApp(); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _initializeApp(); }
+  @override void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _loadOnlineOrders(); }
+  @override void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
 
   Future<void> _initializeApp() async {
     await _loadPreferences();
@@ -849,12 +852,13 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:const Text('Cash on delivery'),subtitle:const Text('Pay when you receive or collect your order.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pesapal',groupValue:paymentMethod,title:const Text('Pay online by mobile money or card'),subtitle:const Text('Continue to Pesapal to choose a payment method.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:const Text('NMB Bank transfer'),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:const Text('Vodacom Lipa'),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:const Text('Mixx by Yas'),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         if(paymentMethod!='cash_on_delivery') ...[
           const SizedBox(height:8),
-          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&paymentMethod!='pesapal'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
         ],
         const SizedBox(height:12),
@@ -866,7 +870,7 @@ class _HomePageState extends State<HomePage> {
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
-          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
+          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':paymentMethod=='pesapal'?'Place order • Pay online':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
@@ -936,6 +940,17 @@ class _HomePageState extends State<HomePage> {
         throw Exception('Order was created, but its saved reference number could not be read. Check My Orders before trying again.');
       }
 
+      String? paymentUrl;
+      if (paymentMethod == 'pesapal') {
+        setOrderBusy(true,'Preparing payment page...');
+        final response = await Supabase.instance.client.functions.invoke('pesapal-checkout', body: {'order_id': orderId.toString()});
+        final data = response.data;
+        if (response.status < 200 || response.status >= 300 || data is! Map || data['redirect_url'] == null) {
+          throw Exception('Order saved but payment setup is unavailable. Check My Orders before retrying.');
+        }
+        paymentUrl = data['redirect_url'].toString();
+      }
+
       var photosUploaded = true;
       if(orderImages.isNotEmpty) setOrderBusy(true,'Uploading attached photos...');
       for (final photo in orderImages) {
@@ -953,6 +968,7 @@ class _HomePageState extends State<HomePage> {
       setOrderBusy(true,'Finishing your order...');
       setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
+      if (paymentUrl != null) { try { await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication); } catch (_) {} }
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) {
         await showDialog<void>(
