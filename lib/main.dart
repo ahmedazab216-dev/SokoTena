@@ -941,7 +941,7 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:10),
       ],
       if(role=='owner'||role=='admin') ...[
-        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.mark_unread_chat_alt),label:const Text('Customer complaints & suggestions')),
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:const Text('Customer complaints & suggestions')),
         const SizedBox(height:10),
         FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:const Text('Approve seller applications')),
         const SizedBox(height:10),
