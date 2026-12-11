@@ -1564,16 +1564,17 @@ class _HomePageState extends State<HomePage> {
                                                 content: DropdownButtonFormField<String>(
                                                   value: nextStatus,
                                                   decoration: const InputDecoration(labelText: 'New status'),
-                                                  items: const [
-                                                    DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
-                                                    DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                                                    DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
-                                                    DropdownMenuItem(value: 'preparing', child: Text('Preparing')),
-                                                    DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
-                                                    DropdownMenuItem(value: 'completed', child: Text('Completed')),
-                                                    DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                                                    DropdownMenuItem(value: 'returned', child: Text('Returned')),
-                                                    DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
+                                                  items: [
+                                                    if (status == 'awaiting_payment')
+                                                      const DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
+                                                    const DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                                                    const DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
+                                                    const DropdownMenuItem(value: 'preparing', child: Text('Preparing')),
+                                                    const DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
+                                                    const DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                                                    const DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                                                    const DropdownMenuItem(value: 'returned', child: Text('Returned')),
+                                                    const DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
                                                   ],
                                                   onChanged: (value) => setDialog(() => nextStatus = value ?? status),
                                                 ),
