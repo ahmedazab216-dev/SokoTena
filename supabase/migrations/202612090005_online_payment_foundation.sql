@@ -17,6 +17,8 @@ alter table public.orders
   alter column payment_method drop default;
 
 alter table public.orders
+  drop constraint if exists orders_payment_status_check,
+  drop constraint if exists orders_payment_provider_check,
   add constraint orders_payment_method_check
     check (payment_method is null or payment_method in ('cash_on_delivery','mpesa','tigopesa','nmb_bank','card')),
   add constraint orders_payment_status_check
