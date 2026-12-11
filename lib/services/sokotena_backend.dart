@@ -13,7 +13,7 @@ class SokoTenaBackend {
     await _client.auth.verifyOTP(phone: phone.trim(), token: code.trim(), type: OtpType.sms);
   }
   Future<List<Map<String, dynamic>>> fetchActiveProducts() async {
-    final rows = await _client.from('products').select().eq('is_active', true).order('created_at', ascending: false);
+    final rows = await _client.from('products').select().eq('is_active', true).order('created_at', ascending: false).range(0, 39);
     return List<Map<String, dynamic>>.from(rows);
   }
   Future<String> uploadProductPhoto(File file) async {
