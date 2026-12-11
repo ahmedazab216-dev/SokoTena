@@ -45,6 +45,7 @@ before update of payment_status on public.orders
 for each row execute function public.prevent_unverified_paid_order();
 
 drop function if exists public.place_marketplace_order(text,text,text,jsonb);
+drop function if exists public.place_marketplace_order(text,text,text,jsonb,text,text);
 
 create function public.place_marketplace_order(
   p_customer_name text,
