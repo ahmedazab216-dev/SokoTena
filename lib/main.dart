@@ -1585,7 +1585,6 @@ class _HomePageState extends State<HomePage> {
                                                       'settled_at': DateTime.now().toUtc().toIso8601String(),
                                                       'settlement_reference': savedReference.trim(),
                                                       'collected_by': user.id,
-                                                      'updated_at': DateTime.now().toUtc().toIso8601String(),
                                                     })
                                                     .eq('id', row['id'])
                                                     .eq('status', 'payable');
