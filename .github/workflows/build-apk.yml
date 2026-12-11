@@ -52,14 +52,26 @@ jobs:
                           <data android:scheme="sokolink" android:host="login-callback" />
                       </intent-filter>
           """
-          if 'android:scheme="sokolink"' not in s:
+          if 'android:host="login-callback"' not in s:
               if marker not in s:
-                  raise SystemExit("Could not find MainActivity closing tag for deep-link setup.")
+                  raise SystemExit("Could not find MainActivity closing tag for email deep-link setup.")
               s = s.replace(marker, intent_filter + marker, 1)
+          payment_filter = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="sokolink" android:host="payment-return" />
+                      </intent-filter>
+          """
+          if 'android:host="payment-return"' not in s:
+              if marker not in s:
+                  raise SystemExit("Could not find MainActivity closing tag for payment deep-link setup.")
+              s = s.replace(marker, payment_filter + marker, 1)
           p.write_text(s)
           PY
           grep -q 'android:scheme="sokolink"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:host="payment-return"' android/app/src/main/AndroidManifest.xml
       - name: Generate SokoLink logo PNG for Android launcher
         run: |
           python3 -m pip install --quiet cairosvg
