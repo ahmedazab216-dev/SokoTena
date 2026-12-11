@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -508,7 +509,8 @@ class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
   final bool online;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
+  final String paymentMethod, paymentStatus;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.paymentMethod='cash_on_delivery',this.paymentStatus='pending'});
 }
 
 class HomePage extends StatefulWidget {
@@ -516,7 +518,7 @@ class HomePage extends StatefulWidget {
   @override State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -532,7 +534,11 @@ class _HomePageState extends State<HomePage> {
   Future<String>? _roleFuture;
 
   @override
-  void initState() { super.initState(); _initializeApp(); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); _initializeApp(); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) { if (state == AppLifecycleState.resumed) _loadOnlineOrders(); }
+  @override
+  void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
 
   Future<void> _initializeApp() async {
     await _loadPreferences();
@@ -645,11 +651,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadOnlineOrders() async {
     if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) return;
     try {
-      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false)
+      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,payment_method,payment_status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false)
           .limit(50);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
-        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true,paymentMethod:row['payment_method']?.toString() ?? 'cash_on_delivery',paymentStatus:row['payment_status']?.toString() ?? 'pending');
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) {
@@ -1161,10 +1167,11 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:const Text('Cash on delivery'),subtitle:const Text('Pay when you receive or collect your order.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pesapal',groupValue:paymentMethod,title:const Text('Pay online by mobile money or card'),subtitle:const Text('Continue to Pesapal to choose a payment method.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:const Text('NMB Bank transfer'),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:const Text('Vodacom Lipa'),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:const Text('Mixx by Yas'),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        if(paymentMethod!='cash_on_delivery') ...[
+        if(paymentMethod!='cash_on_delivery' && paymentMethod!='pesapal') ...[
           const SizedBox(height:8),
           TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
@@ -1178,7 +1185,7 @@ class _HomePageState extends State<HomePage> {
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
-          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
+          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':paymentMethod=='pesapal'?'Place order • Pay online':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
@@ -1248,6 +1255,17 @@ class _HomePageState extends State<HomePage> {
         throw Exception('Order was created, but its saved reference number could not be read. Check My Orders before trying again.');
       }
 
+      String? paymentUrl;
+      if (paymentMethod == 'pesapal') {
+        setOrderBusy(true,'Preparing payment page...');
+        final response = await Supabase.instance.client.functions.invoke('pesapal-checkout', body: {'order_id': orderId.toString()});
+        final data = response.data;
+        if (response.status < 200 || response.status >= 300 || data is! Map || data['redirect_url'] == null) {
+          throw Exception('Order saved but payment setup is unavailable. Check My Orders before retrying.');
+        }
+        paymentUrl = data['redirect_url'].toString();
+      }
+
       var photosUploaded = true;
       if(orderImages.isNotEmpty) setOrderBusy(true,'Uploading attached photos...');
       for (final photo in orderImages) {
@@ -1263,20 +1281,29 @@ class _HomePageState extends State<HomePage> {
 
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
       setOrderBusy(true,'Finishing your order...');
-      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true,paymentMethod:paymentMethod,paymentStatus:paymentMethod=='pesapal'?'initiated':paymentMethod=='cash_on_delivery'?'pending':'pending_review')); cart.clear(); tab=3; });
       await _loadOnlineOrders();
+      if (paymentUrl != null) {
+        try {
+          final opened = await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication);
+          if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved. Open My Orders and contact support if payment did not open.')));
+        } catch (launchError) {
+          debugPrint('SokoLink could not open Pesapal checkout: $launchError');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved, but the payment page did not open. Check My Orders before trying again.')));
+        }
+      }
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) {
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Order confirmed'),
+            title: Text(paymentMethod == 'pesapal' ? 'Order created' : 'Order confirmed'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Your order reference code is:'),
+                Text(paymentMethod == 'pesapal' ? 'Your order is waiting for online payment. Order reference:' : 'Your order reference code is:'),
                 const SizedBox(height: 12),
                 SelectableText(orderNumber, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: green)),
                 if (!photosUploaded) ...[
@@ -1325,7 +1352,7 @@ class _HomePageState extends State<HomePage> {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('TZS ${order.total} • Cash on delivery'),
+              Text('TZS ${order.total} • ${order.paymentMethod == 'pesapal' ? 'Pesapal online' : order.paymentMethod == 'nmb_bank' ? 'NMB Bank transfer' : order.paymentMethod == 'vodacom_lipa' ? 'Vodacom Lipa' : order.paymentMethod == 'mixx_by_yas' ? 'Mixx by Yas' : 'Cash on delivery'}'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
@@ -1339,7 +1366,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               const SizedBox(height: 8),
               Text(
-                order.online ? 'COD order — payment due on delivery.' : 'Local draft — not submitted.',
+                !order.online ? 'Local draft — not submitted.' : order.paymentStatus == 'paid' ? 'Payment confirmed.' : order.paymentStatus == 'initiated' ? 'Waiting for Pesapal payment confirmation.' : order.paymentStatus == 'pending_review' ? 'Payment reference submitted for review.' : order.paymentMethod == 'cash_on_delivery' ? 'Payment due on delivery.' : order.paymentStatus == 'failed' ? 'Payment failed. Contact support before paying again.' : 'Payment pending.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
             ],
