@@ -255,7 +255,8 @@ class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
   final bool online;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
+  final String paymentMethod, paymentStatus;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.paymentMethod='cash_on_delivery',this.paymentStatus='pending'});
 }
 
 class HomePage extends StatefulWidget {
@@ -393,10 +394,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _loadOnlineOrders() async {
     if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) return;
     try {
-      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false);
+      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,payment_method,payment_status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
-        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true,paymentMethod:row['payment_method']?.toString() ?? 'cash_on_delivery',paymentStatus:row['payment_status']?.toString() ?? 'pending');
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) {
@@ -966,9 +967,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
       final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
       setOrderBusy(true,'Finishing your order...');
-      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true,paymentMethod:paymentMethod,paymentStatus:paymentMethod=='pesapal'?'initiated':paymentMethod=='cash_on_delivery'?'pending':'pending_review')); cart.clear(); tab=3; });
       await _loadOnlineOrders();
-      if (paymentUrl != null) { final opened = await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication); if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved. Open My Orders and try paying again later.'))); }
+      if (paymentUrl != null) {
+        try {
+          final opened = await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication);
+          if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved. Open My Orders and contact support if payment did not open.')));
+        } catch (launchError) {
+          debugPrint('SokoLink could not open Pesapal checkout: $launchError');
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved, but the payment page did not open. Check My Orders before trying again.')));
+        }
+      }
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) {
         await showDialog<void>(
@@ -1029,7 +1038,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('TZS ${order.total} • Cash on delivery'),
+              Text('TZS ${order.total} • ${order.paymentMethod == 'pesapal' ? 'Pesapal online' : order.paymentMethod == 'nmb_bank' ? 'NMB Bank transfer' : order.paymentMethod == 'vodacom_lipa' ? 'Vodacom Lipa' : order.paymentMethod == 'mixx_by_yas' ? 'Mixx by Yas' : 'Cash on delivery'}'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
@@ -1043,7 +1052,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               const SizedBox(height: 8),
               Text(
-                order.online ? 'COD order — payment due on delivery.' : 'Local draft — not submitted.',
+                !order.online ? 'Local draft — not submitted.' : order.paymentStatus == 'paid' ? 'Payment confirmed.' : order.paymentStatus == 'initiated' ? 'Waiting for Pesapal payment confirmation.' : order.paymentStatus == 'pending_review' ? 'Payment reference submitted for review.' : order.paymentMethod == 'cash_on_delivery' ? 'Payment due on delivery.' : order.paymentStatus == 'failed' ? 'Payment failed. Contact support before paying again.' : 'Payment pending.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
             ],
