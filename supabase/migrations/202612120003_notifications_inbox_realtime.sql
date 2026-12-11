@@ -48,6 +48,11 @@ set search_path = ''
 as $$
 begin
   insert into public.user_notifications(recipient_id, notification_type, title, body, data)
+  values (new.customer_id, 'order_created', 'Order placed successfully',
+          'Your order ' || new.order_number || ' has been received.',
+          jsonb_build_object('order_id', new.id, 'order_number', new.order_number));
+
+  insert into public.user_notifications(recipient_id, notification_type, title, body, data)
   select p.id, 'new_order', 'New order received',
          'Order ' || new.order_number || ' has been placed. Open SokoLink to review it.',
          jsonb_build_object('order_id', new.id, 'order_number', new.order_number)
@@ -74,6 +79,12 @@ begin
   select o.order_number into v_order_number
   from public.orders o where o.id = new.order_id;
 
+  if not exists (
+    select 1 from public.user_notifications n
+    where n.recipient_id = new.seller_id
+      and n.notification_type = 'new_sale'
+      and n.data ->> 'order_id' = new.order_id::text
+  ) then
   insert into public.user_notifications(recipient_id, notification_type, title, body, data)
   values (
     new.seller_id,
@@ -84,6 +95,7 @@ begin
     jsonb_build_object('order_id', new.order_id, 'order_number', v_order_number,
                        'product_name', new.product_name)
   );
+  end if;
   return new;
 end;
 $$;
