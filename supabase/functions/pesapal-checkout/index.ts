@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     return json({ error: "Order is not eligible for Pesapal payment" }, 400);
   }
 
-  const merchantReference = `SL-${order.id.replaceAll("-", "").slice(0, 20)}`;
+  const merchantReference = `SL-${order.id.replaceAll("-", "").slice(0, 16)}-${crypto.randomUUID().slice(0, 8)}`;
   const { data: existing } = await admin.from("pesapal_payment_attempts")
     .select("merchant_reference,tracking_id,status").eq("order_id", order.id).maybeSingle();
   if (existing?.tracking_id && existing.status !== "failed") {
@@ -46,14 +46,7 @@ Deno.serve(async (req) => {
     order_id: order.id, customer_id: user.id, merchant_reference: merchantReference,
     amount_tzs: Number(order.total_tzs), status: "initiated", tracking_id: null, verified_at: null,
   }, { onConflict: "order_id" });
-  // The table intentionally has no order_id uniqueness constraint, so create a new row instead.
-  if (attemptError) {
-    const { error: insertError } = await admin.from("pesapal_payment_attempts").insert({
-      order_id: order.id, customer_id: user.id, merchant_reference: merchantReference,
-      amount_tzs: Number(order.total_tzs), status: "initiated",
-    });
-    if (insertError) return json({ error: "Could not create payment record" }, 500);
-  }
+  if (attemptError) return json({ error: "Could not create payment record" }, 500);
 
   const callbackUrl = `${supabaseUrl}/functions/v1/pesapal-notify?flow=return`;
   try {
