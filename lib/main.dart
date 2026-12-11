@@ -1378,6 +1378,8 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Become a seller • Request access')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
@@ -1418,6 +1420,17 @@ class _HomePageState extends State<HomePage> {
                   padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
                   child: SizedBox(
                     width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _showAdminSellerApplicationsPanel,
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: const Text('Admin: approve seller applications'),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
                     child: FilledButton.tonalIcon(
                       onPressed: _showAdminOrdersPanel,
                       icon: const Icon(Icons.receipt_long_outlined),
@@ -1440,7 +1453,7 @@ class _HomePageState extends State<HomePage> {
             )
           : const SizedBox.shrink(),
       ),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Request seller access')))),
+
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
@@ -2088,6 +2101,127 @@ class _HomePageState extends State<HomePage> {
         ]),
       )),
     ));
+  }
+
+  Future<void> _showAdminSellerApplicationsPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    Future<List<Map<String, dynamic>>> loadApplications() => Supabase.instance.client
+        .from('seller_applications')
+        .select('id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+    var applicationsFuture = loadApplications();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Expanded(child: Text('Seller applications',
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink))),
+                    IconButton(
+                      tooltip: 'Refresh applications',
+                      onPressed: () => setSheet(() => applicationsFuture = loadApplications()),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ]),
+                  const Text('Approve genuine sellers here. Approval automatically grants seller access.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 12),
+                  Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: applicationsFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError) {
+                        return Center(child: Text('Could not load seller applications: ${snapshot.error}'));
+                      }
+                      final rows = snapshot.data ?? [];
+                      if (rows.isEmpty) return const Center(child: Text('No seller applications yet.'));
+                      return ListView.separated(
+                        itemCount: rows.length,
+                        separatorBuilder: (_, __) => const Divider(height: 18),
+                        itemBuilder: (context, index) {
+                          final row = rows[index];
+                          final status = (row['status'] ?? 'pending').toString();
+                          return Card(child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                Expanded(child: Text((row['business_name'] ?? 'Seller').toString(),
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                                Chip(label: Text(status.toUpperCase())),
+                              ]),
+                              Text('Phone: ${row['contact_phone'] ?? ''}'),
+                              Text('Area: ${row['location'] ?? ''}'),
+                              SelectableText('Account ID: ${row['user_id'] ?? ''}',
+                                style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                              if ((row['admin_note'] ?? '').toString().isNotEmpty)
+                                Text('Admin note: ${row['admin_note']}'),
+                              if (status == 'pending') ...[
+                                const SizedBox(height: 10),
+                                Row(children: [
+                                  Expanded(child: OutlinedButton(
+                                    onPressed: () async {
+                                      try {
+                                        await Supabase.instance.client.from('seller_applications')
+                                          .update({'status': 'rejected', 'reviewed_at': DateTime.now().toUtc().toIso8601String()})
+                                          .eq('id', row['id']);
+                                        setSheet(() => applicationsFuture = loadApplications());
+                                      } catch (e) {
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Could not reject application: $e')));
+                                      }
+                                    },
+                                    child: const Text('Reject'),
+                                  )),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: FilledButton.icon(
+                                    onPressed: () async {
+                                      try {
+                                        await Supabase.instance.client.from('seller_applications')
+                                          .update({'status': 'approved', 'reviewed_at': DateTime.now().toUtc().toIso8601String()})
+                                          .eq('id', row['id']);
+                                        setSheet(() => applicationsFuture = loadApplications());
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Seller approved. Seller access is now enabled.')));
+                                      } catch (e) {
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Could not approve seller: $e')));
+                                      }
+                                    },
+                                    icon: const Icon(Icons.check_circle_outline),
+                                    label: const Text('Approve seller'),
+                                  )),
+                                ]),
+                              ],
+                            ]),
+                          ));
+                        },
+                      );
+                    },
+                  )),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _requestSellerAccess() async {
