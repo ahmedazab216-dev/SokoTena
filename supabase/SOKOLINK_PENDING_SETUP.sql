@@ -275,7 +275,7 @@ returns uuid
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_customer uuid := auth.uid();
   v_order_id uuid;
@@ -338,7 +338,7 @@ begin
   end loop;
   return v_order_id;
 end;
-$;
+$$;
 
 -- Backward-compatible four-argument RPC: the app can continue submitting
 -- COD orders on the currently deployed database/API contract.
@@ -352,11 +352,11 @@ returns uuid
 language sql
 security definer
 set search_path = ''
-as $
+as $$
   select public.place_marketplace_order(
     p_customer_name, p_customer_phone, p_delivery_address, p_items, 'cash_on_delivery'
   );
-$;
+$$;
 
 revoke all on function public.place_marketplace_order(text,text,text,jsonb) from public;
 grant execute on function public.place_marketplace_order(text,text,text,jsonb) to authenticated;
