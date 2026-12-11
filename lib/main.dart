@@ -2521,7 +2521,8 @@ class _HomePageState extends State<HomePage> {
         setDialog(()=>busy=true);
         try {
           if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');\n            _roleFuture=null;
+            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
+            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) {
               await _loadOnlineProducts();
@@ -2531,7 +2532,8 @@ class _HomePageState extends State<HomePage> {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoLink account has been created and you are signed in.')));
             }
           } else {
-            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);\n            _roleFuture=null;
+            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
+            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
           }
