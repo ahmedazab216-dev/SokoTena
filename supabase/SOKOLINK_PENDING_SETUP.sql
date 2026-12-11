@@ -1432,7 +1432,10 @@ end;
 $$;
 
 revoke all on function public.admin_review_order_payment(uuid,boolean) from public;
-grant execute on function public.admin_review_order_payment(uuid,boolea-- -- supabase/migrations/202612110006_owner_admin_support_roles.sql
+grant execute on function public.admin_review_order_payment(uuid,boolean) to authenticated;
+
+-- ============================================================
+-- supabase/migrations/202612110006_owner_admin_support_roles.sql
 -- ============================================================
 
 -- SokoLink role-based administration: owner, admin, support, seller, customer.
