@@ -9,7 +9,7 @@ SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPAN
 - Browse, search, categories, saved items and shopping cart.
 - Email/password registration and sign-in through Supabase Auth.
 - Shared product listings, seller profiles, orders and Supabase Storage media.
-- Notification inbox and realtime Android alerts for new orders, seller sales, order/payment status changes, seller applications and customer support updates (requires the notification SQL migration).
+- Notification inbox and realtime Android alerts for new customer registrations, orders, seller sales, order/payment status changes, seller applications, commission events and customer support updates (requires the notification SQL migration).
 - Listing form supports up to 10 photos and an optional video (the app picker targets a maximum of 60 seconds).
 - Publishing requires an authenticated account whose profile role is `seller`, `admin` or `owner`.
 - Tanzania-only listings and TZS prices.
