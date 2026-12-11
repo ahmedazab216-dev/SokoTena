@@ -20,9 +20,9 @@ After the next successful main-branch release, customers can install SokoLink us
 
 [Download SokoLink for Android](https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/app-release.apk)
 
-## Seller commission (not active)
+## Seller commission
 
-A 5% seller-commission ledger exists as a proposed database migration. It is **not activated by the Android build** and no commission is automatically deducted or collected. Do not apply that migration until the owner confirms the rate and terms.
+The approved seller commission is **5% of the product subtotal**, excluding delivery. The app records the commission in the seller-commission ledger when an eligible order is completed; administrators reconcile collection manually only after the company has actually received the money. This is **not** an automatic payment-gateway deduction or an escrow service. Apply the commission migration only if it is not already recorded in Supabase migration history.
 
 ## Database setup
 
