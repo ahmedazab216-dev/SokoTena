@@ -856,7 +856,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:const Text('NMB Bank transfer'),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:const Text('Vodacom Lipa'),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:const Text('Mixx by Yas'),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        if(paymentMethod!='cash_on_delivery') ...[
+        if(paymentMethod!='cash_on_delivery' && paymentMethod!='pesapal') ...[
           const SizedBox(height:8),
           TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&paymentMethod!='pesapal'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
@@ -968,19 +968,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       setOrderBusy(true,'Finishing your order...');
       setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
       await _loadOnlineOrders();
-      if (paymentUrl != null) { try { await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication); } catch (_) {} }
+      if (paymentUrl != null) { final opened = await launchUrl(Uri.parse(paymentUrl), mode: LaunchMode.externalApplication); if (!opened && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order saved. Open My Orders and try paying again later.'))); }
       if (sheetContext.mounted) Navigator.pop(sheetContext);
       if (mounted) {
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Order confirmed'),
+            title: Text(paymentMethod == 'pesapal' ? 'Order created' : 'Order confirmed'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Your order reference code is:'),
+                Text(paymentMethod == 'pesapal' ? 'Your order is waiting for online payment. Order reference:' : 'Your order reference code is:'),
                 const SizedBox(height: 12),
                 SelectableText(orderNumber, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: green)),
                 if (!photosUploaded) ...[
