@@ -1731,7 +1731,7 @@ class _HomePageState extends State<HomePage> {
                                               context: sheetContext,
                                               builder: (dialogContext) => AlertDialog(
                                                 title: const Text('Review manual payment'),
-                                                content: Text('Have you checked the payment in the company account and confirmed this reference?\\n\\n$reference'),
+                                                content: Text('Have you checked the payment in the company account and confirmed this reference?\n\n$reference'),
                                                 actions: [
                                                   TextButton(
                                                     onPressed: () => Navigator.pop(dialogContext, false),
