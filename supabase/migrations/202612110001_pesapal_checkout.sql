@@ -21,8 +21,8 @@ create table if not exists public.pesapal_payment_attempts (
   created_at timestamptz not null default now(),
   verified_at timestamptz
 );
-create index if not exists pesapal_attempts_order_idx
-  on public.pesapal_payment_attempts(order_id, created_at desc);
+create unique index if not exists pesapal_attempts_order_uidx
+  on public.pesapal_payment_attempts(order_id);
 alter table public.pesapal_payment_attempts enable row level security;
 revoke all on public.pesapal_payment_attempts from anon, authenticated;
 
