@@ -1290,7 +1290,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_role text;
   v_current_status text;
@@ -1346,7 +1346,7 @@ begin
      set status = p_new_status
    where id = p_order_id;
 end;
-$;
+$$;
 
 revoke all on function public.admin_update_order_status(uuid,text) from public;
 grant execute on function public.admin_update_order_status(uuid,text) to authenticated;
@@ -1374,6 +1374,11 @@ begin
   return new;
 end;
 $;
+
+drop trigger if exists orders_require_verified_payment on public.orders;
+create trigger orders_require_verified_payment
+before update of payment_status on public.orders
+for each row execute function public.prevent_unverified_paid_order();
 
 create or replace function public.admin_review_order_payment(
   p_order_id uuid,
