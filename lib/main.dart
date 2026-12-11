@@ -926,7 +926,7 @@ class _HomePageState extends State<HomePage> {
     Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
       Row(children:[
         CircleAvatar(radius:25,backgroundColor:const Color(0xFFE0EFE4),child:Icon(
-          role=='owner'?Icons.crown:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
+          role=='owner'?Icons.workspace_premium:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
           color:green,size:28)),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -1623,7 +1623,7 @@ class _HomePageState extends State<HomePage> {
                       final member=members[index] as Map;
                       return ListTile(
                         dense:true,contentPadding:EdgeInsets.zero,
-                        leading:Icon(member['role']=='owner'?Icons.crown:member['role']=='admin'?Icons.admin_panel_settings:Icons.support_agent),
+                        leading:Icon(member['role']=='owner'?Icons.workspace_premium:member['role']=='admin'?Icons.admin_panel_settings:Icons.support_agent),
                         title:Text((member['user_email']??'').toString(),style:const TextStyle(fontSize:12)),
                         subtitle:Text((member['role']??'').toString().toUpperCase(),style:const TextStyle(fontSize:10)),
                         onTap:()=>setSheet(()=>email.text=(member['user_email']??'').toString()),
