@@ -317,10 +317,19 @@ begin
 end;
 $;
 
-drop trigger if exists notify_parties_after_commission_created on public.seller_commissions;
-create trigger notify_parties_after_commission_created
-after insert on public.seller_commissions
-for each row execute function public.notify_parties_of_commission();
+-- The commission ledger is introduced by an earlier optional commerce
+-- migration in some installations. Keep all other notifications deployable
+-- even when that ledger has not yet been applied.
+do $
+begin
+  if to_regclass('public.seller_commissions') is not null then
+    execute 'drop trigger if exists notify_parties_after_commission_created on public.seller_commissions';
+    execute 'create trigger notify_parties_after_commission_created
+      after insert on public.seller_commissions
+      for each row execute function public.notify_parties_of_commission()';
+  end if;
+end;
+$;
 
 -- Enable Realtime for the authenticated notification inbox.
 do $$
