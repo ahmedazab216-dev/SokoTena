@@ -100,7 +100,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.payment_status = 'paid'
      and old.payment_status is distinct from 'paid'
@@ -128,7 +128,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_role text;
   v_payment_method text;
