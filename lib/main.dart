@@ -980,7 +980,7 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height:10),
         FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:const Text('Manage orders & sales')),
         const SizedBox(height:10),
-        OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Reconcile 5% seller commissions')),
+        if(role=='owner') OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Owner: approve 5% seller commission collection')),
       ],
       if(role=='support') ...[
         FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:const Text('Open customer complaints inbox')),
@@ -1582,17 +1582,27 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _showAdminCommissionPanel,
-                      icon: const Icon(Icons.account_balance_wallet_outlined),
-                      label: const Text('Admin: reconcile seller commissions'),
-                    ),
-                  ),
+              ],
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserOwner(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _showAdminCommissionPanel,
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: const Text('Owner: approve seller commission collection'),
                 ),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
               ],
             )
           : const SizedBox.shrink(),
@@ -1710,9 +1720,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showAdminCommissionPanel() async {
-    if (!await _isCurrentUserAdmin()) {
+    if (!await _isCurrentUserOwner()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Admin access is required.')),
+        const SnackBar(content: Text('Only the company Owner can approve financial collection.')),
       );
       return;
     }
@@ -1878,6 +1888,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     if (!mounted) return;
+    final ownerCanReviewPayments = await _isCurrentUserOwner();
 
     Future<List<Map<String, dynamic>>> loadOrders() => Supabase.instance.client
         .from('orders')
@@ -1967,7 +1978,7 @@ class _HomePageState extends State<HomePage> {
                                     if (reference.isNotEmpty)
                                       Text('Reference: $reference',
                                         style: const TextStyle(fontSize: 12, color: Colors.black54)),
-                                    if (paymentStatus == 'pending_review')
+                                    if (paymentStatus == 'pending_review' && ownerCanReviewPayments)
                                       Align(
                                         alignment: Alignment.centerRight,
                                         child: TextButton.icon(
