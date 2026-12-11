@@ -1578,7 +1578,7 @@ class _HomePageState extends State<HomePage> {
                                               try {
                                                 final user = Supabase.instance.client.auth.currentUser;
                                                 if (user == null) throw Exception('Sign in again to continue.');
-                                                await Supabase.instance.client
+                                                final updatedRows = await Supabase.instance.client
                                                     .from('seller_commissions')
                                                     .update({
                                                       'status': 'collected',
@@ -1587,7 +1587,11 @@ class _HomePageState extends State<HomePage> {
                                                       'collected_by': user.id,
                                                     })
                                                     .eq('id', row['id'])
-                                                    .eq('status', 'payable');
+                                                    .eq('status', 'payable')
+                                                    .select('id');
+                                                if ((updatedRows as List).isEmpty) {
+                                                  throw Exception('This commission was already reconciled or is no longer payable.');
+                                                }
                                                 if (!mounted || !sheetContext.mounted) return;
                                                 setSheet(() => commissionsFuture = loadCommissions());
                                                 ScaffoldMessenger.of(context).showSnackBar(
