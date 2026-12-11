@@ -131,8 +131,9 @@ for each row execute function public.sync_seller_commissions_for_order();
 -- 6 arguments, trusted database prices, row locks, bounded quantities,
 -- no self-purchases, and required reference for manual transfers.
 drop function if exists public.place_marketplace_order(text,text,text,jsonb);
-drop function if exists public.place_marketplace_order(text,text,text,jsonb,text);
 drop function if exists public.place_marketplace_order(text,text,text,jsonb,text,text);
+drop function if exists public.place_marketplace_order(text,text,text,jsonb,text);
+drop function if exists public.place_marketplace_order(text,text,text,jsonb);
 
 create function public.place_marketplace_order(
   p_customer_name text,
