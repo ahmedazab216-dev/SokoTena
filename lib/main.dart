@@ -1401,6 +1401,34 @@ class _HomePageState extends State<HomePage> {
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showFeedbackHistory,icon:const Icon(Icons.history),label:const Text('My reports & suggestions / سجل الشكاوى والاقتراحات')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<bool>(
+        future: _isCurrentUserSupport(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showAdminFeedbackPanel,
+                icon:const Icon(Icons.support_agent),
+                label:const Text('Support: customer complaints inbox'),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserOwner(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showOwnerTeamPanel,
+                icon:const Icon(Icons.manage_accounts_outlined),
+                label:const Text('Owner: manage administrators & support'),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
         future: _isCurrentUserAdmin(),
         builder: (context, snapshot) => snapshot.data == true
           ? Column(
@@ -1459,21 +1487,78 @@ class _HomePageState extends State<HomePage> {
     const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
   ]));
 
-  Future<bool> _isCurrentUserAdmin() async {
-    if (!supabaseReady) return false;
+  Future<String> _currentUserRole() async {
+    if (!supabaseReady) return 'customer';
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return false;
+    if (user == null) return 'customer';
     try {
       final profile = await Supabase.instance.client
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-      return profile?['role'] == 'admin';
+          .from('profiles').select('role').eq('id', user.id).maybeSingle();
+      return (profile?['role'] ?? 'customer').toString();
     } catch (e) {
-      debugPrint('SokoLink admin role check: $e');
-      return false;
+      debugPrint('SokoLink role check: $e');
+      return 'customer';
     }
+  }
+
+  Future<bool> _isCurrentUserAdmin() async {
+    final role = await _currentUserRole();
+    return role == 'owner' || role == 'admin';
+  }
+
+  Future<bool> _isCurrentUserOwner() async => await _currentUserRole() == 'owner';
+  Future<bool> _isCurrentUserSupport() async => await _currentUserRole() == 'support';
+
+  Future<void> _showOwnerTeamPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Owner access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final email = TextEditingController();
+    String role = 'support';
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(sheetContext).viewInsets.bottom+16),
+            child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.start,children:[
+              const Text('Owner • Team access',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),
+              const SizedBox(height:8),
+              const Text('Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.'),
+              const SizedBox(height:12),
+              TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Team member login email')),
+              const SizedBox(height:8),
+              DropdownButtonFormField<String>(value:role,decoration:const InputDecoration(labelText:'Role'),items:const [
+                DropdownMenuItem(value:'support',child:Text('Customer support')),
+                DropdownMenuItem(value:'admin',child:Text('Administrator')),
+                DropdownMenuItem(value:'customer',child:Text('Remove staff access')),
+              ],onChanged:(v)=>setSheet(()=>role=v??'support')),
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:() async {
+                  final address=email.text.trim();
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid account email.'))); return; }
+                  try {
+                    await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
+                    if(sheetContext.mounted) Navigator.pop(sheetContext);
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Team permissions updated.')));
+                  } catch(e) {
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
+                  }
+                },
+                icon:const Icon(Icons.shield_outlined),label:const Text('Save team permissions'),
+              )),
+              const SizedBox(height:6),
+              const Text('Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.',style:TextStyle(fontSize:11,color:Colors.black54)),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showAdminCommissionPanel() async {
