@@ -1722,6 +1722,49 @@ class _HomePageState extends State<HomePage> {
                                     if (reference.isNotEmpty)
                                       Text('Reference: $reference',
                                         style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (paymentStatus == 'pending_review')
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: () async {
+                                            final verified = await showDialog<bool>(
+                                              context: sheetContext,
+                                              builder: (dialogContext) => AlertDialog(
+                                                title: const Text('Review manual payment'),
+                                                content: Text('Have you checked the payment in the company account and confirmed this reference?\\n\\n$reference'),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, false),
+                                                    child: const Text('Mark not received'),
+                                                  ),
+                                                  FilledButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                                    child: const Text('Confirm received'),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (verified == null) return;
+                                            try {
+                                              await Supabase.instance.client.rpc(
+                                                'admin_review_order_payment',
+                                                params: {'p_order_id': row['id'], 'p_mark_paid': verified},
+                                              );
+                                              if (!mounted || !sheetContext.mounted) return;
+                                              setSheet(() => ordersFuture = loadOrders());
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text(verified ? 'Payment verified.' : 'Payment marked as not received.')),
+                                              );
+                                            } catch (e) {
+                                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Could not review payment: $e')),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.verified_outlined),
+                                          label: const Text('Review payment reference'),
+                                        ),
+                                      ),
                                     const SizedBox(height: 8),
                                     Align(
                                       alignment: Alignment.centerRight,
