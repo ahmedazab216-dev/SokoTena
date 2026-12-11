@@ -920,21 +920,77 @@ class _HomePageState extends State<HomePage> {
     if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
   });
 
+  Widget _staffDashboard(String role) => Column(children:[
+    _header(),
+    Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
+      Row(children:[
+        CircleAvatar(radius:25,backgroundColor:const Color(0xFFE0EFE4),child:Icon(
+          role=='owner'?Icons.crown:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
+          color:green,size:28)),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(role=='owner'?'Owner Control Center':role=='admin'?'Administrator Dashboard':'Customer Support Desk',
+            style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:ink)),
+          Text('SokoLink • ${role.toUpperCase()}',style:const TextStyle(fontSize:12,color:Colors.black54)),
+        ])),
+      ]),
+      const SizedBox(height:20),
+      if(role=='owner') ...[
+        FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:const Text('Manage administrators & support team')),
+        const SizedBox(height:10),
+      ],
+      if(role=='owner'||role=='admin') ...[
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.mark_unread_chat_alt),label:const Text('Customer complaints & suggestions')),
+        const SizedBox(height:10),
+        FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:const Text('Approve seller applications')),
+        const SizedBox(height:10),
+        FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:const Text('Manage orders & sales')),
+        const SizedBox(height:10),
+        OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Reconcile 5% seller commissions')),
+      ],
+      if(role=='support') ...[
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:const Text('Open customer complaints inbox')),
+        const SizedBox(height:8),
+        const Text('You can read reports, reply to customers, and update case status. Payment, order, seller approval, and team settings are not available to this role.',
+          style:TextStyle(fontSize:13,color:Colors.black54)),
+      ],
+      const SizedBox(height:24),
+      OutlinedButton.icon(onPressed:() async {
+        await Supabase.instance.client.auth.signOut();
+        if(mounted) setState(()=>tab=4);
+      },icon:const Icon(Icons.logout),label:const Text('Sign out')),
+    ])),
+  ]);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Stack(children:[
-      Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
-      SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
-    ]),
-    bottomNavigationBar: SafeArea(top:false,bottom:true,child:NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
-      onDestinationSelected:(i)=>setState(()=>tab=i),
-      destinations:[
-        NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
-        NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
-        NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
-        NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
-        NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
-      ])),
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future:_currentUserRole(),
+    builder:(context,roleSnapshot){
+      final role=roleSnapshot.data??'customer';
+      final staff=['owner','admin','support'].contains(role);
+      if(supabaseReady && Supabase.instance.client.auth.currentUser!=null &&
+          roleSnapshot.connectionState==ConnectionState.waiting) {
+        return const Scaffold(body:Center(child:CircularProgressIndicator()));
+      }
+      return Scaffold(
+        body:Stack(children:[
+          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          SafeArea(child:staff ? _staffDashboard(role) :
+            tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+        ]),
+        bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:NavigationBar(
+          selectedIndex:tab,backgroundColor:Colors.white,
+          onDestinationSelected:(i)=>setState(()=>tab=i),
+          destinations:[
+            NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
+            NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
+            NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
+            NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
+            NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
+          ],
+        )),
+      );
+    },
   );
 
   Widget _header() => Padding(
