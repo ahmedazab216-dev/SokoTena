@@ -2634,7 +2634,7 @@ class _HomePageState extends State<HomePage> {
         try{
           if(supabaseReady){
             final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if(profile==null||!['seller','admin'].contains(profile['role'])){
+            if(profile==null||!['seller','admin','owner'].contains(profile['role'])){
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
               return;
