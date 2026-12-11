@@ -1065,6 +1065,54 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _showMyCommissions() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (!supabaseReady || user == null) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('seller_commissions')
+          .select('order_id,gross_item_amount_tzs,commission_rate,commission_amount_tzs,status,created_at')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false);
+      int amountFor(String status) => rows
+          .where((row) => row['status'] == status)
+          .fold<int>(0, (sum, row) =>
+              sum + (int.tryParse((row['commission_amount_tzs'] ?? 0).toString()) ?? 0));
+      final payable = amountFor('payable');
+      final collected = amountFor('collected');
+      final reversed = amountFor('reversed');
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('My seller commission'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Commission rate: 5% of item value. Delivery fees are excluded. It is recorded only after an order is completed. Cancelled, returned or refunded orders are reversed.'),
+              const SizedBox(height: 16),
+              Text('Payable: TZS ${money(payable)}', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+              const SizedBox(height: 6),
+              Text('Already collected: TZS ${money(collected)}'),
+              const SizedBox(height: 6),
+              Text('Reversed: TZS ${money(reversed)}'),
+              const SizedBox(height: 10),
+              Text('Recorded order items: ${rows.length}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ),
+      );
+    } catch (e) {
+      debugPrint('SokoLink seller commission summary unavailable: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Commission records are not available yet. Please contact SokoLink support.')),
+      );
+    }
+  }
+
   Widget _account() => SingleChildScrollView(child: Column(children:[
     _header(),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_testServerConnection,icon:const Icon(Icons.network_check),label:Text(tr('Test server connection'))))),const SizedBox(height:30),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
@@ -1074,6 +1122,8 @@ class _HomePageState extends State<HomePage> {
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.receipt_long_outlined),label:const Text('My seller commission (5%)')))),
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
       value:appLanguage,decoration:const InputDecoration(filled:true,fillColor:Colors.white,border:OutlineInputBorder()),
