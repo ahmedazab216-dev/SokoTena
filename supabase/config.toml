@@ -1,0 +1,5 @@
+[functions.pesapal-checkout]
+verify_jwt = true
+
+[functions.pesapal-notify]
+verify_jwt = false
