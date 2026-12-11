@@ -1376,9 +1376,23 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
-    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Become a seller • Request access')))),
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot){
+          final role=snapshot.data??'';
+          if(role=='customer') return Padding(
+            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+            child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
+              label:const Text('Become a seller • Request access'))));
+          if(['seller','admin','owner'].contains(role)) return Padding(
+            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+            child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
+              onPressed:_showMyCommissions,icon:const Icon(Icons.percent),
+              label:const Text('My seller commission • 5%'))));
+          return const SizedBox.shrink();
+        },
+      ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
@@ -1482,9 +1496,17 @@ class _HomePageState extends State<HomePage> {
           : const SizedBox.shrink(),
       ),
 
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
-    const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
+          ? Column(children:[
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+              const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
+            ])
+          : const SizedBox.shrink(),
+      )
   ]));
 
   Future<String> _currentUserRole() async {
