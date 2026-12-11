@@ -9,6 +9,7 @@ SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPAN
 - Browse, search, categories, saved items and shopping cart.
 - Email/password registration and sign-in through Supabase Auth.
 - Shared product listings, seller profiles, orders and Supabase Storage media.
+- Notification inbox and realtime Android alerts for new customer registrations, orders, seller sales, order/payment status changes, seller applications, commission events and customer support updates (requires the notification SQL migration).
 - Listing form supports up to 10 photos and an optional video (the app picker targets a maximum of 60 seconds).
 - Publishing requires an authenticated account whose profile role is `seller`, `admin` or `owner`.
 - Tanzania-only listings and TZS prices.
@@ -23,6 +24,10 @@ After the next successful main-branch release, customers can install SokoLink us
 ## Seller commission
 
 The approved seller commission is **5% of the product subtotal**, excluding delivery. The app records the commission in the seller-commission ledger when an eligible order is completed; administrators reconcile collection manually only after the company has actually received the money. This is **not** an automatic payment-gateway deduction or an escrow service. Apply the commission migration only if it is not already recorded in Supabase migration history.
+
+## Notifications setup
+
+Apply `supabase/migrations/202612120003_notifications_inbox_realtime.sql` in the Supabase SQL Editor after the existing migrations. It creates a private per-user notification inbox and database triggers for orders, seller applications and customer reports. The app shows saved notifications in its inbox and posts Android notifications while it is running and connected to Supabase Realtime. Android 13+ notification permission is requested by the app. **Background push while the app is force-closed is not yet enabled**: it requires the company Firebase project, Android Firebase configuration, and a server-side FCM service credential. Never place an FCM service-account key in the mobile app or repository.
 
 ## Database setup
 
@@ -45,6 +50,6 @@ See [Android release signing setup](docs/ANDROID_SIGNING_SETUP.md). Preserve the
 
 A successful build is not proof of a live production system. Before public launch, perform end-to-end tests using real buyer and seller accounts and verify Supabase Auth, RLS, Storage upload/read policies, seller approval, order status transitions and commission reconciliation.
 
-There is no automated AzamPay/Pesapal/mobile-money gateway, escrow, payment split settlement, delivery-partner integration, live chat or complete in-app admin/moderation dashboard. Paid featured ads and charging for listings after the first five free posts are not yet activated. Do not advertise these as live features until implemented and tested.
+There is no automated mobile-money gateway, escrow, payment split settlement, delivery-partner integration, or live chat. Notification delivery while the app is open uses Supabase Realtime and Android local notifications. Push delivery while the app is fully closed requires a configured Firebase project/FCM credentials and server-side sender; it is not enabled by this source-only change. Paid featured ads and charging for listings after the first five free posts are not yet activated. Do not advertise these as live features until implemented and tested.
 
 The workflow does not change Supabase data or apply migrations.

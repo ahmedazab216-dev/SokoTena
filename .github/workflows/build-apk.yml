@@ -31,6 +31,29 @@ jobs:
           channel: stable
       - name: Generate Android project files
         run: flutter create . --platforms=android --project-name=sokotena --org=com.automanbey
+      - name: Configure Android notification compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = maxOf(flutter.compileSdkVersion, 35)")
+          compile_marker = "    compileOptions {"
+          if compile_marker not in s:
+              raise SystemExit("Could not locate Android compileOptions for notification compatibility.")
+          if "isCoreLibraryDesugaringEnabled = true" not in s:
+              s = s.replace(compile_marker, compile_marker + "\n        isCoreLibraryDesugaringEnabled = true", 1)
+          dependencies_marker = "dependencies {"
+          if "coreLibraryDesugaring(" not in s:
+              dependency_line = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+              if dependencies_marker in s:
+                  s = s.replace(dependencies_marker, dependencies_marker + '\n' + dependency_line, 1)
+              else:
+                  s += '\n\ndependencies {\n' + dependency_line + '\n}\n'
+          p.write_text(s)
+          PY
+          grep -q 'isCoreLibraryDesugaringEnabled = true' android/app/build.gradle.kts
+          grep -q 'desugar_jdk_libs:2.1.4' android/app/build.gradle.kts
       - name: Set Android launcher display name
         run: |
           sed -i 's/android:label="sokotena"/android:label="SokoLink"/' android/app/src/main/AndroidManifest.xml
@@ -44,6 +67,8 @@ jobs:
         run: |
           grep -q 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' android/app/src/main/AndroidManifest.xml
+          grep -n 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
       - name: Configure SokoLink email confirmation deep link
         run: |
           python3 - <<'PY'
