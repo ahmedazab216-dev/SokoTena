@@ -692,6 +692,7 @@ class _HomePageState extends State<HomePage> {
 
   IconData _notificationIcon(String type) => switch (type) {
     'new_order' || 'new_sale' || 'order_created' => Icons.shopping_bag_outlined,
+    'new_customer' => Icons.person_add_alt_1_outlined,
     'commission_payable' || 'commission_pending' => Icons.account_balance_wallet_outlined,
     'payment_update' => Icons.payments_outlined,
     'order_status' => Icons.local_shipping_outlined,
