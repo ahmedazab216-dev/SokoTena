@@ -252,10 +252,10 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
         sample += .13 *
             math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
             math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
-            math.exp(-4 * (t - .12));
+            math.exp(-4 * (t - .12)).toDouble();
       }
       for (final hit in const <List<double>>[[0, .6], [.19, .14], [.34, .07]]) {
-        sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2)) *
+        sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2).toDouble()) *
             math.sin(2 * math.pi * 3400 * t);
       }
       final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
@@ -332,7 +332,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
-                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0);
+                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0).toDouble();
                 return Opacity(
                   opacity: opacity,
                   child: Transform.scale(
