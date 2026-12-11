@@ -1529,6 +1529,30 @@ class _HomePageState extends State<HomePage> {
               const Text('Owner • Team access',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),
               const SizedBox(height:8),
               const Text('Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.'),
+              const SizedBox(height:10),
+              const Text('Current team',style:TextStyle(fontWeight:FontWeight.w800)),
+              FutureBuilder<List<dynamic>>(
+                future: Supabase.instance.client.rpc('owner_list_team_members'),
+                builder:(context,snapshot){
+                  if(snapshot.hasError) return Text('Team list unavailable: ${snapshot.error}',style:const TextStyle(fontSize:11,color:Colors.red));
+                  if(!snapshot.hasData) return const Padding(padding:EdgeInsets.all(8),child:LinearProgressIndicator());
+                  final members=snapshot.data!;
+                  if(members.isEmpty) return const Text('No staff accounts yet.',style:TextStyle(fontSize:12));
+                  return SizedBox(height:112,child:ListView.builder(
+                    itemCount:members.length,
+                    itemBuilder:(context,index){
+                      final member=members[index] as Map;
+                      return ListTile(
+                        dense:true,contentPadding:EdgeInsets.zero,
+                        leading:Icon(member['role']=='owner'?Icons.crown:member['role']=='admin'?Icons.admin_panel_settings:Icons.support_agent),
+                        title:Text((member['user_email']??'').toString(),style:const TextStyle(fontSize:12)),
+                        subtitle:Text((member['role']??'').toString().toUpperCase(),style:const TextStyle(fontSize:10)),
+                        onTap:()=>setSheet(()=>email.text=(member['user_email']??'').toString()),
+                      );
+                    },
+                  ));
+                },
+              ),
               const SizedBox(height:12),
               TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Team member login email')),
               const SizedBox(height:8),
@@ -1937,9 +1961,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showAdminFeedbackPanel() async {
-    if (!await _isCurrentUserAdmin()) {
+    final role = await _currentUserRole();
+    if (!['owner','admin','support'].contains(role)) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Admin access is required.')),
+        const SnackBar(content: Text('Support or administrator access is required.')),
       );
       return;
     }
