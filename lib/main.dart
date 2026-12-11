@@ -533,15 +533,23 @@ class _HomePageState extends State<HomePage> {
   bool _isSigningOut = false;
 
   Future<void> _signOut() async {
-    if (_isSigningOut) return;
-    if (!mounted) return;
+    if (_isSigningOut || !mounted) return;
+
+    // Render immediate feedback before touching the auth client. Local scope
+    // clears this device's session without waiting for a network-wide revoke.
     setState(() => _isSigningOut = true);
     try {
-      await Supabase.instance.client.auth.signOut();
-      _roleFuture = null;
+      await Supabase.instance.client.auth.signOut(
+        scope: SignOutScope.local,
+      );
+
       if (!mounted) return;
       setState(() {
+        _roleFuture = Future<String>.value('customer');
         tab = 4;
+        cart.clear();
+        saved.clear();
+        orders.clear();
         _isSigningOut = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
