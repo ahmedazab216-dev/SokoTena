@@ -644,7 +644,8 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadOnlineOrders() async {
     if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) return;
     try {
-      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false);
+      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false)
+          .limit(50);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
         return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
@@ -1466,7 +1467,8 @@ class _HomePageState extends State<HomePage> {
                       future: Supabase.instance.client
                         .from('customer_feedback')
                         .select('id,user_id,type,subject,details,status,admin_reply,created_at')
-                        .order('created_at', ascending: false),
+                        .order('created_at', ascending: false)
+                        .limit(100),
                       builder: (context, snapshot) {
                         if (snapshot.connectionState == ConnectionState.waiting) {
                           return const Center(child: CircularProgressIndicator());
@@ -1661,7 +1663,7 @@ class _HomePageState extends State<HomePage> {
           const Text('My reports & suggestions', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
           const SizedBox(height: 12),
           Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
-            future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false),
+            future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false).limit(50),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
               if (snapshot.hasError) return const Center(child: Text('Could not load history. Apply the feedback database update and try again.'));
