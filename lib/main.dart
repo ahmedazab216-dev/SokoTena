@@ -529,6 +529,7 @@ class _HomePageState extends State<HomePage> {
   int productsOffset = 0;
   bool hasMoreProducts = true;
   bool loadingMoreProducts = false;
+  Future<String>? _roleFuture;
 
   @override
   void initState() { super.initState(); _initializeApp(); }
@@ -964,7 +965,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => FutureBuilder<String>(
-    future:_currentUserRole(),
+    future:_roleFuture ??= _currentUserRole(),
     builder:(context,roleSnapshot){
       final role=roleSnapshot.data??'customer';
       final staff=['owner','admin','support'].contains(role);
@@ -1450,7 +1451,7 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); _roleFuture=null; if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
@@ -2520,7 +2521,7 @@ class _HomePageState extends State<HomePage> {
         setDialog(()=>busy=true);
         try {
           if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
+            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');\n            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) {
               await _loadOnlineProducts();
@@ -2530,7 +2531,7 @@ class _HomePageState extends State<HomePage> {
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoLink account has been created and you are signed in.')));
             }
           } else {
-            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
+            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);\n            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
           }
