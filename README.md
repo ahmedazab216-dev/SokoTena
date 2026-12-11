@@ -18,7 +18,7 @@ SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPAN
 
 After the next successful main-branch release, customers can install SokoLink using this stable link:
 
-[Download SokoLink for Android](https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/SokoLink-Android.apk)
+[Download SokoLink for Android](https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/app-release.apk)
 
 ## Seller commission (not active)
 
