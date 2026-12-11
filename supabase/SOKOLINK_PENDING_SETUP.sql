@@ -1437,9 +1437,7 @@ grant execute on function public.admin_review_order_payment(uuid,boolean) to aut
 notify pgrst, 'reload schema';
 commit;
 
-
--- ============================================================
--- supabase/migrations/202612110006_owner_admin_support_roles.sql
+-- -- supabase/migrations/202612110006_owner_admin_support_roles.sql
 -- ============================================================
 
 -- SokoLink role-based administration: owner, admin, support, seller, customer.
@@ -1474,7 +1472,7 @@ begin
   if v_actor is null or not exists(select 1 from public.profiles p where p.id=v_actor and p.role='owner') then
     raise exception 'Owner access is required';
   end if;
-  if p_role not in ('admin','support','customer') then raise exception 'Invalid staff role'; end if;
+  if p_role is null or p_role not in ('admin','support','customer') then raise exception 'Invalid staff role'; end if;
   if coalesce(trim(p_user_email),'')='' then raise exception 'Team member email is required'; end if;
   select u.id into v_target from auth.users u where lower(u.email)=lower(trim(p_user_email)) limit 1;
   if v_target is null then raise exception 'No registered SokoLink account found for that email'; end if;
@@ -1510,6 +1508,8 @@ drop policy if exists "Admins can manage customer feedback" on public.customer_f
 drop policy if exists "Admins can update customer feedback" on public.customer_feedback;
 drop policy if exists "Staff read customer feedback" on public.customer_feedback;
 drop policy if exists "Staff update customer feedback" on public.customer_feedback;
+revoke update on public.customer_feedback from authenticated;
+grant update (status,admin_reply,updated_at) on public.customer_feedback to authenticated;
 create policy "Staff read customer feedback" on public.customer_feedback for select to authenticated
   using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('owner','admin','support')));
 create policy "Staff update customer feedback" on public.customer_feedback for update to authenticated
@@ -1520,6 +1520,8 @@ drop policy if exists "Admins read seller applications" on public.seller_applica
 create policy "Admins read seller applications" on public.seller_applications for select to authenticated
   using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('owner','admin')));
 drop policy if exists "Admins review seller applications" on public.seller_applications;
+revoke update on public.seller_applications from authenticated;
+grant update (status,admin_note,reviewed_at) on public.seller_applications to authenticated;
 create policy "Admins review seller applications" on public.seller_applications for update to authenticated
   using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('owner','admin')))
   with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role in ('owner','admin')));
@@ -1550,7 +1552,7 @@ declare v_role text; v_current_status text; v_payment_method text; v_payment_sta
 begin
   if auth.uid() is null then raise exception 'Authentication is required'; end if;
   select p.role into v_role from public.profiles p where p.id=auth.uid();
-  if v_role not in ('owner','admin') then raise exception 'Administrator access is required'; end if;
+  if v_role is null or v_role not in ('owner','admin') then raise exception 'Administrator access is required'; end if;
   if p_new_status is null or p_new_status not in ('awaiting_payment','pending','confirmed','preparing','out_for_delivery','completed','cancelled','returned','refunded') then
     raise exception 'Invalid order status';
   end if;
