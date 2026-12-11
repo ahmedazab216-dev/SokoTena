@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:app_links/app_links.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -184,38 +187,289 @@ class SokoLinkSplashGate extends StatefulWidget {
   State<SokoLinkSplashGate> createState() => _SokoLinkSplashGateState();
 }
 
-class _SokoLinkSplashGateState extends State<SokoLinkSplashGate> {
+class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  final AudioPlayer _coinPlayer = AudioPlayer();
   bool showHome = false;
+  bool soundEnabled = true;
 
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(milliseconds: 1400), () {
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    )..forward();
+    _loadSoundPreference();
+    Future.delayed(const Duration(milliseconds: 820), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 2800), () {
       if (mounted) setState(() => showHome = true);
     });
+  }
+
+  Future<void> _loadSoundPreference() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() {
+      soundEnabled = prefs.getBool('sokolink_coin_sound_enabled') ?? true;
+    });
+  }
+
+  Future<void> _playCoinSound() async {
+    if (!mounted || !soundEnabled) return;
+    try {
+      await _coinPlayer.play(BytesSource(_buildCoinWave()));
+    } catch (error) {
+      debugPrint('SokoLink coin sound unavailable: $error');
+    }
+  }
+
+  Future<void> _toggleSound() async {
+    setState(() => soundEnabled = !soundEnabled);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sokolink_coin_sound_enabled', soundEnabled);
+    if (!soundEnabled) await _coinPlayer.stop();
+  }
+
+  Uint8List _buildCoinWave() {
+    // A tiny synthesized metallic strike and short rolling shimmer.
+    const sampleRate = 8000;
+    const duration = 0.48;
+    const count = (sampleRate * duration).round();
+    final pcm = Int16List(count);
+    for (var i = 0; i < count; i++) {
+      final t = i / sampleRate;
+      var sample = 0.0;
+      const tones = <List<double>>[
+        [1550, .65, 9], [2320, .45, 7], [3180, .24, 8],
+        [880, .18, 5], [4100, .12, 10],
+      ];
+      for (final tone in tones) {
+        sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
+            math.exp(-tone[2] * t);
+      }
+      if (t > .12) {
+        sample += .13 *
+            math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
+            math.pow(math.sin(2 * math.pi * 9 * t), 2) *
+            math.exp(-4 * (t - .12));
+      }
+      for (final hit in const <List<double>>[[0, .6], [.19, .14], [.34, .07]]) {
+        sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2)) *
+            math.sin(2 * math.pi * 3400 * t);
+      }
+      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07));
+      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767);
+    }
+
+    final bytes = ByteData(44 + count * 2);
+    void ascii(int offset, String value) {
+      for (var i = 0; i < value.length; i++) {
+        bytes.setUint8(offset + i, value.codeUnitAt(i));
+      }
+    }
+    ascii(0, 'RIFF');
+    bytes.setUint32(4, 36 + count * 2, Endian.little);
+    ascii(8, 'WAVE');
+    ascii(12, 'fmt ');
+    bytes.setUint32(16, 16, Endian.little);
+    bytes.setUint16(20, 1, Endian.little);
+    bytes.setUint16(22, 1, Endian.little);
+    bytes.setUint32(24, sampleRate, Endian.little);
+    bytes.setUint32(28, sampleRate * 2, Endian.little);
+    bytes.setUint16(32, 2, Endian.little);
+    bytes.setUint16(34, 16, Endian.little);
+    ascii(36, 'data');
+    bytes.setUint32(40, count * 2, Endian.little);
+    for (var i = 0; i < count; i++) {
+      bytes.setInt16(44 + i * 2, pcm[i], Endian.little);
+    }
+    return bytes.buffer.asUint8List();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _coinPlayer.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (showHome) return const HomePage();
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SokoLinkLogo(size: 220),
-            const SizedBox(height: 18),
-            const Text('SokoLink', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: ink)),
-            const SizedBox(height: 18),
-            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF1EB53A))),
-          ],
-        ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF071B38), Color(0xFF123D72), Color(0xFF071B38)],
+              ),
+            ),
+          ),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => CustomPaint(
+              painter: SokoCoinIntroPainter(_controller.value),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 12,
+            right: 16,
+            child: IconButton(
+              tooltip: soundEnabled ? 'Mute intro sound' : 'Enable intro sound',
+              onPressed: _toggleSound,
+              icon: Icon(
+                soundEnabled ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                color: Colors.white70,
+              ),
+            ),
+          ),
+          Center(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: .88 + .12 * opacity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SokoLinkLogo(size: 154),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'SokoLink',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        const Text(
+                          'Your market. Your choice.',
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
+class SokoCoinIntroPainter extends CustomPainter {
+  final double progress;
+  SokoCoinIntroPainter(this.progress);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final groundY = h * .79;
+
+    // A subtle floor glow makes the bounce and roll easier to read.
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(w * .62, groundY + 13), width: w * .62, height: 24),
+      Paint()..color = const Color(0xFF77B8FF).withOpacity(.12),
+    );
+
+    // Phone silhouette: the coin appears to spring out of its screen.
+    final phone = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(w * .5, h * .73), width: w * .23, height: h * .24),
+      const Radius.circular(22),
+    );
+    canvas.drawRRect(phone, Paint()..color = const Color(0xFF061225));
+    canvas.drawRRect(
+      phone.deflate(4),
+      Paint()..color = const Color(0xFF1C5B91),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(w * .5 - 5, h * .625, 10, 3),
+        const Radius.circular(3),
+      ),
+      Paint()..color = Colors.white54,
+    );
+
+    if (progress < .93) {
+      double x;
+      double y;
+      double angle;
+      double scale = 1;
+      if (progress < .56) {
+        final p = progress / .56;
+        x = w * (.5 + .31 * p);
+        y = h * (.68 - .43 * math.sin(math.pi * p * .78));
+        angle = p * math.pi * 5.5;
+        scale = .72 + .28 * p;
+      } else if (progress < .76) {
+        final p = (progress - .56) / .20;
+        x = w * .81;
+        final bounce = math.sin(math.pi * p);
+        y = groundY - h * .10 * bounce;
+        angle = math.pi * 5.5 + p * math.pi * 2.4;
+      } else {
+        final p = (progress - .76) / .17;
+        x = w * (.81 - .30 * p);
+        y = groundY - 8;
+        angle = math.pi * 7.9 + p * math.pi * 7;
+      }
+      _drawCoin(canvas, Offset(x, y), 25 * scale, angle);
+    }
+  }
+
+  void _drawCoin(Canvas canvas, Offset center, double radius, double angle) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(angle);
+    final coinRect = Rect.fromCenter(center: Offset.zero, width: radius * 2, height: radius * 1.72);
+    canvas.drawOval(
+      coinRect.shift(const Offset(2, 4)),
+      Paint()..color = Colors.black.withOpacity(.32),
+    );
+    canvas.drawOval(
+      coinRect,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFFFF0A8), Color(0xFFD69A28), Color(0xFFFFD86A), Color(0xFF9D6715)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ).createShader(coinRect),
+    );
+    canvas.drawOval(
+      coinRect.deflate(4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = const Color(0xFFFFF0B8),
+    );
+    final mark = TextPainter(
+      text: const TextSpan(
+        text: 'S',
+        style: TextStyle(color: Color(0xFF7A4A08), fontSize: 27, fontWeight: FontWeight.w900),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    mark.paint(canvas, Offset(-mark.width / 2, -mark.height / 2));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant SokoCoinIntroPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
 class ProductVideoPlayer extends StatefulWidget {
   final String url;
   const ProductVideoPlayer({super.key,required this.url});
