@@ -529,6 +529,7 @@ class _HomePageState extends State<HomePage> {
   int productsOffset = 0;
   bool hasMoreProducts = true;
   bool loadingMoreProducts = false;
+  Future<String>? _roleFuture;
 
   @override
   void initState() { super.initState(); _initializeApp(); }
@@ -920,21 +921,77 @@ class _HomePageState extends State<HomePage> {
     if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
   });
 
+  Widget _staffDashboard(String role) => Column(children:[
+    _header(),
+    Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
+      Row(children:[
+        CircleAvatar(radius:25,backgroundColor:const Color(0xFFE0EFE4),child:Icon(
+          role=='owner'?Icons.workspace_premium:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
+          color:green,size:28)),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(role=='owner'?'Owner Control Center':role=='admin'?'Administrator Dashboard':'Customer Support Desk',
+            style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,color:ink)),
+          Text('SokoLink • ${role.toUpperCase()}',style:const TextStyle(fontSize:12,color:Colors.black54)),
+        ])),
+      ]),
+      const SizedBox(height:20),
+      if(role=='owner') ...[
+        FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:const Text('Manage administrators & support team')),
+        const SizedBox(height:10),
+      ],
+      if(role=='owner'||role=='admin') ...[
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:const Text('Customer complaints & suggestions')),
+        const SizedBox(height:10),
+        FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:const Text('Approve seller applications')),
+        const SizedBox(height:10),
+        FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:const Text('Manage orders & sales')),
+        const SizedBox(height:10),
+        OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Reconcile 5% seller commissions')),
+      ],
+      if(role=='support') ...[
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:const Text('Open customer complaints inbox')),
+        const SizedBox(height:8),
+        const Text('You can read reports, reply to customers, and update case status. Payment, order, seller approval, and team settings are not available to this role.',
+          style:TextStyle(fontSize:13,color:Colors.black54)),
+      ],
+      const SizedBox(height:24),
+      OutlinedButton.icon(onPressed:() async {
+        await Supabase.instance.client.auth.signOut();
+        if(mounted) setState(()=>tab=4);
+      },icon:const Icon(Icons.logout),label:const Text('Sign out')),
+    ])),
+  ]);
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Stack(children:[
-      Positioned.fill(child: CustomPaint(painter: TanzaniaFlagBackgroundPainter(backgroundStyle))),
-      SafeArea(child: tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
-    ]),
-    bottomNavigationBar: SafeArea(top:false,bottom:true,child:NavigationBar(selectedIndex:tab,backgroundColor:Colors.white,
-      onDestinationSelected:(i)=>setState(()=>tab=i),
-      destinations:[
-        NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
-        NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
-        NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
-        NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
-        NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
-      ])),
+  Widget build(BuildContext context) => FutureBuilder<String>(
+    future:_roleFuture ??= _currentUserRole(),
+    builder:(context,roleSnapshot){
+      final role=roleSnapshot.data??'customer';
+      final staff=['owner','admin','support'].contains(role);
+      if(supabaseReady && Supabase.instance.client.auth.currentUser!=null &&
+          roleSnapshot.connectionState==ConnectionState.waiting) {
+        return const Scaffold(body:Center(child:CircularProgressIndicator()));
+      }
+      return Scaffold(
+        body:Stack(children:[
+          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          SafeArea(child:staff ? _staffDashboard(role) :
+            tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+        ]),
+        bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:NavigationBar(
+          selectedIndex:tab,backgroundColor:Colors.white,
+          onDestinationSelected:(i)=>setState(()=>tab=i),
+          destinations:[
+            NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
+            NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
+            NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
+            NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
+            NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
+          ],
+        )),
+      );
+    },
   );
 
   Widget _header() => Padding(
@@ -1376,11 +1433,25 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot){
+          final role=snapshot.data??'';
+          if(role=='customer') return Padding(
+            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+            child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
+              label:const Text('Become a seller • Request access'))));
+          if(['seller','admin','owner'].contains(role)) return Padding(
+            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+            child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
+              onPressed:_showMyCommissions,icon:const Icon(Icons.percent),
+              label:const Text('My seller commission • 5%'))));
+          return const SizedBox.shrink();
+        },
+      ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),label:const Text('Become a seller • Request access')))),
-    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); _roleFuture=null; if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
@@ -1399,6 +1470,34 @@ class _HomePageState extends State<HomePage> {
     const SizedBox(height:12),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_sendFeedback,icon:const Icon(Icons.campaign_outlined),label:const Text('Complaints & Suggestions / شكاوى واقتراحات')))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showFeedbackHistory,icon:const Icon(Icons.history),label:const Text('My reports & suggestions / سجل الشكاوى والاقتراحات')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserSupport(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showAdminFeedbackPanel,
+                icon:const Icon(Icons.support_agent),
+                label:const Text('Support: customer complaints inbox'),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserOwner(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showOwnerTeamPanel,
+                icon:const Icon(Icons.manage_accounts_outlined),
+                label:const Text('Owner: manage administrators & support'),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<bool>(
         future: _isCurrentUserAdmin(),
@@ -1454,26 +1553,115 @@ class _HomePageState extends State<HomePage> {
           : const SizedBox.shrink(),
       ),
 
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
-    const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54)))
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
+          ? Column(children:[
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+              const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
+            ])
+          : const SizedBox.shrink(),
+      )
   ]));
 
-  Future<bool> _isCurrentUserAdmin() async {
-    if (!supabaseReady) return false;
+  Future<String> _currentUserRole() async {
+    if (!supabaseReady) return 'customer';
     final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return false;
+    if (user == null) return 'customer';
     try {
       final profile = await Supabase.instance.client
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-      return profile?['role'] == 'admin';
+          .from('profiles').select('role').eq('id', user.id).maybeSingle();
+      return (profile?['role'] ?? 'customer').toString();
     } catch (e) {
-      debugPrint('SokoLink admin role check: $e');
-      return false;
+      debugPrint('SokoLink role check: $e');
+      return 'customer';
     }
+  }
+
+  Future<bool> _isCurrentUserAdmin() async {
+    final role = await _currentUserRole();
+    return role == 'owner' || role == 'admin';
+  }
+
+  Future<bool> _isCurrentUserOwner() async => await _currentUserRole() == 'owner';
+  Future<bool> _isCurrentUserSupport() async => await _currentUserRole() == 'support';
+
+  Future<void> _showOwnerTeamPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Owner access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final email = TextEditingController();
+    String role = 'support';
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(sheetContext).viewInsets.bottom+16),
+            child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.start,children:[
+              const Text('Owner • Team access',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),
+              const SizedBox(height:8),
+              const Text('Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.'),
+              const SizedBox(height:10),
+              const Text('Current team',style:TextStyle(fontWeight:FontWeight.w800)),
+              FutureBuilder<List<dynamic>>(
+                future: Supabase.instance.client.rpc('owner_list_team_members'),
+                builder:(context,snapshot){
+                  if(snapshot.hasError) return Text('Team list unavailable: ${snapshot.error}',style:const TextStyle(fontSize:11,color:Colors.red));
+                  if(!snapshot.hasData) return const Padding(padding:EdgeInsets.all(8),child:LinearProgressIndicator());
+                  final members=snapshot.data!;
+                  if(members.isEmpty) return const Text('No staff accounts yet.',style:TextStyle(fontSize:12));
+                  return SizedBox(height:112,child:ListView.builder(
+                    itemCount:members.length,
+                    itemBuilder:(context,index){
+                      final member=members[index] as Map;
+                      return ListTile(
+                        dense:true,contentPadding:EdgeInsets.zero,
+                        leading:Icon(member['role']=='owner'?Icons.workspace_premium:member['role']=='admin'?Icons.admin_panel_settings:Icons.support_agent),
+                        title:Text((member['user_email']??'').toString(),style:const TextStyle(fontSize:12)),
+                        subtitle:Text((member['role']??'').toString().toUpperCase(),style:const TextStyle(fontSize:10)),
+                        onTap:()=>setSheet(()=>email.text=(member['user_email']??'').toString()),
+                      );
+                    },
+                  ));
+                },
+              ),
+              const SizedBox(height:12),
+              TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Team member login email')),
+              const SizedBox(height:8),
+              DropdownButtonFormField<String>(value:role,decoration:const InputDecoration(labelText:'Role'),items:const [
+                DropdownMenuItem(value:'support',child:Text('Customer support')),
+                DropdownMenuItem(value:'admin',child:Text('Administrator')),
+                DropdownMenuItem(value:'customer',child:Text('Remove staff access')),
+              ],onChanged:(v)=>setSheet(()=>role=v??'support')),
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:() async {
+                  final address=email.text.trim();
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid account email.'))); return; }
+                  try {
+                    await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
+                    if(sheetContext.mounted) Navigator.pop(sheetContext);
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Team permissions updated.')));
+                  } catch(e) {
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
+                  }
+                },
+                icon:const Icon(Icons.shield_outlined),label:const Text('Save team permissions'),
+              )),
+              const SizedBox(height:6),
+              const Text('Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.',style:TextStyle(fontSize:11,color:Colors.black54)),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showAdminCommissionPanel() async {
@@ -1852,9 +2040,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _showAdminFeedbackPanel() async {
-    if (!await _isCurrentUserAdmin()) {
+    final role = await _currentUserRole();
+    if (!['owner','admin','support'].contains(role)) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Admin access is required.')),
+        const SnackBar(content: Text('Support or administrator access is required.')),
       );
       return;
     }
@@ -2333,6 +2522,7 @@ class _HomePageState extends State<HomePage> {
         try {
           if(createAccount) {
             final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
+            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) {
               await _loadOnlineProducts();
@@ -2343,6 +2533,7 @@ class _HomePageState extends State<HomePage> {
             }
           } else {
             await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
+            _roleFuture=null;
             if(ctx.mounted) Navigator.pop(ctx);
             if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
           }
