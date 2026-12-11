@@ -14,11 +14,15 @@ SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPAN
 - Tanzania-only listings and TZS prices.
 - Checkout methods: cash on delivery, NMB transfer, Vodacom Lipa and Mixx by Yas. Manual-transfer references are submitted for review; they are **not** automatically verified by a payment gateway.
 
-## Seller commission
+## Public Android download
 
-The final-hardening migration adds a **5% seller-paid commission** on each completed order item, calculated from the item subtotal and excluding delivery fees. It records commission as payable only after an order is completed and reverses it when the order is cancelled, returned or refunded. Admin reconciliation is manual; this does not implement automatic payment splitting or collection.
+After the next successful main-branch release, customers can install SokoLink using this stable link:
 
-Apply `supabase/migrations/202612110001_final_commission_and_checkout_hardening.sql` in the Supabase SQL Editor **after the existing migrations through `202612100005_tanzania_only.sql`**. Review the SQL and confirm the deployed schema first. GitHub Actions does not apply database migrations.
+[Download SokoLink for Android](https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/SokoLink-Android.apk)
+
+## Database setup
+
+Supabase SQL migrations are stored in `supabase/migrations/`. Apply migrations in chronological order, checking the Supabase migration history first so an already-applied migration is not run twice. The latest checkout hardening migration is `202612110001_final_checkout_hardening.sql`. GitHub Actions builds the app but does not apply database migrations.
 
 ## Build and signing
 
