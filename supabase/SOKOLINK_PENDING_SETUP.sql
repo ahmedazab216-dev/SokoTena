@@ -1432,12 +1432,7 @@ end;
 $$;
 
 revoke all on function public.admin_review_order_payment(uuid,boolean) from public;
-grant execute on function public.admin_review_order_payment(uuid,boolean) to authenticated;
-
-notify pgrst, 'reload schema';
-commit;
-
--- -- supabase/migrations/202612110006_owner_admin_support_roles.sql
+grant execute on function public.admin_review_order_payment(uuid,boolea-- -- supabase/migrations/202612110006_owner_admin_support_roles.sql
 -- ============================================================
 
 -- SokoLink role-based administration: owner, admin, support, seller, customer.
@@ -1546,6 +1541,14 @@ create policy "Owner manages all products" on public.products for all to authent
   using (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='owner'))
   with check (exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='owner'));
 
+drop policy if exists "Owner uploads own SokoLink product media" on storage.objects;
+create policy "Owner uploads own SokoLink product media" on storage.objects
+  for insert to authenticated with check (
+    bucket_id='sokotena-products'
+    and (storage.foldername(name))[1]=(select auth.uid())::text
+    and exists(select 1 from public.profiles p where p.id=(select auth.uid()) and p.role='owner')
+  );
+
 create or replace function public.admin_update_order_status(p_order_id uuid,p_new_status text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare v_role text; v_current_status text; v_payment_method text; v_payment_status text;
@@ -1588,7 +1591,7 @@ declare v_role text; v_payment_method text; v_payment_status text;
 begin
   if auth.uid() is null then raise exception 'Authentication is required'; end if;
   select p.role into v_role from public.profiles p where p.id=auth.uid();
-  if v_role not in ('owner','admin') then raise exception 'Administrator access is required'; end if;
+  if v_role is null or v_role not in ('owner','admin') then raise exception 'Administrator access is required'; end if;
   select o.payment_method,o.payment_status into v_payment_method,v_payment_status
     from public.orders o where o.id=p_order_id for update;
   if not found then raise exception 'Order not found'; end if;
