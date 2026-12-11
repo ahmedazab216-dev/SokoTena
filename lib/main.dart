@@ -235,7 +235,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     // A tiny synthesized metallic strike and short rolling shimmer.
     const sampleRate = 8000;
     const duration = 0.48;
-    const count = (sampleRate * duration).round();
+    final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
@@ -251,15 +251,15 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
       if (t > .12) {
         sample += .13 *
             math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
-            math.pow(math.sin(2 * math.pi * 9 * t), 2) *
+            math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
             math.exp(-4 * (t - .12));
       }
       for (final hit in const <List<double>>[[0, .6], [.19, .14], [.34, .07]]) {
         sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2)) *
             math.sin(2 * math.pi * 3400 * t);
       }
-      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07));
-      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767);
+      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
+      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
     }
 
     final bytes = ByteData(44 + count * 2);
