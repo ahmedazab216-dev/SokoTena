@@ -1373,7 +1373,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists orders_require_verified_payment on public.orders;
 create trigger orders_require_verified_payment
@@ -1429,7 +1429,7 @@ begin
          paid_at = case when p_mark_paid then now() else null end
    where id = p_order_id;
 end;
-$;
+$$;
 
 revoke all on function public.admin_review_order_payment(uuid,boolean) from public;
 grant execute on function public.admin_review_order_payment(uuid,boolean) to authenticated;
