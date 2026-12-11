@@ -115,6 +115,11 @@ begin
 end;
 $;
 
+drop trigger if exists orders_require_verified_payment on public.orders;
+create trigger orders_require_verified_payment
+before update of payment_status on public.orders
+for each row execute function public.prevent_unverified_paid_order();
+
 create or replace function public.admin_review_order_payment(
   p_order_id uuid,
   p_mark_paid boolean
