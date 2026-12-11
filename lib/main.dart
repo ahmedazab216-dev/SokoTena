@@ -1603,10 +1603,6 @@ class _HomePageState extends State<HomePage> {
             )
           : const SizedBox.shrink(),
       ),
-              ],
-            )
-          : const SizedBox.shrink(),
-      ),
 
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<String>(
