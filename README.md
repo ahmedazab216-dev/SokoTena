@@ -20,9 +20,13 @@ After the next successful main-branch release, customers can install SokoLink us
 
 [Download SokoLink for Android](https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/SokoLink-Android.apk)
 
+## Seller commission (not active)
+
+A 5% seller-commission ledger exists as a proposed database migration. It is **not activated by the Android build** and no commission is automatically deducted or collected. Do not apply that migration until the owner confirms the rate and terms.
+
 ## Database setup
 
-Supabase SQL migrations are stored in `supabase/migrations/`. Apply migrations in chronological order, checking the Supabase migration history first so an already-applied migration is not run twice. The latest checkout hardening migration is `202612110001_final_checkout_hardening.sql`. GitHub Actions builds the app but does not apply database migrations.
+Supabase SQL migrations are stored in `supabase/migrations/`. Apply only the migrations that are not already recorded in Supabase migration history, in chronological order. The latest checkout and commission proposal is `202612110001_final_commission_and_checkout_hardening.sql`. GitHub Actions builds the app but does not apply database migrations.
 
 ## Build and signing
 
