@@ -168,7 +168,7 @@ begin
     raise exception 'Customer name, phone or delivery address is invalid';
   end if;
 
-  if p_payment_method not in (
+  if p_payment_method is null or p_payment_method not in (
     'cash_on_delivery','nmb_bank','vodacom_lipa','mixx_by_yas'
   ) then
     raise exception 'Unsupported payment method';
