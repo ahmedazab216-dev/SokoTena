@@ -1426,6 +1426,17 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _showAdminCommissionPanel,
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      label: const Text('Admin: reconcile seller commissions'),
+                    ),
+                  ),
+                ),
               ],
             )
           : const SizedBox.shrink(),
@@ -1451,6 +1462,164 @@ class _HomePageState extends State<HomePage> {
       debugPrint('SokoLink admin role check: $e');
       return false;
     }
+  }
+
+  Future<void> _showAdminCommissionPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    Future<List<Map<String, dynamic>>> loadCommissions() => Supabase.instance.client
+        .from('seller_commissions')
+        .select('id,order_id,seller_id,gross_item_amount_tzs,commission_amount_tzs,status,created_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    var commissionsFuture = loadCommissions();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .86,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Seller commission reconciliation',
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh commissions',
+                        onPressed: () => setSheet(() => commissionsFuture = loadCommissions()),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Record a commission as collected only after the company has actually received it. This does not transfer or collect money automatically.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: commissionsFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load commissions: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No commission entries yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'payable').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Order: ${row['order_id']}',
+                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Text('Seller ID: ${row['seller_id']}',
+                                      style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                    Text('Sale value: TZS ${row['gross_item_amount_tzs']}'),
+                                    Text('5% commission: TZS ${row['commission_amount_tzs']}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Chip(label: Text(status)),
+                                        if (status == 'payable')
+                                          FilledButton.tonal(
+                                            onPressed: () async {
+                                              final reference = TextEditingController();
+                                              final savedReference = await showDialog<String>(
+                                                context: sheetContext,
+                                                builder: (dialogContext) => AlertDialog(
+                                                  title: const Text('Record commission collection'),
+                                                  content: TextField(
+                                                    controller: reference,
+                                                    autofocus: true,
+                                                    decoration: const InputDecoration(
+                                                      labelText: 'Receipt / transfer reference',
+                                                      hintText: 'Required',
+                                                    ),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                                                    FilledButton(
+                                                      onPressed: () {
+                                                        final value = reference.text.trim();
+                                                        if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+                                                      },
+                                                      child: const Text('Confirm received'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                              reference.dispose();
+                                              if (savedReference == null || savedReference.trim().isEmpty) return;
+                                              try {
+                                                final user = Supabase.instance.client.auth.currentUser;
+                                                if (user == null) throw Exception('Sign in again to continue.');
+                                                await Supabase.instance.client
+                                                    .from('seller_commissions')
+                                                    .update({
+                                                      'status': 'collected',
+                                                      'settled_at': DateTime.now().toUtc().toIso8601String(),
+                                                      'settlement_reference': savedReference.trim(),
+                                                      'collected_by': user.id,
+                                                      'updated_at': DateTime.now().toUtc().toIso8601String(),
+                                                    })
+                                                    .eq('id', row['id'])
+                                                    .eq('status', 'payable');
+                                                if (!mounted || !sheetContext.mounted) return;
+                                                setSheet(() => commissionsFuture = loadCommissions());
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('Commission collection recorded.')),
+                                                );
+                                              } catch (e) {
+                                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Could not record collection: $e')),
+                                                );
+                                              }
+                                            },
+                                            child: const Text('Mark collected'),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showAdminOrdersPanel() async {
