@@ -28,5 +28,5 @@ flutter_launcher_icons:
   android: true
   ios: false
   image_path: assets/branding/sokolink_logo.png
-  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_background: "#FCD116"
   adaptive_icon_foreground: assets/branding/sokolink_logo.png

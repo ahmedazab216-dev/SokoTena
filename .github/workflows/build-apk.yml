@@ -1,11 +1,13 @@
 name: Build SokoLink Android APK and AAB
 on:
   workflow_dispatch:
-  push:
+  pull_request:
     branches: [main]
+  push:
+    branches: [main, "release/**"]
 
 concurrency:
-  group: sokotena-android-build
+  group: sokotena-android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

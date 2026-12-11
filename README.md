@@ -1,43 +1,42 @@
 # SokoLink Android marketplace
 
-SokoLink is a Flutter Android marketplace project owned by **AUTOMAN BEY COMPANY LIMITED**. The current app is an MVP connected to a Supabase backend when built with the configured public Supabase URL and publishable key.
+SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPANY LIMITED**.
 
-## Current app capabilities
+## App capabilities
 
-- Android app identity: `com.automanbey.sokotena`.
+- Android application ID: `com.automanbey.sokotena`.
 - English, Kiswahili, French and Arabic interface options.
-- Marketplace browsing, search, categories, saved items and shopping cart.
-- Email/password account creation and sign-in through Supabase Auth.
-- Online product listing and order retrieval through Supabase.
-- Listing form supports up to 10 photos and an optional video up to 60 seconds.
-- Listing publication requires an authenticated account with an approved `seller` or `admin` profile role.
-- Orders use the database order-placement function and currently show **cash on delivery**; no live card/mobile-money payment gateway is integrated.
-- Product and order media use Supabase Storage.
+- Browse, search, categories, saved items and shopping cart.
+- Email/password registration and sign-in through Supabase Auth.
+- Shared product listings, seller profiles, orders and Supabase Storage media.
+- Listing form supports up to 10 photos and an optional video (the app picker targets a maximum of 60 seconds).
+- Publishing requires an authenticated account whose profile role is `seller` or `admin`.
+- Tanzania-only listings and TZS prices.
+- Checkout methods: cash on delivery, NMB transfer, Vodacom Lipa and Mixx by Yas. Manual-transfer references are submitted for review; they are **not** automatically verified by a payment gateway.
 
-## Build with GitHub Actions
+## Seller commission
 
-1. Open the repository's **Actions** tab.
-2. Run **Build SokoLink Android APK and AAB**, or push a change to `main`.
-3. Download the `SokoLink-Android-APK` artifact and extract `app-release.apk` for Android device testing.
-4. The workflow now requires the persistent release keystore and verifies both APK and AAB signatures before uploading artifacts.
+The final-hardening migration adds a **5% seller-paid commission** on each completed order item, calculated from the item subtotal and excluding delivery fees. It records commission as payable only after an order is completed and reverses it when the order is cancelled, returned or refunded. Admin reconciliation is manual; this does not implement automatic payment splitting or collection.
 
-The workflow runs `flutter test`, verifies the Android application ID and namespace, builds both APK and AAB, and checks their release signatures. Its build number is derived from the GitHub Actions run number.
+Apply `supabase/migrations/202612110001_final_commission_and_checkout_hardening.sql` in the Supabase SQL Editor **after the existing migrations through `202612100005_tanzania_only.sql`**. Review the SQL and confirm the deployed schema first. GitHub Actions does not apply database migrations.
 
-## Persistent release signing
+## Build and signing
 
-The workflow requires all four GitHub Actions repository secrets and fails closed if any are missing. The APK and AAB signatures are verified before artifact upload:
+The GitHub Actions workflow builds both a signed Android APK and AAB, runs `flutter test`, verifies the package identity and validates both signatures. It builds on pushes to `main` and `release/**` branches, or by manual dispatch.
+
+Required repository secrets:
 
 - `ANDROID_KEYSTORE_BASE64`
 - `ANDROID_KEYSTORE_PASSWORD`
 - `ANDROID_KEY_ALIAS`
 - `ANDROID_KEY_PASSWORD`
 
-See [Android release signing setup](docs/ANDROID_SIGNING_SETUP.md). Keep the keystore and passwords private and backed up. The same persistent signing key must be used for future updates.
+See [Android release signing setup](docs/ANDROID_SIGNING_SETUP.md). Preserve the same keystore for every future app update.
 
-## Backend and production limitations
+## Not yet production-complete
 
-The app uses the configured Supabase project for authentication, product data, order data and media storage. A successful build does **not** prove that production authentication, database policies, storage policies, seller approval, or order processing have been verified against live accounts. These need an end-to-end test.
+A successful build is not proof of a live production system. Before public launch, perform end-to-end tests using real buyer and seller accounts and verify Supabase Auth, RLS, Storage upload/read policies, seller approval, order status transitions and commission reconciliation.
 
-The current checkout supports cash on delivery only. A mobile-money/card payment provider, escrow, delivery partner integration, live chat, customer-facing seller approval flow, and full admin/moderation dashboard are not yet implemented. Legal, payment-provider and operational approvals must be completed before processing real payments.
+There is no automated AzamPay/Pesapal/mobile-money gateway, escrow, payment split settlement, delivery-partner integration, live chat or complete in-app admin/moderation dashboard. Paid featured ads and charging for listings after the first five free posts are not yet activated. Do not advertise these as live features until implemented and tested.
 
-The CI workflow does not apply database migrations or change the Supabase database.
+The workflow does not change Supabase data or apply migrations.
