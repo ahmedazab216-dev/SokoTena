@@ -260,6 +260,44 @@ for each row
 when (old.status is distinct from new.status or old.admin_reply is distinct from new.admin_reply)
 execute function public.notify_customer_of_feedback_reply();
 
+create or replace function public.notify_parties_of_commission()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_order_number text;
+begin
+  select o.order_number into v_order_number
+  from public.orders o where o.id = new.order_id;
+
+  insert into public.user_notifications(recipient_id, notification_type, title, body, data)
+  values (
+    new.seller_id, 'commission_payable', 'Seller commission recorded',
+    'A 5% commission of TZS ' || new.commission_amount_tzs::text ||
+      ' is recorded for completed order ' || coalesce(v_order_number, '') || '.',
+    jsonb_build_object('commission_id', new.id, 'order_id', new.order_id,
+                       'commission_amount_tzs', new.commission_amount_tzs)
+  );
+
+  insert into public.user_notifications(recipient_id, notification_type, title, body, data)
+  select p.id, 'commission_pending', 'Commission requires your review',
+         'A seller commission for order ' || coalesce(v_order_number, '') ||
+           ' is ready for manual reconciliation. No money was collected automatically.',
+         jsonb_build_object('commission_id', new.id, 'order_id', new.order_id,
+                            'commission_amount_tzs', new.commission_amount_tzs)
+  from public.profiles p
+  where p.role = 'owner';
+  return new;
+end;
+$;
+
+drop trigger if exists notify_parties_after_commission_created on public.seller_commissions;
+create trigger notify_parties_after_commission_created
+after insert on public.seller_commissions
+for each row execute function public.notify_parties_of_commission();
+
 -- Enable Realtime for the authenticated notification inbox.
 do $$
 begin
