@@ -40,6 +40,30 @@ create policy "Users mark own notifications read"
 
 -- Only trusted database triggers can create notifications. The app cannot
 -- manufacture notices for other users or impersonate payment approval.
+create or replace function public.notify_staff_of_new_customer()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if new.role = 'customer' then
+    insert into public.user_notifications(recipient_id, notification_type, title, body, data)
+    select p.id, 'new_customer', 'New customer registered',
+           'A new customer account has joined SokoLink.',
+           jsonb_build_object('customer_id', new.id)
+    from public.profiles p
+    where p.role in ('owner', 'admin');
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists notify_staff_after_profile_created on public.profiles;
+create trigger notify_staff_after_profile_created
+after insert on public.profiles
+for each row execute function public.notify_staff_of_new_customer();
+
 create or replace function public.notify_staff_of_new_order()
 returns trigger
 language plpgsql
