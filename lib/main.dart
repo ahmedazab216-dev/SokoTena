@@ -530,6 +530,31 @@ class _HomePageState extends State<HomePage> {
   bool hasMoreProducts = true;
   bool loadingMoreProducts = false;
   Future<String>? _roleFuture;
+  bool _isSigningOut = false;
+
+  Future<void> _signOut() async {
+    if (_isSigningOut) return;
+    if (!mounted) return;
+    setState(() => _isSigningOut = true);
+    try {
+      await Supabase.instance.client.auth.signOut();
+      _roleFuture = null;
+      if (!mounted) return;
+      setState(() {
+        tab = 4;
+        _isSigningOut = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You have signed out.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSigningOut = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sign out failed. Please try again: $error')),
+      );
+    }
+  }
 
   @override
   void initState() { super.initState(); _initializeApp(); }
@@ -956,10 +981,13 @@ class _HomePageState extends State<HomePage> {
           style:TextStyle(fontSize:13,color:Colors.black54)),
       ],
       const SizedBox(height:24),
-      OutlinedButton.icon(onPressed:() async {
-        await Supabase.instance.client.auth.signOut();
-        if(mounted) setState(()=>tab=4);
-      },icon:const Icon(Icons.logout),label:const Text('Sign out')),
+      OutlinedButton.icon(
+        onPressed: _isSigningOut ? null : _signOut,
+        icon: _isSigningOut
+            ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+            : const Icon(Icons.logout),
+        label: Text(_isSigningOut ? 'Signing out…' : 'Sign out'),
+      ),
     ])),
   ]);
 
@@ -1451,7 +1479,16 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); _roleFuture=null; if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20),
+        child: OutlinedButton.icon(
+          onPressed: _isSigningOut ? null : _signOut,
+          icon: _isSigningOut
+              ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+              : const Icon(Icons.logout),
+          label: Text(_isSigningOut ? 'Signing out…' : tr('Sign out')),
+        ),
+      ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
