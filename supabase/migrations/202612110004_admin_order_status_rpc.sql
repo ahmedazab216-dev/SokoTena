@@ -50,7 +50,7 @@ begin
   end if;
 
   if p_new_status is null or p_new_status not in (
-    'pending','confirmed','preparing','out_for_delivery',
+    'awaiting_payment','pending','confirmed','preparing','out_for_delivery',
     'completed','cancelled','returned','refunded'
   ) then
     raise exception 'Invalid order status';
