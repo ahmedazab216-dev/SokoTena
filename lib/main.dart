@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,50 @@ const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
 StreamSubscription<Uri>? _authLinkSubscription;
+final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+bool _localNotificationsReady = false;
+
+Future<void> _initializeLocalNotifications() async {
+  try {
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    await _localNotifications.initialize(
+      const InitializationSettings(android: androidSettings),
+    );
+    final android = _localNotifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    await android?.createNotificationChannel(const AndroidNotificationChannel(
+      'sokolink_updates', 'SokoLink updates',
+      description: 'Order, seller and account updates from SokoLink.',
+      importance: Importance.high,
+    ));
+    await android?.requestNotificationsPermission();
+    _localNotificationsReady = true;
+  } catch (error) {
+    debugPrint('SokoLink notification initialization failed: $error');
+  }
+}
+
+Future<void> _showDeviceNotification(Map<String, dynamic> row) async {
+  if (!_localNotificationsReady) return;
+  try {
+    final rawId = (row['id'] ?? DateTime.now().microsecondsSinceEpoch).toString();
+    final id = rawId.hashCode & 0x7fffffff;
+    await _localNotifications.show(
+      id,
+      (row['title'] ?? 'SokoLink update').toString(),
+      (row['body'] ?? 'You have a new update.').toString(),
+      const NotificationDetails(android: AndroidNotificationDetails(
+        'sokolink_updates', 'SokoLink updates',
+        channelDescription: 'Order, seller and account updates from SokoLink.',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      )),
+      payload: row['id']?.toString(),
+    );
+  } catch (error) {
+    debugPrint('SokoLink device notification failed: $error');
+  }
+}
 
 Future<void> _handleAuthLink(Uri uri) async {
   if (!supabaseReady || uri.scheme != 'sokolink' || uri.host != 'login-callback') return;
@@ -30,6 +75,7 @@ Future<void> _handleAuthLink(Uri uri) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await _initializeLocalNotifications();
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
@@ -531,6 +577,127 @@ class _HomePageState extends State<HomePage> {
   bool loadingMoreProducts = false;
   Future<String>? _roleFuture;
   bool _isSigningOut = false;
+  int _unreadNotifications = 0;
+  RealtimeChannel? _notificationChannel;
+  StreamSubscription<AuthState>? _notificationAuthSubscription;
+
+  Future<void> _configureNotificationListener() async {
+    if (!supabaseReady) return;
+    final client = Supabase.instance.client;
+    final oldChannel = _notificationChannel;
+    _notificationChannel = null;
+    if (oldChannel != null) {
+      try { await client.removeChannel(oldChannel); } catch (_) {}
+    }
+    final user = client.auth.currentUser;
+    if (user == null) {
+      if (mounted) setState(() => _unreadNotifications = 0);
+      return;
+    }
+    try {
+      final existing = await client.from('user_notifications')
+          .select('id').eq('recipient_id', user.id).isFilter('read_at', null);
+      if (mounted) setState(() => _unreadNotifications = (existing as List).length);
+    } catch (error) {
+      debugPrint('SokoLink notification inbox is not ready yet: $error');
+    }
+    _notificationChannel = client.channel('sokolink-notifications-${user.id}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'user_notifications',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'recipient_id',
+          value: user.id,
+        ),
+        callback: (payload) {
+          final row = Map<String, dynamic>.from(payload.newRecord);
+          _showDeviceNotification(row);
+          if (mounted) setState(() => _unreadNotifications++);
+        },
+      )
+      ..subscribe();
+  }
+
+  Future<void> _showNotifications() async {
+    if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Sign in to view your notifications.')),
+      );
+      return;
+    }
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser!;
+    try {
+      final rows = await client.from('user_notifications')
+          .select('id,notification_type,title,body,data,created_at,read_at')
+          .eq('recipient_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(60);
+      for (final item in rows) {
+        if (item['read_at'] == null) {
+          await client.from('user_notifications').update({'read_at': DateTime.now().toUtc().toIso8601String()})
+              .eq('id', item['id'].toString()).eq('recipient_id', user.id);
+        }
+      }
+      if (!mounted) return;
+      setState(() => _unreadNotifications = 0);
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .78,
+            child: Column(children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 10),
+                child: Row(children: [
+                  Icon(Icons.notifications_active_outlined, color: green),
+                  SizedBox(width: 10),
+                  Text('Notifications', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: ink)),
+                ]),
+              ),
+              const Divider(height: 1),
+              Expanded(child: rows.isEmpty
+                ? const Center(child: Text('No notifications yet.'))
+                : ListView.separated(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const Divider(height: 12),
+                    itemBuilder: (context, index) {
+                      final row = Map<String, dynamic>.from(rows[index]);
+                      final created = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: const Color(0xFFEAF2FF),
+                          child: Icon(_notificationIcon((row['notification_type'] ?? '').toString()), color: green),
+                        ),
+                        title: Text((row['title'] ?? 'SokoLink update').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text('${row['body'] ?? ''}${created == null ? '' : '\\n${created.toString().substring(0, 16)}'}'),
+                        isThreeLine: true,
+                      );
+                    },
+                  )),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load notifications. Apply the notifications database migration first. $error')),
+      );
+    }
+  }
+
+  IconData _notificationIcon(String type) => switch (type) {
+    'new_order' || 'new_sale' => Icons.shopping_bag_outlined,
+    'payment_update' => Icons.payments_outlined,
+    'order_status' => Icons.local_shipping_outlined,
+    'seller_application' || 'seller_application_update' => Icons.storefront_outlined,
+    'customer_feedback' || 'feedback_update' => Icons.support_agent,
+    _ => Icons.notifications_outlined,
+  };
 
   Future<void> _signOut() async {
     if (_isSigningOut || !mounted) return;
@@ -565,11 +732,30 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
-  void initState() { super.initState(); _initializeApp(); }
+  void initState() {
+    super.initState();
+    _initializeApp();
+    if (supabaseReady) {
+      _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+        _configureNotificationListener();
+      });
+    }
+  }
 
   Future<void> _initializeApp() async {
     await _loadPreferences();
     await _loadProducts();
+    await _configureNotificationListener();
+  }
+
+  @override
+  void dispose() {
+    _notificationAuthSubscription?.cancel();
+    final channel = _notificationChannel;
+    if (channel != null && supabaseReady) {
+      Supabase.instance.client.removeChannel(channel);
+    }
+    super.dispose();
   }
 
   Future<void> _loadPreferences() async {
@@ -969,6 +1155,16 @@ class _HomePageState extends State<HomePage> {
         ])),
       ]),
       const SizedBox(height:20),
+      FilledButton.tonalIcon(
+        onPressed: _showNotifications,
+        icon: Badge(
+          isLabelVisible: _unreadNotifications > 0,
+          label: Text(_unreadNotifications > 99 ? '99+' : '$_unreadNotifications'),
+          child: const Icon(Icons.notifications_active_outlined),
+        ),
+        label: const Text('Open notifications inbox'),
+      ),
+      const SizedBox(height:10),
       if(role=='owner') ...[
         FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:const Text('Manage administrators & support team')),
         const SizedBox(height:10),
@@ -1059,6 +1255,16 @@ class _HomePageState extends State<HomePage> {
           SizedBox(width: 6),
           Text('Tanzania', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: green)),
         ]),
+      ),
+      const SizedBox(width: 4),
+      IconButton(
+        tooltip: 'Notifications',
+        onPressed: _showNotifications,
+        icon: Badge(
+          isLabelVisible: _unreadNotifications > 0,
+          label: Text(_unreadNotifications > 99 ? '99+' : '$_unreadNotifications'),
+          child: const Icon(Icons.notifications_none_rounded, color: ink, size: 25),
+        ),
       ),
     ]),
   );
