@@ -1376,6 +1376,8 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:OutlinedButton.icon(onPressed:() async { await Supabase.instance.client.auth.signOut(); if(mounted) setState((){}); },icon:const Icon(Icons.logout),label:Text(tr('Sign out')))),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       // Seller commission UI is withheld until the owner approves its terms and the database migration is activated.
@@ -1400,16 +1402,42 @@ class _HomePageState extends State<HomePage> {
       FutureBuilder<bool>(
         future: _isCurrentUserAdmin(),
         builder: (context, snapshot) => snapshot.data == true
-          ? Padding(
-              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _showAdminFeedbackPanel,
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  label: const Text('Admin: manage customer reports'),
+          ? Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _showAdminFeedbackPanel,
+                      icon: const Icon(Icons.admin_panel_settings_outlined),
+                      label: const Text('Admin: manage customer reports'),
+                    ),
+                  ),
                 ),
-              ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _showAdminOrdersPanel,
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: const Text('Admin: manage orders & sales'),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _showAdminCommissionPanel,
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      label: const Text('Admin: reconcile seller commissions'),
+                    ),
+                  ),
+                ),
+              ],
             )
           : const SizedBox.shrink(),
       ),
@@ -1434,6 +1462,381 @@ class _HomePageState extends State<HomePage> {
       debugPrint('SokoLink admin role check: $e');
       return false;
     }
+  }
+
+  Future<void> _showAdminCommissionPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    Future<List<Map<String, dynamic>>> loadCommissions() => Supabase.instance.client
+        .from('seller_commissions')
+        .select('id,order_id,seller_id,gross_item_amount_tzs,commission_amount_tzs,status,created_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    var commissionsFuture = loadCommissions();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .86,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Seller commission reconciliation',
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh commissions',
+                        onPressed: () => setSheet(() => commissionsFuture = loadCommissions()),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Record a commission as collected only after the company has actually received it. This does not transfer or collect money automatically.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: commissionsFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load commissions: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No commission entries yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'payable').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Order: ${row['order_id']}',
+                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Text('Seller ID: ${row['seller_id']}',
+                                      style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                    Text('Sale value: TZS ${row['gross_item_amount_tzs']}'),
+                                    Text('5% commission: TZS ${row['commission_amount_tzs']}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Chip(label: Text(status)),
+                                        if (status == 'payable')
+                                          FilledButton.tonal(
+                                            onPressed: () async {
+                                              final reference = TextEditingController();
+                                              final savedReference = await showDialog<String>(
+                                                context: sheetContext,
+                                                builder: (dialogContext) => AlertDialog(
+                                                  title: const Text('Record commission collection'),
+                                                  content: TextField(
+                                                    controller: reference,
+                                                    autofocus: true,
+                                                    decoration: const InputDecoration(
+                                                      labelText: 'Receipt / transfer reference',
+                                                      hintText: 'Required',
+                                                    ),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                                                    FilledButton(
+                                                      onPressed: () {
+                                                        final value = reference.text.trim();
+                                                        if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+                                                      },
+                                                      child: const Text('Confirm received'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                              reference.dispose();
+                                              if (savedReference == null || savedReference.trim().isEmpty) return;
+                                              try {
+                                                final user = Supabase.instance.client.auth.currentUser;
+                                                if (user == null) throw Exception('Sign in again to continue.');
+                                                final updatedRows = await Supabase.instance.client
+                                                    .from('seller_commissions')
+                                                    .update({
+                                                      'status': 'collected',
+                                                      'settled_at': DateTime.now().toUtc().toIso8601String(),
+                                                      'settlement_reference': savedReference.trim(),
+                                                      'collected_by': user.id,
+                                                    })
+                                                    .eq('id', row['id'])
+                                                    .eq('status', 'payable')
+                                                    .select('id');
+                                                if ((updatedRows as List).isEmpty) {
+                                                  throw Exception('This commission was already reconciled or is no longer payable.');
+                                                }
+                                                if (!mounted || !sheetContext.mounted) return;
+                                                setSheet(() => commissionsFuture = loadCommissions());
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('Commission collection recorded.')),
+                                                );
+                                              } catch (e) {
+                                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Could not record collection: $e')),
+                                                );
+                                              }
+                                            },
+                                            child: const Text('Mark collected'),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAdminOrdersPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    Future<List<Map<String, dynamic>>> loadOrders() => Supabase.instance.client
+        .from('orders')
+        .select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,payment_method,payment_status,payment_reference,created_at,order_items(product_name,quantity,line_total_tzs)')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    var ordersFuture = loadOrders();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Orders & sales management',
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh orders',
+                        onPressed: () => setSheet(() => ordersFuture = loadOrders()),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Update delivery and sale status. Commission is recorded when an eligible order is completed.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: ordersFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load orders: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No orders yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'pending').toString();
+                            final items = (row['order_items'] as List? ?? [])
+                                .map((item) => '${item['product_name'] ?? 'Item'} × ${item['quantity'] ?? 1}')
+                                .join(', ');
+                            final paymentMethod = (row['payment_method'] ?? 'cash_on_delivery').toString();
+                            final paymentStatus = (row['payment_status'] ?? 'unpaid').toString();
+                            final reference = (row['payment_reference'] ?? '').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: Text(
+                                          (row['order_number'] ?? row['id']).toString(),
+                                          style: const TextStyle(fontWeight: FontWeight.w800),
+                                        )),
+                                        Chip(label: Text(status.replaceAll('_', ' '))),
+                                      ],
+                                    ),
+                                    Text('${row['customer_name'] ?? ''} • ${row['customer_phone'] ?? ''}'),
+                                    Text((row['delivery_address'] ?? '').toString(),
+                                      style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                                    const SizedBox(height: 5),
+                                    Text('Items: $items'),
+                                    Text('Total: TZS ${row['total_tzs'] ?? 0}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                                    Text('Payment: $paymentMethod • $paymentStatus',
+                                      style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (reference.isNotEmpty)
+                                      Text('Reference: $reference',
+                                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (paymentStatus == 'pending_review')
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: () async {
+                                            final verified = await showDialog<bool>(
+                                              context: sheetContext,
+                                              builder: (dialogContext) => AlertDialog(
+                                                title: const Text('Review manual payment'),
+                                                content: Text('Have you checked the payment in the company account and confirmed this reference?\n\n$reference'),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, false),
+                                                    child: const Text('Mark not received'),
+                                                  ),
+                                                  FilledButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                                    child: const Text('Confirm received'),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (verified == null) return;
+                                            try {
+                                              await Supabase.instance.client.rpc(
+                                                'admin_review_order_payment',
+                                                params: {'p_order_id': row['id'], 'p_mark_paid': verified},
+                                              );
+                                              if (!mounted || !sheetContext.mounted) return;
+                                              setSheet(() => ordersFuture = loadOrders());
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text(verified ? 'Payment verified.' : 'Payment marked as not received.')),
+                                              );
+                                            } catch (e) {
+                                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Could not review payment: $e')),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.verified_outlined),
+                                          label: const Text('Review payment reference'),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () async {
+                                          var nextStatus = status;
+                                          final selected = await showDialog<String>(
+                                            context: sheetContext,
+                                            builder: (dialogContext) => StatefulBuilder(
+                                              builder: (dialogContext, setDialog) => AlertDialog(
+                                                title: const Text('Update order status'),
+                                                content: DropdownButtonFormField<String>(
+                                                  value: nextStatus,
+                                                  decoration: const InputDecoration(labelText: 'New status'),
+                                                  items: [
+                                                    if (status == 'awaiting_payment')
+                                                      const DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
+                                                    const DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                                                    const DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
+                                                    const DropdownMenuItem(value: 'preparing', child: Text('Preparing')),
+                                                    const DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
+                                                    const DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                                                    const DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                                                    const DropdownMenuItem(value: 'returned', child: Text('Returned')),
+                                                    const DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
+                                                  ],
+                                                  onChanged: (value) => setDialog(() => nextStatus = value ?? status),
+                                                ),
+                                                actions: [
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, nextStatus), child: const Text('Save')),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                          if (selected == null || selected == status) return;
+                                          try {
+                                            await Supabase.instance.client.rpc(
+                                              'admin_update_order_status',
+                                              params: {'p_order_id': row['id'], 'p_new_status': selected},
+                                            );
+                                            if (!mounted || !sheetContext.mounted) return;
+                                            setSheet(() => ordersFuture = loadOrders());
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('Order status updated.')),
+                                            );
+                                          } catch (e) {
+                                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Could not update order: $e')),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(Icons.edit_outlined),
+                                        label: const Text('Update status'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showAdminFeedbackPanel() async {
