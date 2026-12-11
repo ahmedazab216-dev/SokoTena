@@ -44,10 +44,12 @@ jobs:
           if "isCoreLibraryDesugaringEnabled = true" not in s:
               s = s.replace(compile_marker, compile_marker + "\n        isCoreLibraryDesugaringEnabled = true", 1)
           dependencies_marker = "dependencies {"
-          if dependencies_marker not in s:
-              raise SystemExit("Could not locate Android dependencies for notification desugaring.")
           if "coreLibraryDesugaring(" not in s:
-              s = s.replace(dependencies_marker, dependencies_marker + '\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")', 1)
+              dependency_line = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+              if dependencies_marker in s:
+                  s = s.replace(dependencies_marker, dependencies_marker + '\n' + dependency_line, 1)
+              else:
+                  s += '\n\ndependencies {\n' + dependency_line + '\n}\n'
           p.write_text(s)
           PY
           grep -q 'isCoreLibraryDesugaringEnabled = true' android/app/build.gradle.kts
