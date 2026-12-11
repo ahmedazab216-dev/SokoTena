@@ -1565,6 +1565,7 @@ class _HomePageState extends State<HomePage> {
                                                   value: nextStatus,
                                                   decoration: const InputDecoration(labelText: 'New status'),
                                                   items: const [
+                                                    DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
                                                     DropdownMenuItem(value: 'pending', child: Text('Pending')),
                                                     DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
                                                     DropdownMenuItem(value: 'preparing', child: Text('Preparing')),

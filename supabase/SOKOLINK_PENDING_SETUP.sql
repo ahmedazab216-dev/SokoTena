@@ -3408,4 +3408,4 @@ revoke all on function public.admin_update_order_status(uuid,text) from public;
 grant execute on function public.admin_update_order_status(uuid,text) to authenticated;
 
 notify pgrst, 'reload schema';
-commit;\n
+commit;
