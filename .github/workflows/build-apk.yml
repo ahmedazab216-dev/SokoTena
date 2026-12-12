@@ -200,6 +200,7 @@ jobs:
           flutter build appbundle --release --build-number "${GITHUB_RUN_NUMBER}"
           --dart-define=SUPABASE_URL=https://iwduulyrenqssxxiseix.supabase.co
           --dart-define=SUPABASE_ANON_KEY=sb_publishable_t7KrMonRMeTU7vqYORurzQ_gfsX8aOZ
+          --dart-define=FCM_ENABLED=${FCM_ENABLED:-false}
       - name: Verify persistent APK and AAB signatures
         run: |
           APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
