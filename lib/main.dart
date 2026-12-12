@@ -765,13 +765,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _signOut() async {
     if (_isSigningOut || !mounted) return;
 
-    // Remove this account's push-token association before clearing its session.
-    await _removeFcmToken();
-
-    // Render immediate feedback before touching the auth client. Local scope
-    // clears this device's session without waiting for a network-wide revoke.
+    // Render immediate feedback before touching auth or push services.
     setState(() => _isSigningOut = true);
     try {
+      // Remove this account's push-token association before clearing its session.
+      await _removeFcmToken();
       await Supabase.instance.client.auth.signOut(
         scope: SignOutScope.local,
       );
