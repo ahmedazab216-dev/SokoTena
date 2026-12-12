@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'order_chat_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -577,7 +578,9 @@ class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
   final bool online;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
+  final String? id;
+  final String status;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.id,this.status='pending'});
 }
 
 class HomePage extends StatefulWidget {
@@ -944,7 +947,7 @@ class _HomePageState extends State<HomePage> {
           .limit(50);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
-        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true,id:row['id']?.toString(),status:(row['status']??'pending').toString());
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) {
@@ -1660,6 +1663,18 @@ class _HomePageState extends State<HomePage> {
                 order.online ? 'COD order — payment due on delivery.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
+              if (order.online && order.id != null &&
+                  const ['confirmed','preparing','out_for_delivery','completed'].contains(order.status))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderChatPage(orderId: order.id!, orderNumber: order.number),
+                    )),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Chat about this order'),
+                  ),
+                ),
             ],
           ),
         ),
