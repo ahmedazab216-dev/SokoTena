@@ -4,9 +4,9 @@ begin;
 create or replace function public.guard_product_chat_message()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = ''
-as $$
+as $
 declare
   v_seller_id uuid;
 begin
@@ -82,5 +82,9 @@ drop trigger if exists notify_chat_recipient_after_insert on public.product_chat
 create trigger notify_chat_recipient_after_insert
 after insert on public.product_chat_messages
 for each row execute function public.notify_chat_recipient();
+
+-- Both functions are trigger-only and must not be callable as public RPC endpoints.
+revoke all on function public.guard_product_chat_message() from public, anon, authenticated;
+revoke all on function public.notify_chat_recipient() from public, anon, authenticated;
 
 commit;
