@@ -122,7 +122,9 @@ jobs:
           app_text = app.read_text()
           app_text = app_text.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
           if 'com.google.gms.google-services' not in app_text:
-              app_text = app_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
+              app_text = app_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2"', 1)
+          elif 'id("com.google.gms.google-services")' in app_text and 'version "4.4.2"' not in app_text:
+              app_text = app_text.replace('id("com.google.gms.google-services")', 'id("com.google.gms.google-services") version "4.4.2"', 1)
           app.write_text(app_text)
           PY
             echo "FCM_ENABLED=true" >> "$GITHUB_ENV"
