@@ -118,6 +118,7 @@ jobs:
               root_text = root_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
           root.write_text(root_text)
           app_text = app.read_text()
+          app_text = app_text.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
           if 'com.google.gms.google-services' not in app_text:
               app_text = app_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services")', 1)
           app.write_text(app_text)
