@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'order_chat_page.dart';
 import 'product_chat_page.dart';
+import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -1487,6 +1488,26 @@ class _HomePageState extends State<HomePage> {
       ]))
     ])));
 
+  Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
+    future: Supabase.instance.client.from('products').select('seller_id').eq('id', p.id).maybeSingle(),
+    builder: (context, snapshot) {
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (!supabaseReady || currentUser == null || snapshot.data?['seller_id'] != currentUser.id) {
+        return const SizedBox.shrink();
+      }
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.inbox_outlined),
+          label: const Text('Open seller message inbox'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SellerInboxPage()),
+          ),
+        ),
+      );
+    },
+  );
+
   Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
     future: () async {
       final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
@@ -1542,6 +1563,7 @@ class _HomePageState extends State<HomePage> {
             Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
           },
         )),
+      _sellerInboxEntry(p),
       const SizedBox(height:8),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
     ]))));
