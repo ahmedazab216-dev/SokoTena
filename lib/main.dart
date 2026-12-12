@@ -9,6 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +20,12 @@ import 'package:video_player/video_player.dart';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
+const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
 StreamSubscription<Uri>? _authLinkSubscription;
 final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
 bool _localNotificationsReady = false;
@@ -76,6 +84,21 @@ Future<void> _handleAuthLink(Uri uri) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _initializeLocalNotifications();
+  if (fcmEnabled && Platform.isAndroid) {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onMessage.listen((message) {
+        _showDeviceNotification({
+          'id': message.data['notification_id'] ?? message.messageId,
+          'title': message.notification?.title ?? 'SokoLink update',
+          'body': message.notification?.body ?? 'You have a new update.',
+        });
+      });
+    } catch (error) {
+      debugPrint('SokoLink Firebase initialization failed: $error');
+    }
+  }
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
@@ -580,9 +603,47 @@ class _HomePageState extends State<HomePage> {
   int _unreadNotifications = 0;
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _notificationAuthSubscription;
+  StreamSubscription<String>? _fcmTokenSubscription;
+
+  Future<void> _registerFcmToken() async {
+    if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await client.from('push_device_tokens').upsert({
+          'user_id': user.id,
+          'fcm_token': token,
+          'platform': 'android',
+        }, onConflict: 'fcm_token');
+      }
+    } catch (error) {
+      debugPrint('SokoLink FCM token registration failed: $error');
+    }
+  }
+
+  Future<void> _removeFcmToken() async {
+    if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await client.from('push_device_tokens').delete()
+            .eq('user_id', user.id).eq('fcm_token', token);
+      }
+    } catch (error) {
+      debugPrint('SokoLink FCM token cleanup failed: $error');
+    }
+  }
 
   Future<void> _configureNotificationListener() async {
     if (!supabaseReady) return;
+    await _registerFcmToken();
     final client = Supabase.instance.client;
     final oldChannel = _notificationChannel;
     _notificationChannel = null;
@@ -704,6 +765,9 @@ class _HomePageState extends State<HomePage> {
   Future<void> _signOut() async {
     if (_isSigningOut || !mounted) return;
 
+    // Remove this account's push-token association before clearing its session.
+    await _removeFcmToken();
+
     // Render immediate feedback before touching the auth client. Local scope
     // clears this device's session without waiting for a network-wide revoke.
     setState(() => _isSigningOut = true);
@@ -741,6 +805,22 @@ class _HomePageState extends State<HomePage> {
       _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
         _configureNotificationListener();
       });
+      if (fcmEnabled && Platform.isAndroid) {
+        _fcmTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+          final client = Supabase.instance.client;
+          final user = client.auth.currentUser;
+          if (user == null || token.isEmpty) return;
+          try {
+            await client.from('push_device_tokens').upsert({
+              'user_id': user.id,
+              'fcm_token': token,
+              'platform': 'android',
+            }, onConflict: 'fcm_token');
+          } catch (error) {
+            debugPrint('SokoLink refreshed FCM token registration failed: $error');
+          }
+        });
+      }
     }
   }
 
@@ -753,6 +833,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _notificationAuthSubscription?.cancel();
+    _fcmTokenSubscription?.cancel();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
