@@ -13,6 +13,20 @@ create table if not exists public.push_device_tokens (
 create index if not exists push_device_tokens_user_idx
   on public.push_device_tokens(user_id);
 
+-- Service-role-only idempotency ledger: one delivery record per notification/device.
+create table if not exists public.push_delivery_attempts (
+  id uuid primary key default gen_random_uuid(),
+  notification_id uuid not null references public.user_notifications(id) on delete cascade,
+  device_token_id uuid not null references public.push_device_tokens(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'sent', 'failed')),
+  attempts integer not null default 0,
+  last_error text,
+  updated_at timestamptz not null default now(),
+  unique (notification_id, device_token_id)
+);
+alter table public.push_delivery_attempts enable row level security;
+revoke all on public.push_delivery_attempts from anon, authenticated;
+
 alter table public.push_device_tokens enable row level security;
 revoke all on public.push_device_tokens from anon, authenticated;
 grant select, insert, update, delete on public.push_device_tokens to authenticated;
