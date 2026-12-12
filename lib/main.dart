@@ -1520,6 +1520,12 @@ class _HomePageState extends State<HomePage> {
       return rating;
     }(),
     builder:(context,snapshot) {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return const SizedBox.shrink();
+      if (snapshot.connectionState != ConnectionState.done) return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: LinearProgressIndicator(),
+      );
+      if (snapshot.hasError) return const Text('Seller rating is temporarily unavailable.');
       final rating=snapshot.data;
       final average=(rating?['average_stars'] as num?)?.toDouble() ?? 0;
       final count=(rating?['rating_count'] as num?)?.toInt() ?? 0;
@@ -1564,7 +1570,6 @@ class _HomePageState extends State<HomePage> {
           icon:const Icon(Icons.chat_bubble_outline),
           label:const Text('Chat with seller'),
           onPressed:(){
-            final user=Supabase.instance.client.auth.currentUser!;
             Navigator.pop(ctx);
             Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
           },
