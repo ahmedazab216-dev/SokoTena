@@ -19,7 +19,7 @@ as $$
         o.customer_id = p_user_id
         or exists (
           select 1 from public.order_items oi
-          where oi.order_id = o.id and oi.seller_id = p_user_id
+          where oi.order_id = p_order_id and oi.seller_id = p_user_id
         )
       )
   );
@@ -99,7 +99,7 @@ create policy "Order participants read chat media"
   );
 
 -- Enable database change events for live chat updates.
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_publication_tables
@@ -110,6 +110,6 @@ begin
     alter publication supabase_realtime add table public.order_chat_messages;
   end if;
 end;
-$;
+$$;
 
 commit;
