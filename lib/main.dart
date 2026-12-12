@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'order_chat_page.dart';
 import 'product_chat_page.dart';
+import 'seller_rating_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1485,6 +1486,32 @@ class _HomePageState extends State<HomePage> {
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
     ])));
+
+  Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
+    future: () async {
+      final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
+      if (product == null) return null;
+      final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',product['seller_id']).maybeSingle();
+      return rating;
+    }(),
+    builder:(context,snapshot) {
+      final rating=snapshot.data;
+      final average=(rating?['average_stars'] as num?)?.toDouble() ?? 0;
+      final count=(rating?['rating_count'] as num?)?.toInt() ?? 0;
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          const Icon(Icons.verified_user_outlined,color:green),
+          const SizedBox(width:8),
+          Text(count==0?'Seller not rated yet':'Seller trust: ${average.toStringAsFixed(1)} / 5  •  $count ratings',
+            style:const TextStyle(fontWeight:FontWeight.w700)),
+        ]),
+        if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
+        if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name))),
+            icon:const Icon(Icons.star_rate_outlined),label:const Text('Rate this seller after purchase'))),
+      ]);
+    });
 
   void _details(Product p) => showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
     builder:(ctx)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
