@@ -45,6 +45,9 @@ create trigger seller_rating_verified_buyer
 before insert or update on public.seller_ratings
 for each row execute function public.guard_seller_rating();
 
+-- Trigger-only verifier; callers must not be able to invoke it as an RPC.
+revoke all on function public.guard_seller_rating() from public, anon, authenticated;
+
 alter table public.seller_ratings enable row level security;
 revoke all on public.seller_ratings from anon, authenticated;
 grant select, insert on public.seller_ratings to authenticated;
