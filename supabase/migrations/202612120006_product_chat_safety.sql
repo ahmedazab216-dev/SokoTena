@@ -17,13 +17,13 @@ create index if not exists product_chat_messages_product_created_idx
 create or replace function public.guard_product_chat_message()
 returns trigger language plpgsql set search_path = '' as $$
 begin
-  if new.message_text ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}' then
+  if new.message_text ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}' then
     raise exception 'Email addresses are not allowed in SokoLink chat.';
   end if;
-  if new.message_text ~* '(https?://|www\\.|wa\\.me/|t\\.me/|bit\\.ly/|tinyurl\\.com)' then
+  if new.message_text ~* '(https?://|www\.|wa\.me/|t\.me/|bit\.ly/|tinyurl\.com)' then
     raise exception 'External links are not allowed in SokoLink chat.';
   end if;
-  if new.message_text ~ '(^|[^[:alnum:]])\\+?[0-9][0-9 ()().-]{7,}[0-9]([^[:alnum:]]|$)' then
+  if new.message_text ~ '(^|[^[:alnum:]])\+?[0-9][0-9 ()().-]{7,}[0-9]([^[:alnum:]]|$)' then
     raise exception 'Phone numbers are not allowed in SokoLink chat.';
   end if;
   if not exists (
