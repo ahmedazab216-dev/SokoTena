@@ -47,24 +47,25 @@ for each row execute function public.guard_seller_rating();
 
 alter table public.seller_ratings enable row level security;
 revoke all on public.seller_ratings from anon, authenticated;
-grant select on public.seller_ratings to anon, authenticated;
-grant insert on public.seller_ratings to authenticated;
+grant select, insert on public.seller_ratings to authenticated;
 
 drop policy if exists "Anyone can read seller ratings" on public.seller_ratings;
-create policy "Anyone can read seller ratings" on public.seller_ratings
-for select to anon, authenticated using (true);
+drop policy if exists "Users read own submitted ratings" on public.seller_ratings;
+create policy "Users read own submitted ratings" on public.seller_ratings
+for select to authenticated using (reviewer_id = (select auth.uid()));
 
 drop policy if exists "Verified buyers can rate sellers" on public.seller_ratings;
 create policy "Verified buyers can rate sellers" on public.seller_ratings
 for insert to authenticated with check (reviewer_id = (select auth.uid()));
 
 create or replace view public.seller_rating_summary
-with (security_invoker = true) as
+with (security_invoker = false) as
 select seller_id, round(avg(stars)::numeric, 1) as average_stars,
        count(*)::integer as rating_count
 from public.seller_ratings
 group by seller_id;
 
+revoke all on public.seller_rating_summary from public;
 grant select on public.seller_rating_summary to anon, authenticated;
 
 commit;
