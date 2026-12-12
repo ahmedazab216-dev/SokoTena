@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProductChatPage extends StatefulWidget {
-  const ProductChatPage({super.key, required this.productId, required this.productName});
+  const ProductChatPage({super.key, required this.productId, required this.productName, this.conversationPartnerId});
   final String productId;
   final String productName;
+  final String? conversationPartnerId;
   @override
   State<ProductChatPage> createState() => _ProductChatPageState();
 }
@@ -14,27 +15,37 @@ class _ProductChatPageState extends State<ProductChatPage> {
   final _message = TextEditingController();
   bool _busy = false;
   String? _sellerId;
+  String? _partnerId;
   String? _error;
   String? _blockedReason;
 
   @override
-  void initState() {
-    super.initState();
-    _loadSeller();
-  }
+  void initState() { super.initState(); _loadParticipants(); }
 
-  Future<void> _loadSeller() async {
+  Future<void> _loadParticipants() async {
     try {
       final row = await _client.from('products').select('seller_id').eq('id', widget.productId).single();
       if (!mounted) return;
       final seller = row['seller_id']?.toString();
-      if (seller == null || seller.isEmpty || seller == _client.auth.currentUser?.id) {
-        setState(() => _error = 'This chat is not available for your own listing.');
-      } else {
-        setState(() => _sellerId = seller);
+      final userId = _client.auth.currentUser?.id;
+      if (seller == null || seller.isEmpty || userId == null) {
+        setState(() => _error = 'This chat is not available.');
+        return;
       }
-    } catch (e) {
-      if (mounted) setState(() => _error = 'Could not open seller chat. Please try again.');
+      if (widget.conversationPartnerId != null) {
+        final partner = widget.conversationPartnerId!;
+        if (userId != seller && partner != seller) {
+          setState(() => _error = 'You are not a participant in this conversation.');
+          return;
+        }
+        setState(() { _sellerId = seller; _partnerId = partner; });
+      } else if (seller == userId) {
+        setState(() => _error = 'Open a buyer conversation from your seller inbox.');
+      } else {
+        setState(() { _sellerId = seller; _partnerId = seller; });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not open this conversation. Please try again.');
     }
   }
 
@@ -44,38 +55,31 @@ class _ProductChatPageState extends State<ProductChatPage> {
       RegExp(r'(https?://|www\.|t\.me/|wa\.me/|bit\.ly/|tinyurl\.com)', caseSensitive: false),
       RegExp(r'(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)'),
     ];
-    if (patterns[0].hasMatch(text)) return 'Email addresses are not allowed in chat. Keep contact inside SokoLink.';
-    if (patterns[1].hasMatch(text)) return 'External links are not allowed in chat. Keep communication inside SokoLink.';
-    if (patterns[2].hasMatch(text)) return 'Phone numbers are not allowed in chat. Use SokoLink chat to contact the seller.';
+    if (patterns[0].hasMatch(text)) return 'Email addresses are not allowed. Keep contact inside SokoLink.';
+    if (patterns[1].hasMatch(text)) return 'External links are not allowed. Keep communication inside SokoLink.';
+    if (patterns[2].hasMatch(text)) return 'Phone numbers are not allowed. Use SokoLink chat.';
     return null;
   }
 
   Future<void> _send() async {
     final text = _message.text.trim();
     final user = _client.auth.currentUser;
-    final seller = _sellerId;
-    if (user == null || seller == null || text.isEmpty || _busy) return;
+    final partner = _partnerId;
+    if (user == null || partner == null || text.isEmpty || _busy) return;
     final reason = _moderationMessage(text);
-    if (reason != null) {
-      setState(() => _blockedReason = reason);
-      return;
-    }
+    if (reason != null) { setState(() => _blockedReason = reason); return; }
     setState(() { _busy = true; _blockedReason = null; });
     try {
       await _client.from('product_chat_messages').insert({
         'product_id': widget.productId,
         'sender_id': user.id,
-        'recipient_id': seller,
+        'recipient_id': partner,
         'message_text': text,
       });
       _message.clear();
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Message could not be sent. Please try again.')),
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Message could not be sent. Check your connection and try again.')));
+    } finally { if (mounted) setState(() => _busy = false); }
   }
 
   @override
@@ -84,27 +88,26 @@ class _ProductChatPageState extends State<ProductChatPage> {
   @override
   Widget build(BuildContext context) {
     final user = _client.auth.currentUser;
-    if (user == null) return const Scaffold(body: Center(child: Text('Sign in to chat with the seller.')));
+    if (user == null) return const Scaffold(body: Center(child: Text('Sign in to chat.')));
     return Scaffold(
       appBar: AppBar(title: Text('Chat • ${widget.productName}')),
       body: Column(children: [
         Container(width: double.infinity, margin: const EdgeInsets.all(12), padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: const Color(0xFFFFF4D8), borderRadius: BorderRadius.circular(12)),
-          child: const Text('SAFETY REMINDER\nNever share phone numbers, email addresses or external links. Do not complete payment or the deal outside SokoLink. Stay in the app to help protect both buyer and seller.',
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-        Expanded(child: _error != null
-          ? Center(child: Text(_error!))
-          : _sellerId == null ? const Center(child: CircularProgressIndicator())
-          : StreamBuilder<List<Map<String,dynamic>>>(
+          child: const Text('SAFETY REMINDER\nNever share phone numbers, email addresses or external links. Do not pay or complete a deal outside SokoLink.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+        Expanded(child: _error != null ? Center(child: Text(_error!)) :
+          _partnerId == null ? const Center(child: CircularProgressIndicator()) :
+          StreamBuilder<List<Map<String, dynamic>>>(
             stream: _client.from('product_chat_messages').stream(primaryKey: ['id']).eq('product_id', widget.productId).order('created_at'),
             builder: (context, snapshot) {
               if (snapshot.hasError) return const Center(child: Text('Chat is temporarily unavailable.'));
               if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-              final rows = snapshot.data!;
+              final rows = snapshot.data!.where((row) =>
+                (row['sender_id'] == user.id && row['recipient_id'] == _partnerId) ||
+                (row['sender_id'] == _partnerId && row['recipient_id'] == user.id)).toList();
               if (rows.isEmpty) return const Center(child: Text('Start a safe conversation about this item.'));
               return ListView.builder(padding: const EdgeInsets.all(12), itemCount: rows.length, itemBuilder: (context, i) {
-                final row = rows[i];
-                final mine = row['sender_id'] == user.id;
+                final row = rows[i]; final mine = row['sender_id'] == user.id;
                 return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
                   child: Container(margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(maxWidth: 300),
@@ -119,8 +122,8 @@ class _ProductChatPageState extends State<ProductChatPage> {
         if (_blockedReason != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_blockedReason!, style: const TextStyle(color: Colors.red, fontSize: 12))),
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(10,4,10,8), child: Row(children: [
           Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 4, onChanged: (_) { if (_blockedReason != null) setState(() => _blockedReason = null); },
-            decoration: const InputDecoration(hintText: 'Message the seller (no phone, email or links)'))),
-          IconButton(onPressed: _busy || _sellerId == null ? null : _send,
+            decoration: const InputDecoration(hintText: 'Message (no phone, email or links)'))),
+          IconButton(onPressed: _busy || _partnerId == null ? null : _send,
             icon: _busy ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.send)),
         ]))),
       ]),
