@@ -1516,8 +1516,14 @@ class _HomePageState extends State<HomePage> {
       if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
       final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
       if (product == null) return null;
-      final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',product['seller_id']).maybeSingle();
-      return rating;
+      final sellerId = product['seller_id'];
+      final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
+      final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
+      return <String,dynamic>{
+        'seller_name': profile?['full_name'] ?? 'SokoLink seller',
+        'average_stars': rating?['average_stars'],
+        'rating_count': rating?['rating_count'] ?? 0,
+      };
     }(),
     builder:(context,snapshot) {
       if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return const SizedBox.shrink();
@@ -1531,9 +1537,15 @@ class _HomePageState extends State<HomePage> {
       final count=(rating?['rating_count'] as num?)?.toInt() ?? 0;
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Row(children:[
+          const Icon(Icons.storefront_outlined,color:green),
+          const SizedBox(width:8),
+          Expanded(child:Text('Seller: ${rating?['seller_name'] ?? 'SokoLink seller'}',
+            style:const TextStyle(fontWeight:FontWeight.w700))),
+        ]),
+        Row(children:[
           const Icon(Icons.verified_user_outlined,color:green),
           const SizedBox(width:8),
-          Text(count==0?'Seller not rated yet':'Seller trust: ${average.toStringAsFixed(1)} / 5  •  $count ratings',
+          Text(count==0?'Not rated yet':'${average.toStringAsFixed(1)} / 5  •  $count buyer ratings',
             style:const TextStyle(fontWeight:FontWeight.w700)),
         ]),
         if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
