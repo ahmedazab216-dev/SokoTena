@@ -109,6 +109,8 @@ jobs:
         run: |
           if [ -n "$FIREBASE_ANDROID_CONFIG_JSON" ]; then
             printf '%s' "$FIREBASE_ANDROID_CONFIG_JSON" > android/app/google-services.json
+          fi
+          if [ -f android/app/google-services.json ]; then
             python3 - <<'PY'
           from pathlib import Path
           root = Path("android/build.gradle.kts")
