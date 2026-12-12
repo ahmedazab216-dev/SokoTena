@@ -1489,7 +1489,10 @@ class _HomePageState extends State<HomePage> {
     ])));
 
   Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
-    future: Supabase.instance.client.from('products').select('seller_id').eq('id', p.id).maybeSingle(),
+    future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
+      return Supabase.instance.client.from('products').select('seller_id').eq('id', p.id).maybeSingle();
+    }(),
     builder: (context, snapshot) {
       final currentUser = Supabase.instance.client.auth.currentUser;
       if (!supabaseReady || currentUser == null || snapshot.data?['seller_id'] != currentUser.id) {
@@ -1510,6 +1513,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
     future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
       final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
       if (product == null) return null;
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',product['seller_id']).maybeSingle();
@@ -1550,6 +1554,8 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
+      const SizedBox(height:14),
+      _sellerRatingSection(p),
       const SizedBox(height:16),
       Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:const Text('SAFETY NOTICE: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
