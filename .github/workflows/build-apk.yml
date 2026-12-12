@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "release/**"]
+    branches: [main, "release/**", "feature/fcm-background-push"]
 
 permissions:
   contents: write
@@ -232,11 +232,17 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="sokolink-android-${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_REF" = "refs/heads/feature/fcm-background-push" ]; then
+            TAG="sokolink-android-fcm-preview-${GITHUB_RUN_NUMBER}"
+            RELEASE_ARGS=(--prerelease)
+          else
+            TAG="sokolink-android-${GITHUB_RUN_NUMBER}"
+            RELEASE_ARGS=(--latest)
+          fi
           APK="build/app/outputs/flutter-apk/app-release.apk"
           SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release create "$TAG" "$APK#SokoLink-Android.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" --latest
+          gh release create "$TAG" "$APK#SokoLink-Android.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" "${RELEASE_ARGS[@]}"
