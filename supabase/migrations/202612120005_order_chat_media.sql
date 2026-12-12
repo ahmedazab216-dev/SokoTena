@@ -98,4 +98,18 @@ create policy "Order participants read chat media"
     and public.is_order_chat_participant((storage.foldername(name))[1]::uuid, (select auth.uid()))
   );
 
+-- Enable database change events for live chat updates.
+do $
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'order_chat_messages'
+  ) then
+    alter publication supabase_realtime add table public.order_chat_messages;
+  end if;
+end;
+$;
+
 commit;
