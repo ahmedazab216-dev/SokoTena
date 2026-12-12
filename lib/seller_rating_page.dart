@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SellerRatingPage extends StatefulWidget {
-  const SellerRatingPage({super.key, required this.productId, required this.productName});
+  const SellerRatingPage({super.key, required this.productId, required this.productName, this.languageCode = 'en'});
   final String productId;
   final String productName;
+  final String languageCode;
   @override
   State<SellerRatingPage> createState() => _SellerRatingPageState();
 }
@@ -16,6 +17,16 @@ class _SellerRatingPageState extends State<SellerRatingPage> {
   String? _sellerId, _error;
   List<Map<String,dynamic>> _eligibleOrders = [];
   int _stars = 5;
+
+  String get _ratingLabel {
+    const labels = <String, List<String>>{
+      'en': ['Poor', 'Weak', 'Average', 'Very good', 'Excellent'],
+      'sw': ['Mbaya sana', 'Dhaifu', 'Wastani', 'Nzuri sana', 'Bora kabisa'],
+      'fr': ['Mauvais', 'Faible', 'Moyen', 'Très bien', 'Excellent'],
+      'ar': ['سيئ', 'ضعيف', 'متوسط', 'جيد جداً', 'ممتاز'],
+    };
+    return (labels[languageCode] ?? labels['en']!)[_stars - 1];
+  }
   String? _selectedOrder;
 
   @override
@@ -78,7 +89,7 @@ class _SellerRatingPageState extends State<SellerRatingPage> {
           icon:Icon(i<_stars?Icons.star:Icons.star_border,color:Colors.amber,size:36)))),
         Center(child:Text('$_stars out of 5 stars')),
         Center(child:Text(
-          const ['Poor','Bad','Average','Very good','Excellent'][_stars-1],
+          _ratingLabel,
           style: const TextStyle(fontWeight: FontWeight.w600),
         )),
         const SizedBox(height:16),
