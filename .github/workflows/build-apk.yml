@@ -105,10 +105,10 @@ jobs:
           PY
       - name: Configure optional Firebase Cloud Messaging
         env:
-          FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
+          FIREBASE_ANDROID_CONFIG_JSON: ${{ secrets.FIREBASE_ANDROID_CONFIG_JSON }}
         run: |
-          if [ -n "$FIREBASE_ANDROID_CONFIG_BASE64" ]; then
-            echo "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > android/app/google-services.json
+          if [ -n "$FIREBASE_ANDROID_CONFIG_JSON" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG_JSON" > android/app/google-services.json
             python3 - <<'PY'
           from pathlib import Path
           root = Path("android/build.gradle.kts")
