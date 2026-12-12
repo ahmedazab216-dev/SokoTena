@@ -11,7 +11,7 @@ create table if not exists public.seller_ratings (
   stars smallint not null check (stars between 1 and 5),
   review_text text not null default '' check (char_length(review_text) <= 1000),
   created_at timestamptz not null default now(),
-  unique(order_id, product_id, reviewer_id)
+  unique(order_id, seller_id, reviewer_id)
 );
 
 create index if not exists seller_ratings_seller_created_idx
@@ -32,6 +32,7 @@ begin
       and o.status = 'completed'
       and oi.product_id = new.product_id
       and oi.seller_id = new.seller_id
+      and exists (select 1 from public.products p where p.id = oi.product_id and p.seller_id = oi.seller_id)
   ) then
     raise exception 'Only a buyer with a completed purchase can rate this seller.';
   end if;
@@ -46,11 +47,12 @@ for each row execute function public.guard_seller_rating();
 
 alter table public.seller_ratings enable row level security;
 revoke all on public.seller_ratings from anon, authenticated;
-grant select, insert on public.seller_ratings to authenticated;
+grant select on public.seller_ratings to anon, authenticated;
+grant insert on public.seller_ratings to authenticated;
 
 drop policy if exists "Anyone can read seller ratings" on public.seller_ratings;
 create policy "Anyone can read seller ratings" on public.seller_ratings
-for select to authenticated using (true);
+for select to anon, authenticated using (true);
 
 drop policy if exists "Verified buyers can rate sellers" on public.seller_ratings;
 create policy "Verified buyers can rate sellers" on public.seller_ratings
@@ -63,6 +65,6 @@ select seller_id, round(avg(stars)::numeric, 1) as average_stars,
 from public.seller_ratings
 group by seller_id;
 
-grant select on public.seller_rating_summary to authenticated;
+grant select on public.seller_rating_summary to anon, authenticated;
 
 commit;
