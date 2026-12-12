@@ -25,7 +25,7 @@ class _SellerRatingPageState extends State<SellerRatingPage> {
       'fr': ['Mauvais', 'Faible', 'Moyen', 'Très bien', 'Excellent'],
       'ar': ['سيئ', 'ضعيف', 'متوسط', 'جيد جداً', 'ممتاز'],
     };
-    return (labels[languageCode] ?? labels['en']!)[_stars - 1];
+    return (labels[widget.languageCode] ?? labels['en']!)[_stars - 1];
   }
   String? _selectedOrder;
 
