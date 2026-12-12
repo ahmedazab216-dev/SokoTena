@@ -57,7 +57,7 @@ class _ProductChatPageState extends State<ProductChatPage> {
     final patterns = <RegExp>[
       RegExp(r'\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b', caseSensitive: false),
       RegExp(r'(https?://|www\.|t\.me/|wa\.me/|bit\.ly/|tinyurl\.com)', caseSensitive: false),
-      RegExp(r'(?<!\w)(?:\+?\d[\d\s().-]{7,}\d)(?!\w)'),
+      RegExp(r'(?<!\w)(?:(?:\+?255)[\s.-]?)?0?[6-9](?:[\s().-]*\d){8}(?!\w)'),
     ];
     if (patterns[0].hasMatch(text)) return 'Email addresses are not allowed. Keep contact inside SokoLink.';
     if (patterns[1].hasMatch(text)) return 'External links are not allowed. Keep communication inside SokoLink.';
