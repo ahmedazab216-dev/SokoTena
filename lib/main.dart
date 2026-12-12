@@ -806,20 +806,24 @@ class _HomePageState extends State<HomePage> {
         _configureNotificationListener();
       });
       if (fcmEnabled && Platform.isAndroid) {
-        _fcmTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-          final client = Supabase.instance.client;
-          final user = client.auth.currentUser;
-          if (user == null || token.isEmpty) return;
-          try {
-            await client.from('push_device_tokens').upsert({
-              'user_id': user.id,
-              'fcm_token': token,
-              'platform': 'android',
-            }, onConflict: 'fcm_token');
-          } catch (error) {
-            debugPrint('SokoLink refreshed FCM token registration failed: $error');
-          }
-        });
+        try {
+          _fcmTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+            final client = Supabase.instance.client;
+            final user = client.auth.currentUser;
+            if (user == null || token.isEmpty) return;
+            try {
+              await client.from('push_device_tokens').upsert({
+                'user_id': user.id,
+                'fcm_token': token,
+                'platform': 'android',
+              }, onConflict: 'fcm_token');
+            } catch (error) {
+              debugPrint('SokoLink refreshed FCM token registration failed: $error');
+            }
+          });
+        } catch (error) {
+          debugPrint('SokoLink FCM token refresh listener unavailable: $error');
+        }
       }
     }
   }
