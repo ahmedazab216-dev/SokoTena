@@ -26,9 +26,11 @@ create table if not exists public.push_delivery_attempts (
 );
 alter table public.push_delivery_attempts enable row level security;
 revoke all on public.push_delivery_attempts from anon, authenticated;
+grant select, insert, update, delete on public.push_delivery_attempts to service_role;
 
 alter table public.push_device_tokens enable row level security;
 revoke all on public.push_device_tokens from anon, authenticated;
+grant select, insert, update, delete on public.push_device_tokens to service_role;
 grant select, delete on public.push_device_tokens to authenticated;
 
 drop policy if exists "Users read their own push tokens" on public.push_device_tokens;
