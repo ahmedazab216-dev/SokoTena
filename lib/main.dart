@@ -269,11 +269,11 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2800),
+      duration: const Duration(milliseconds: 3400),
     )..forward();
     _loadSoundPreference();
-    Future.delayed(const Duration(milliseconds: 820), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 2800), () {
+    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
   }
@@ -304,15 +304,15 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   Uint8List _buildCoinWave() {
     // A tiny synthesized metallic strike and short rolling shimmer.
     const sampleRate = 8000;
-    const duration = 0.48;
+    const duration = 0.78;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
       var sample = 0.0;
       const tones = <List<double>>[
-        [1550, .65, 9], [2320, .45, 7], [3180, .24, 8],
-        [880, .18, 5], [4100, .12, 10],
+        [170, .72, 22], [440, .48, 14], [920, .62, 7],
+        [1710, .42, 5], [2750, .20, 8], [3850, .08, 10],
       ];
       for (final tone in tones) {
         sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
@@ -324,9 +324,9 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
             math.exp(-4 * (t - .12)).toDouble();
       }
-      for (final hit in const <List<double>>[[0, .6], [.19, .14], [.34, .07]]) {
-        sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2).toDouble()) *
-            math.sin(2 * math.pi * 3400 * t);
+      for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
+        final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
+        sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
       }
       final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
       pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
@@ -449,22 +449,17 @@ class SokoCoinIntroPainter extends CustomPainter {
     final h = size.height;
     final groundY = h * .79;
 
-    // A subtle floor glow makes the bounce and roll easier to read.
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * .62, groundY + 13), width: w * .62, height: 24),
-      Paint()..color = const Color(0xFF77B8FF).withOpacity(.12),
+      Rect.fromCenter(center: Offset(w * .56, groundY + 13), width: w * .62, height: 24),
+      Paint()..color = const Color(0xFF77B8FF).withOpacity(.16),
     );
 
-    // Phone silhouette: the coin appears to spring out of its screen.
     final phone = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(w * .5, h * .73), width: w * .23, height: h * .24),
       const Radius.circular(22),
     );
     canvas.drawRRect(phone, Paint()..color = const Color(0xFF061225));
-    canvas.drawRRect(
-      phone.deflate(4),
-      Paint()..color = const Color(0xFF1C5B91),
-    );
+    canvas.drawRRect(phone.deflate(4), Paint()..color = const Color(0xFF1C5B91));
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(w * .5 - 5, h * .625, 10, 3),
@@ -473,41 +468,129 @@ class SokoCoinIntroPainter extends CustomPainter {
       Paint()..color = Colors.white54,
     );
 
-    if (progress < .93) {
-      double x;
-      double y;
-      double angle;
-      double scale = 1;
-      if (progress < .56) {
-        final p = progress / .56;
-        x = w * (.5 + .31 * p);
-        y = h * (.68 - .43 * math.sin(math.pi * p * .78));
-        angle = p * math.pi * 5.5;
-        scale = .72 + .28 * p;
-      } else if (progress < .76) {
-        final p = (progress - .56) / .20;
-        x = w * .81;
-        final bounce = math.sin(math.pi * p);
-        y = groundY - h * .10 * bounce;
-        angle = math.pi * 5.5 + p * math.pi * 2.4;
-      } else {
-        final p = (progress - .76) / .17;
-        x = w * (.81 - .30 * p);
-        y = groundY - 8;
-        angle = math.pi * 7.9 + p * math.pi * 7;
-      }
-      _drawCoin(canvas, Offset(x, y), 25 * scale, angle);
+    double x;
+    double y;
+    double angle;
+    double radius;
+    if (progress < .34) {
+      final p = progress / .34;
+      x = w * (.5 + .30 * p);
+      y = h * (.68 - .43 * math.sin(math.pi * p * .82));
+      angle = p * math.pi * 5.2;
+      radius = 21 + 6 * p;
+    } else if (progress < .60) {
+      final p = (progress - .34) / .26;
+      x = w * (.80 - .22 * p);
+      y = h * (.26 + .53 * p * p);
+      angle = math.pi * 5.2 + p * math.pi * 3.0;
+      radius = 27 + 5 * p;
+    } else if (progress < .69) {
+      final p = (progress - .60) / .09;
+      x = w * .58;
+      y = groundY - h * .075 * math.sin(math.pi * p);
+      angle = math.pi * 8.2 + p * math.pi * 2.2;
+      radius = 31 - 2 * p;
+    } else if (progress < .80) {
+      final p = (progress - .69) / .11;
+      x = w * (.58 - .09 * p);
+      y = groundY - 7;
+      angle = math.pi * 10.4 + p * math.pi * 5.0;
+      radius = 29;
+    } else {
+      final p = ((progress - .80) / .20).clamp(0.0, 1.0).toDouble();
+      x = w * (.49 + .01 * p);
+      y = groundY - h * (.05 + .30 * p);
+      angle = math.pi * 15.4 + p * math.pi * 1.2;
+      radius = 29 + math.max(w, h) * .31 * p * p;
+    }
+
+    final zoomStarted = progress >= .80;
+    _drawCoin(canvas, Offset(x, y), radius, angle, zoom: zoomStarted);
+    if (progress > .91) {
+      final impact = ((progress - .91) / .09).clamp(0.0, 1.0).toDouble();
+      _drawScreenCracks(canvas, size, Offset(w * .5, h * .43), impact);
     }
   }
 
-  void _drawCoin(Canvas canvas, Offset center, double radius, double angle) {
+  void _drawScreenCracks(Canvas canvas, Size size, Offset center, double intensity) {
+    final radius = math.max(size.width, size.height).toDouble();
+    final flashRect = Rect.fromCircle(center: center, radius: radius * .30);
+    canvas.drawCircle(
+      center,
+      radius * (.08 + .10 * intensity),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withOpacity(.58 * intensity),
+            const Color(0xFFBDE8FF).withOpacity(.24 * intensity),
+            Colors.transparent,
+          ],
+        ).createShader(flashRect),
+    );
+
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var i = 0; i < 12; i++) {
+      final angle = (math.pi * 2 * i / 12) + .08 * math.sin(i * 2.3);
+      final ux = math.cos(angle);
+      final uy = math.sin(angle);
+      final px = -uy;
+      final py = ux;
+      final length = radius * (.22 + .13 * ((i % 4) / 3)) * intensity;
+      final path = Path()..moveTo(center.dx, center.dy);
+      path.lineTo(center.dx + ux * length * .20 + px * 5, center.dy + uy * length * .20 + py * 5);
+      path.lineTo(center.dx + ux * length * .43 - px * 4, center.dy + uy * length * .43 - py * 4);
+      path.lineTo(center.dx + ux * length * .68 + px * 3, center.dy + uy * length * .68 + py * 3);
+      path.lineTo(center.dx + ux * length, center.dy + uy * length);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF071B38).withOpacity(.76 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white.withOpacity(.94 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+
+      final branch = Path()
+        ..moveTo(center.dx + ux * length * .48, center.dy + uy * length * .48)
+        ..lineTo(center.dx + ux * length * .57 + px * 12, center.dy + uy * length * .57 + py * 12)
+        ..lineTo(center.dx + ux * length * .76 + px * 15, center.dy + uy * length * .76 + py * 15);
+      canvas.drawPath(
+        branch,
+        Paint()
+          ..color = Colors.white.withOpacity(.82 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _drawCoin(Canvas canvas, Offset center, double radius, double angle, {bool zoom = false}) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
     final coinRect = Rect.fromCenter(center: Offset.zero, width: radius * 2, height: radius * 1.72);
+    if (zoom) {
+      canvas.drawOval(
+        coinRect.inflate(radius * .16).shift(const Offset(0, 9)),
+        Paint()..color = const Color(0xFFBDE8FF).withOpacity(.20),
+      );
+    }
     canvas.drawOval(
       coinRect.shift(const Offset(2, 4)),
-      Paint()..color = Colors.black.withOpacity(.32),
+      Paint()..color = Colors.black.withOpacity(.42),
     );
     canvas.drawOval(
       coinRect,
@@ -519,16 +602,20 @@ class SokoCoinIntroPainter extends CustomPainter {
         ).createShader(coinRect),
     );
     canvas.drawOval(
-      coinRect.deflate(4),
+      coinRect.deflate(math.max(2, radius * .10)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = math.max(1.5, radius * .055)
         ..color = const Color(0xFFFFF0B8),
     );
     final mark = TextPainter(
-      text: const TextSpan(
+      text: TextSpan(
         text: 'S',
-        style: TextStyle(color: Color(0xFF7A4A08), fontSize: 27, fontWeight: FontWeight.w900),
+        style: TextStyle(
+          color: const Color(0xFF7A4A08),
+          fontSize: math.max(20, radius * .60),
+          fontWeight: FontWeight.w900,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
