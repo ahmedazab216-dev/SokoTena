@@ -45,7 +45,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if new.role = 'customer' then
     insert into public.user_notifications(recipient_id, notification_type, title, body, data)
@@ -57,7 +57,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists notify_staff_after_profile_created on public.profiles;
 create trigger notify_staff_after_profile_created
@@ -289,7 +289,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_order_number text;
 begin
@@ -315,12 +315,12 @@ begin
   where p.role = 'owner';
   return new;
 end;
-$;
+$$;
 
 -- The commission ledger is introduced by an earlier optional commerce
 -- migration in some installations. Keep all other notifications deployable
 -- even when that ledger has not yet been applied.
-do $
+do $$
 begin
   if to_regclass('public.seller_commissions') is not null then
     execute 'drop trigger if exists notify_parties_after_commission_created on public.seller_commissions';
@@ -329,7 +329,7 @@ begin
       for each row execute function public.notify_parties_of_commission()';
   end if;
 end;
-$;
+$$;
 
 -- Enable Realtime for the authenticated notification inbox.
 do $$
