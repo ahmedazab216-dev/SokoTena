@@ -29,13 +29,61 @@ revoke all on public.push_delivery_attempts from anon, authenticated;
 
 alter table public.push_device_tokens enable row level security;
 revoke all on public.push_device_tokens from anon, authenticated;
-grant select, insert, update, delete on public.push_device_tokens to authenticated;
+grant select, delete on public.push_device_tokens to authenticated;
 
-drop policy if exists "Users manage their own push tokens" on public.push_device_tokens;
-create policy "Users manage their own push tokens"
-  on public.push_device_tokens for all to authenticated
-  using (user_id = (select auth.uid()))
-  with check (user_id = (select auth.uid()));
+drop policy if exists "Users read their own push tokens" on public.push_device_tokens;
+create policy "Users read their own push tokens"
+  on public.push_device_tokens for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "Users delete their own push tokens" on public.push_device_tokens;
+create policy "Users delete their own push tokens"
+  on public.push_device_tokens for delete to authenticated
+  using (user_id = (select auth.uid()));
+
+-- A signed-in device can claim its own opaque FCM token even if an earlier
+-- account was signed out while offline. The token value is only available to
+-- the device's Firebase SDK; callers cannot read or reassign another token.
+create or replace function public.register_push_device_token(p_fcm_token text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_user_id uuid := auth.uid();
+begin
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+  if p_fcm_token is null or length(p_fcm_token) < 40 or length(p_fcm_token) > 4096 then
+    raise exception 'Invalid FCM token';
+  end if;
+  insert into public.push_device_tokens(user_id, fcm_token, platform)
+  values (v_user_id, p_fcm_token, 'android')
+  on conflict (fcm_token) do update
+    set user_id = excluded.user_id,
+        platform = excluded.platform,
+        updated_at = now();
+end;
+$;
+
+create or replace function public.unregister_push_device_token(p_fcm_token text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  delete from public.push_device_tokens
+  where user_id = auth.uid() and fcm_token = p_fcm_token;
+end;
+$;
+
+revoke all on function public.register_push_device_token(text) from public, anon;
+revoke all on function public.unregister_push_device_token(text) from public, anon;
+grant execute on function public.register_push_device_token(text) to authenticated;
+grant execute on function public.unregister_push_device_token(text) to authenticated;
 
 create or replace function public.touch_push_device_token_updated_at()
 returns trigger language plpgsql set search_path = ''
