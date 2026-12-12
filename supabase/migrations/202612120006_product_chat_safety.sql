@@ -42,6 +42,9 @@ drop trigger if exists product_chat_message_guard on public.product_chat_message
 create trigger product_chat_message_guard before insert or update of message_text, product_id, sender_id, recipient_id
 on public.product_chat_messages for each row execute function public.guard_product_chat_message();
 
+-- Trigger-only function; never expose it as a callable Data API RPC.
+revoke all on function public.guard_product_chat_message() from public, anon, authenticated;
+
 alter table public.product_chat_messages enable row level security;
 revoke all on public.product_chat_messages from anon, authenticated;
 grant select, insert on public.product_chat_messages to authenticated;
