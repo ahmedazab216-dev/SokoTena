@@ -614,11 +614,7 @@ class _HomePageState extends State<HomePage> {
       await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {
-        await client.from('push_device_tokens').upsert({
-          'user_id': user.id,
-          'fcm_token': token,
-          'platform': 'android',
-        }, onConflict: 'fcm_token');
+        await client.rpc('register_push_device_token', params: {'p_fcm_token': token});
       }
     } catch (error) {
       debugPrint('SokoLink FCM token registration failed: $error');
@@ -633,8 +629,7 @@ class _HomePageState extends State<HomePage> {
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) {
-        await client.from('push_device_tokens').delete()
-            .eq('user_id', user.id).eq('fcm_token', token);
+        await client.rpc('unregister_push_device_token', params: {'p_fcm_token': token});
       }
     } catch (error) {
       debugPrint('SokoLink FCM token cleanup failed: $error');
@@ -810,11 +805,7 @@ class _HomePageState extends State<HomePage> {
             final user = client.auth.currentUser;
             if (user == null || token.isEmpty) return;
             try {
-              await client.from('push_device_tokens').upsert({
-                'user_id': user.id,
-                'fcm_token': token,
-                'platform': 'android',
-              }, onConflict: 'fcm_token');
+              await client.rpc('register_push_device_token', params: {'p_fcm_token': token});
             } catch (error) {
               debugPrint('SokoLink refreshed FCM token registration failed: $error');
             }
