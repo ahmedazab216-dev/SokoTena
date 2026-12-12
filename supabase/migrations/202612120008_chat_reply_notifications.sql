@@ -21,12 +21,23 @@ begin
   end if;
 
   select p.seller_id into v_seller_id from public.products p where p.id = new.product_id;
-  if v_seller_id is null
-     or not (
-       (new.sender_id = v_seller_id and new.recipient_id <> v_seller_id)
-       or (new.recipient_id = v_seller_id and new.sender_id <> v_seller_id)
-     ) then
-    raise exception 'Chat must be between the buyer and the listing seller.';
+  if v_seller_id is null then
+    raise exception 'The listing seller could not be found.';
+  end if;
+
+  -- Buyers may start a thread only with the seller. Sellers may reply only
+  -- to a buyer who has already contacted them about this exact listing.
+  if new.sender_id = v_seller_id then
+    if new.recipient_id = v_seller_id or not exists (
+      select 1 from public.product_chat_messages m
+      where m.product_id = new.product_id
+        and m.sender_id = new.recipient_id
+        and m.recipient_id = v_seller_id
+    ) then
+      raise exception 'Sellers can only reply to buyers who started this listing conversation.';
+    end if;
+  elsif new.recipient_id <> v_seller_id then
+    raise exception 'Buyers may only message the seller of this listing.';
   end if;
   return new;
 end;
