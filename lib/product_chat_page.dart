@@ -34,7 +34,11 @@ class _ProductChatPageState extends State<ProductChatPage> {
       }
       if (widget.conversationPartnerId != null) {
         final partner = widget.conversationPartnerId!;
-        if (userId != seller && partner != seller) {
+        // Seller inbox threads may only be opened by the listing owner.
+        // A buyer must enter from the listing and can only message its seller.
+        final validSellerInbox = userId == seller && partner != seller;
+        final validBuyerThread = userId != seller && partner == seller;
+        if (!validSellerInbox && !validBuyerThread) {
           setState(() => _error = 'You are not a participant in this conversation.');
           return;
         }
