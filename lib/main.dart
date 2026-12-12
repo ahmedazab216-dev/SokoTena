@@ -17,6 +17,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'order_chat_page.dart';
+import 'product_chat_page.dart';
+import 'seller_inbox_page.dart';
+import 'seller_rating_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1485,6 +1488,74 @@ class _HomePageState extends State<HomePage> {
       ]))
     ])));
 
+  Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
+    future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
+      return Supabase.instance.client.from('products').select('seller_id').eq('id', p.id).maybeSingle();
+    }(),
+    builder: (context, snapshot) {
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (!supabaseReady || currentUser == null || snapshot.data?['seller_id'] != currentUser.id) {
+        return const SizedBox.shrink();
+      }
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.inbox_outlined),
+          label: const Text('Open seller message inbox'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SellerInboxPage()),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
+    future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
+      final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
+      if (product == null) return null;
+      final sellerId = product['seller_id'];
+      final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
+      final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
+      return <String,dynamic>{
+        'seller_name': profile?['full_name'] ?? 'SokoLink seller',
+        'average_stars': rating?['average_stars'],
+        'rating_count': rating?['rating_count'] ?? 0,
+      };
+    }(),
+    builder:(context,snapshot) {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return const SizedBox.shrink();
+      if (snapshot.connectionState != ConnectionState.done) return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: LinearProgressIndicator(),
+      );
+      if (snapshot.hasError) return const Text('Seller rating is temporarily unavailable.');
+      final rating=snapshot.data;
+      final average=(rating?['average_stars'] as num?)?.toDouble() ?? 0;
+      final count=(rating?['rating_count'] as num?)?.toInt() ?? 0;
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          const Icon(Icons.storefront_outlined,color:green),
+          const SizedBox(width:8),
+          Expanded(child:Text('Seller: ${rating?['seller_name'] ?? 'SokoLink seller'}',
+            style:const TextStyle(fontWeight:FontWeight.w700))),
+        ]),
+        Row(children:[
+          const Icon(Icons.verified_user_outlined,color:green),
+          const SizedBox(width:8),
+          Text(count==0?'Not rated yet':'${average.toStringAsFixed(1)} / 5  •  $count buyer ratings',
+            style:const TextStyle(fontWeight:FontWeight.w700)),
+        ]),
+        if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
+        if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name,languageCode:appLanguage))),
+            icon:const Icon(Icons.star_rate_outlined),label:const Text('Rate this seller after purchase'))),
+      ]);
+    });
+
   void _details(Product p) => showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
     builder:(ctx)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       if(p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty || p.imagePath!=null || p.imageUrl!=null)
@@ -1492,12 +1563,32 @@ class _HomePageState extends State<HomePage> {
           ...((p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!])).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity)))),
           ...((p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!])).map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45)))))),
         ])),
-      const SizedBox(height:14),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      const SizedBox(height:14),
+      Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${p.price} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
-      if(p.condition!=null) Padding(padding:const EdgeInsets.only(top:8),child:Chip(label:Text(p.condition!))),
-      const SizedBox(height:12),Text(p.description),
+      const SizedBox(height:8),
+      Text('Category: ${p.category}'),
+      Text('Condition: ${p.condition ?? 'Not specified'}'),
+      const SizedBox(height:12),
+      Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
-      const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
+      const SizedBox(height:14),
+      _sellerRatingSection(p),
+      const SizedBox(height:16),
+      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:const Text('SAFETY NOTICE: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      const SizedBox(height:12),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          icon:const Icon(Icons.chat_bubble_outline),
+          label:const Text('Chat with seller'),
+          onPressed:(){
+            Navigator.pop(ctx);
+            Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
+          },
+        )),
+      _sellerInboxEntry(p),
+      const SizedBox(height:8),
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
     ]))));
 
   Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
