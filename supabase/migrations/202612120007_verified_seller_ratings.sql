@@ -68,4 +68,14 @@ group by seller_id;
 revoke all on public.seller_rating_summary from public;
 grant select on public.seller_rating_summary to anon, authenticated;
 
+-- Public seller identity is limited to display name; private profile fields stay hidden.
+create or replace view public.seller_public_profiles
+with (security_invoker = false) as
+select id, nullif(trim(full_name), '') as full_name
+from public.profiles
+where role = 'seller';
+
+revoke all on public.seller_public_profiles from public;
+grant select on public.seller_public_profiles to anon, authenticated;
+
 commit;
