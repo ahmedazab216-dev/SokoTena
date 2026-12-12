@@ -99,40 +99,50 @@ Deno.serve(async (request) => {
       const safeBody = ["payment_update", "commission_pending", "commission_payable"].includes(row.notification_type)
         ? "There is an update in your SokoLink account. Sign in to view details."
         : row.body;
-      const response = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${bearer}`,
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            message: {
-              token: token.fcm_token,
-              notification: {
-                title: safeTitle,
-                body: safeBody,
+      let response: Response | null = null;
+      let detail = "";
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          response = await fetch(
+            `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+            {
+              method: "POST",
+              headers: {
+                authorization: `Bearer ${bearer}`,
+                "content-type": "application/json",
               },
-              data: {
-                notification_id: String(row.id),
-                notification_type: String(row.notification_type ?? "update"),
-              },
-              android: {
-                priority: "HIGH",
-                notification: { channel_id: "sokolink_updates" },
-              },
+              body: JSON.stringify({
+                message: {
+                  token: token.fcm_token,
+                  notification: { title: safeTitle, body: safeBody },
+                  data: {
+                    notification_id: String(row.id),
+                    notification_type: String(row.notification_type ?? "update"),
+                  },
+                  android: {
+                    priority: "HIGH",
+                    notification: { channel_id: "sokolink_updates" },
+                  },
+                },
+              }),
             },
-          }),
-        },
-      );
-      if (response.ok) {
+          );
+          if (response.ok) break;
+          detail = await response.text();
+          if (response.status < 500 && response.status !== 429) break;
+        } catch (sendError) {
+          detail = String(sendError);
+          response = null;
+        }
+        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+      }
+
+      if (response?.ok) {
         sent++;
         await admin.from("push_delivery_attempts")
           .update({ status: "sent", last_error: null, updated_at: new Date().toISOString() })
           .eq("notification_id", row.id).eq("device_token_id", token.id);
       } else {
-        const detail = await response.text();
         await admin.from("push_delivery_attempts")
           .update({ status: "failed", last_error: detail.slice(0, 500), updated_at: new Date().toISOString() })
           .eq("notification_id", row.id).eq("device_token_id", token.id);
