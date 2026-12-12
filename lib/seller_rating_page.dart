@@ -30,7 +30,7 @@ class _SellerRatingPageState extends State<SellerRatingPage> {
         .eq('customer_id', user).eq('status','completed')
         .eq('order_items.product_id',widget.productId).eq('order_items.seller_id',seller);
       final ratings = await _db.from('seller_ratings').select('order_id')
-        .eq('reviewer_id',user).eq('product_id',widget.productId);
+        .eq('reviewer_id',user).eq('seller_id',seller);
       final rated = ratings.map((e)=>e['order_id'].toString()).toSet();
       if (!mounted) return;
       setState(() {
@@ -77,11 +77,15 @@ class _SellerRatingPageState extends State<SellerRatingPage> {
           onPressed:()=>setState(()=>_stars=i+1),
           icon:Icon(i<_stars?Icons.star:Icons.star_border,color:Colors.amber,size:36)))),
         Center(child:Text('$_stars out of 5 stars')),
+        Center(child:Text(
+          const ['Poor','Bad','Average','Very good','Excellent'][_stars-1],
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        )),
         const SizedBox(height:16),
         DropdownButtonFormField<String>(
           value:_selectedOrder,
           decoration:const InputDecoration(labelText:'Completed order'),
-          items:_eligibleOrders.map((o)=>DropdownMenuItem<String>(value:o['id'].toString(),child:Text(o['order_number'].toString()))).toList(),
+          items:_eligibleOrders.map((o)=>DropdownMenuItem<String>(value:o['id'].toString(),child:Text((o['order_number'] ?? o['id']).toString()))).toList(),
           onChanged:(v)=>setState(()=>_selectedOrder=v)),
         const SizedBox(height:12),
         TextField(controller:_review,maxLines:4,maxLength:1000,decoration:const InputDecoration(labelText:'Optional review',hintText:'Share your experience with this seller')),
