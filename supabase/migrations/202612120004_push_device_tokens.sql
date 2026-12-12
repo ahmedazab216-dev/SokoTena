@@ -49,7 +49,7 @@ returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_user_id uuid := auth.uid();
 begin
@@ -66,19 +66,19 @@ begin
         platform = excluded.platform,
         updated_at = now();
 end;
-$;
+$$;
 
 create or replace function public.unregister_push_device_token(p_fcm_token text)
 returns void
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   delete from public.push_device_tokens
   where user_id = auth.uid() and fcm_token = p_fcm_token;
 end;
-$;
+$$;
 
 revoke all on function public.register_push_device_token(text) from public, anon;
 revoke all on function public.unregister_push_device_token(text) from public, anon;
