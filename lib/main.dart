@@ -1533,7 +1533,7 @@ class _HomePageState extends State<HomePage> {
         if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
         if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
-            onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name))),
+            onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name,languageCode:appLanguage))),
             icon:const Icon(Icons.star_rate_outlined),label:const Text('Rate this seller after purchase'))),
       ]);
     });
