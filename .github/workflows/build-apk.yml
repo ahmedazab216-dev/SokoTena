@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "release/**"]
+    branches: [main, "release/**", "feature/fcm-background-push"]
 
 permissions:
   contents: write
@@ -25,6 +25,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -103,6 +107,36 @@ jobs:
               output_height=1024,
           )
           PY
+      - name: Configure optional Firebase Cloud Messaging
+        env:
+          FIREBASE_ANDROID_CONFIG_JSON: ${{ secrets.FIREBASE_ANDROID_CONFIG_JSON }}
+        run: |
+          if [ -n "$FIREBASE_ANDROID_CONFIG_JSON" ]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG_JSON" > android/app/google-services.json
+          fi
+          if [ -f android/app/google-services.json ]; then
+            python3 - <<'PY'
+          from pathlib import Path
+          root = Path("android/build.gradle.kts")
+          app = Path("android/app/build.gradle.kts")
+          root_text = root.read_text()
+          if 'com.google.gms.google-services' not in root_text:
+              root_text = root_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2" apply false', 1)
+          root.write_text(root_text)
+          app_text = app.read_text()
+          app_text = app_text.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(flutter.minSdkVersion, 23)")
+          if 'com.google.gms.google-services' not in app_text:
+              app_text = app_text.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2"', 1)
+          elif 'id("com.google.gms.google-services")' in app_text and 'version "4.4.2"' not in app_text:
+              app_text = app_text.replace('id("com.google.gms.google-services")', 'id("com.google.gms.google-services") version "4.4.2"', 1)
+          app.write_text(app_text)
+          PY
+            echo "FCM_ENABLED=true" >> "$GITHUB_ENV"
+            echo "Firebase Android configuration found; background push is enabled in this build."
+          else
+            echo "FCM_ENABLED=false" >> "$GITHUB_ENV"
+            echo "Firebase config not supplied; keeping existing in-app notifications and building without FCM."
+          fi
       - name: Install dependencies
         run: flutter pub get
       - name: Generate Android launcher icon from official SokoLink logo
@@ -165,6 +199,7 @@ jobs:
           flutter build apk --release --build-number "${GITHUB_RUN_NUMBER}"
           --dart-define=SUPABASE_URL=https://iwduulyrenqssxxiseix.supabase.co
           --dart-define=SUPABASE_ANON_KEY=sb_publishable_t7KrMonRMeTU7vqYORurzQ_gfsX8aOZ
+          --dart-define=FCM_ENABLED=${FCM_ENABLED:-false}
       - name: Build release Android App Bundle
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -174,6 +209,7 @@ jobs:
           flutter build appbundle --release --build-number "${GITHUB_RUN_NUMBER}"
           --dart-define=SUPABASE_URL=https://iwduulyrenqssxxiseix.supabase.co
           --dart-define=SUPABASE_ANON_KEY=sb_publishable_t7KrMonRMeTU7vqYORurzQ_gfsX8aOZ
+          --dart-define=FCM_ENABLED=${FCM_ENABLED:-false}
       - name: Verify persistent APK and AAB signatures
         run: |
           APK_SIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
@@ -196,11 +232,17 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="sokolink-android-${GITHUB_RUN_NUMBER}"
+          if [ "$GITHUB_REF" = "refs/heads/feature/fcm-background-push" ]; then
+            TAG="sokolink-android-fcm-preview-${GITHUB_RUN_NUMBER}"
+            RELEASE_ARGS=(--prerelease)
+          else
+            TAG="sokolink-android-${GITHUB_RUN_NUMBER}"
+            RELEASE_ARGS=(--latest)
+          fi
           APK="build/app/outputs/flutter-apk/app-release.apk"
           SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release create "$TAG" "$APK#SokoLink-Android.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" --latest
+          gh release create "$TAG" "$APK#SokoLink-Android.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" "${RELEASE_ARGS[@]}"

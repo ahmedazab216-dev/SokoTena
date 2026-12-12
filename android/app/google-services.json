@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1071319596474",
+    "project_id": "soko-link-30a6d",
+    "storage_bucket": "soko-link-30a6d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1071319596474:android:e80a7e2d4a2bfeb998b183",
+        "android_client_info": {
+          "package_name": "com.automanbey.sokotena"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB3siFou8d1TcF31O1mecK9msj_D32CwM8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

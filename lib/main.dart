@@ -9,15 +9,24 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'order_chat_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
+const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
+
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp();
+}
 StreamSubscription<Uri>? _authLinkSubscription;
 final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
 bool _localNotificationsReady = false;
@@ -76,6 +85,21 @@ Future<void> _handleAuthLink(Uri uri) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _initializeLocalNotifications();
+  if (fcmEnabled && Platform.isAndroid) {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+      FirebaseMessaging.onMessage.listen((message) {
+        _showDeviceNotification({
+          'id': message.data['notification_id'] ?? message.messageId,
+          'title': message.notification?.title ?? 'SokoLink update',
+          'body': message.notification?.body ?? 'You have a new update.',
+        });
+      });
+    } catch (error) {
+      debugPrint('SokoLink Firebase initialization failed: $error');
+    }
+  }
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {
     await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
     supabaseReady = true;
@@ -245,11 +269,11 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2800),
+      duration: const Duration(milliseconds: 3400),
     )..forward();
     _loadSoundPreference();
-    Future.delayed(const Duration(milliseconds: 820), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 2800), () {
+    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
   }
@@ -280,15 +304,15 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   Uint8List _buildCoinWave() {
     // A tiny synthesized metallic strike and short rolling shimmer.
     const sampleRate = 8000;
-    const duration = 0.48;
+    const duration = 0.78;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
       var sample = 0.0;
       const tones = <List<double>>[
-        [1550, .65, 9], [2320, .45, 7], [3180, .24, 8],
-        [880, .18, 5], [4100, .12, 10],
+        [170, .72, 22], [440, .48, 14], [920, .62, 7],
+        [1710, .42, 5], [2750, .20, 8], [3850, .08, 10],
       ];
       for (final tone in tones) {
         sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
@@ -300,9 +324,9 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
             math.exp(-4 * (t - .12)).toDouble();
       }
-      for (final hit in const <List<double>>[[0, .6], [.19, .14], [.34, .07]]) {
-        sample += hit[1] * math.exp(-math.pow((t - hit[0]) / .007, 2).toDouble()) *
-            math.sin(2 * math.pi * 3400 * t);
+      for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
+        final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
+        sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
       }
       final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
       pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
@@ -425,22 +449,17 @@ class SokoCoinIntroPainter extends CustomPainter {
     final h = size.height;
     final groundY = h * .79;
 
-    // A subtle floor glow makes the bounce and roll easier to read.
     canvas.drawOval(
-      Rect.fromCenter(center: Offset(w * .62, groundY + 13), width: w * .62, height: 24),
-      Paint()..color = const Color(0xFF77B8FF).withOpacity(.12),
+      Rect.fromCenter(center: Offset(w * .56, groundY + 13), width: w * .62, height: 24),
+      Paint()..color = const Color(0xFF77B8FF).withOpacity(.16),
     );
 
-    // Phone silhouette: the coin appears to spring out of its screen.
     final phone = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(w * .5, h * .73), width: w * .23, height: h * .24),
       const Radius.circular(22),
     );
     canvas.drawRRect(phone, Paint()..color = const Color(0xFF061225));
-    canvas.drawRRect(
-      phone.deflate(4),
-      Paint()..color = const Color(0xFF1C5B91),
-    );
+    canvas.drawRRect(phone.deflate(4), Paint()..color = const Color(0xFF1C5B91));
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(w * .5 - 5, h * .625, 10, 3),
@@ -449,41 +468,129 @@ class SokoCoinIntroPainter extends CustomPainter {
       Paint()..color = Colors.white54,
     );
 
-    if (progress < .93) {
-      double x;
-      double y;
-      double angle;
-      double scale = 1;
-      if (progress < .56) {
-        final p = progress / .56;
-        x = w * (.5 + .31 * p);
-        y = h * (.68 - .43 * math.sin(math.pi * p * .78));
-        angle = p * math.pi * 5.5;
-        scale = .72 + .28 * p;
-      } else if (progress < .76) {
-        final p = (progress - .56) / .20;
-        x = w * .81;
-        final bounce = math.sin(math.pi * p);
-        y = groundY - h * .10 * bounce;
-        angle = math.pi * 5.5 + p * math.pi * 2.4;
-      } else {
-        final p = (progress - .76) / .17;
-        x = w * (.81 - .30 * p);
-        y = groundY - 8;
-        angle = math.pi * 7.9 + p * math.pi * 7;
-      }
-      _drawCoin(canvas, Offset(x, y), 25 * scale, angle);
+    double x;
+    double y;
+    double angle;
+    double radius;
+    if (progress < .34) {
+      final p = progress / .34;
+      x = w * (.5 + .30 * p);
+      y = h * (.68 - .43 * math.sin(math.pi * p * .82));
+      angle = p * math.pi * 5.2;
+      radius = 21 + 6 * p;
+    } else if (progress < .60) {
+      final p = (progress - .34) / .26;
+      x = w * (.80 - .22 * p);
+      y = h * (.26 + .53 * p * p);
+      angle = math.pi * 5.2 + p * math.pi * 3.0;
+      radius = 27 + 5 * p;
+    } else if (progress < .69) {
+      final p = (progress - .60) / .09;
+      x = w * .58;
+      y = groundY - h * .075 * math.sin(math.pi * p);
+      angle = math.pi * 8.2 + p * math.pi * 2.2;
+      radius = 31 - 2 * p;
+    } else if (progress < .80) {
+      final p = (progress - .69) / .11;
+      x = w * (.58 - .09 * p);
+      y = groundY - 7;
+      angle = math.pi * 10.4 + p * math.pi * 5.0;
+      radius = 29;
+    } else {
+      final p = ((progress - .80) / .20).clamp(0.0, 1.0).toDouble();
+      x = w * (.49 + .01 * p);
+      y = groundY - h * (.05 + .30 * p);
+      angle = math.pi * 15.4 + p * math.pi * 1.2;
+      radius = 29 + math.max(w, h) * .31 * p * p;
+    }
+
+    final zoomStarted = progress >= .80;
+    _drawCoin(canvas, Offset(x, y), radius, angle, zoom: zoomStarted);
+    if (progress > .91) {
+      final impact = ((progress - .91) / .09).clamp(0.0, 1.0).toDouble();
+      _drawScreenCracks(canvas, size, Offset(w * .5, h * .43), impact);
     }
   }
 
-  void _drawCoin(Canvas canvas, Offset center, double radius, double angle) {
+  void _drawScreenCracks(Canvas canvas, Size size, Offset center, double intensity) {
+    final radius = math.max(size.width, size.height).toDouble();
+    final flashRect = Rect.fromCircle(center: center, radius: radius * .30);
+    canvas.drawCircle(
+      center,
+      radius * (.08 + .10 * intensity),
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            Colors.white.withOpacity(.58 * intensity),
+            const Color(0xFFBDE8FF).withOpacity(.24 * intensity),
+            Colors.transparent,
+          ],
+        ).createShader(flashRect),
+    );
+
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    for (var i = 0; i < 12; i++) {
+      final angle = (math.pi * 2 * i / 12) + .08 * math.sin(i * 2.3);
+      final ux = math.cos(angle);
+      final uy = math.sin(angle);
+      final px = -uy;
+      final py = ux;
+      final length = radius * (.22 + .13 * ((i % 4) / 3)) * intensity;
+      final path = Path()..moveTo(center.dx, center.dy);
+      path.lineTo(center.dx + ux * length * .20 + px * 5, center.dy + uy * length * .20 + py * 5);
+      path.lineTo(center.dx + ux * length * .43 - px * 4, center.dy + uy * length * .43 - py * 4);
+      path.lineTo(center.dx + ux * length * .68 + px * 3, center.dy + uy * length * .68 + py * 3);
+      path.lineTo(center.dx + ux * length, center.dy + uy * length);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF071B38).withOpacity(.76 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = Colors.white.withOpacity(.94 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+
+      final branch = Path()
+        ..moveTo(center.dx + ux * length * .48, center.dy + uy * length * .48)
+        ..lineTo(center.dx + ux * length * .57 + px * 12, center.dy + uy * length * .57 + py * 12)
+        ..lineTo(center.dx + ux * length * .76 + px * 15, center.dy + uy * length * .76 + py * 15);
+      canvas.drawPath(
+        branch,
+        Paint()
+          ..color = Colors.white.withOpacity(.82 * intensity)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.0
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _drawCoin(Canvas canvas, Offset center, double radius, double angle, {bool zoom = false}) {
     canvas.save();
     canvas.translate(center.dx, center.dy);
     canvas.rotate(angle);
     final coinRect = Rect.fromCenter(center: Offset.zero, width: radius * 2, height: radius * 1.72);
+    if (zoom) {
+      canvas.drawOval(
+        coinRect.inflate(radius * .16).shift(const Offset(0, 9)),
+        Paint()..color = const Color(0xFFBDE8FF).withOpacity(.20),
+      );
+    }
     canvas.drawOval(
       coinRect.shift(const Offset(2, 4)),
-      Paint()..color = Colors.black.withOpacity(.32),
+      Paint()..color = Colors.black.withOpacity(.42),
     );
     canvas.drawOval(
       coinRect,
@@ -495,16 +602,20 @@ class SokoCoinIntroPainter extends CustomPainter {
         ).createShader(coinRect),
     );
     canvas.drawOval(
-      coinRect.deflate(4),
+      coinRect.deflate(math.max(2, radius * .10).toDouble()),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = math.max(1.5, radius * .055).toDouble()
         ..color = const Color(0xFFFFF0B8),
     );
     final mark = TextPainter(
-      text: const TextSpan(
+      text: TextSpan(
         text: 'S',
-        style: TextStyle(color: Color(0xFF7A4A08), fontSize: 27, fontWeight: FontWeight.w900),
+        style: TextStyle(
+          color: const Color(0xFF7A4A08),
+          fontSize: math.max(20, radius * .60).toDouble(),
+          fontWeight: FontWeight.w900,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
@@ -554,7 +665,9 @@ class LocalOrder {
   final String number, customer, phone, address, items, total;
   final List<String> imagePaths;
   final bool online;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false});
+  final String? id;
+  final String status;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.id,this.status='pending'});
 }
 
 class HomePage extends StatefulWidget {
@@ -580,9 +693,42 @@ class _HomePageState extends State<HomePage> {
   int _unreadNotifications = 0;
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _notificationAuthSubscription;
+  StreamSubscription<String>? _fcmTokenSubscription;
+
+  Future<void> _registerFcmToken() async {
+    if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await client.rpc('register_push_device_token', params: {'p_fcm_token': token});
+      }
+    } catch (error) {
+      debugPrint('SokoLink FCM token registration failed: $error');
+    }
+  }
+
+  Future<void> _removeFcmToken() async {
+    if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null) {
+        await client.rpc('unregister_push_device_token', params: {'p_fcm_token': token});
+      }
+    } catch (error) {
+      debugPrint('SokoLink FCM token cleanup failed: $error');
+    }
+  }
 
   Future<void> _configureNotificationListener() async {
     if (!supabaseReady) return;
+    await _registerFcmToken();
     final client = Supabase.instance.client;
     final oldChannel = _notificationChannel;
     _notificationChannel = null;
@@ -704,10 +850,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _signOut() async {
     if (_isSigningOut || !mounted) return;
 
-    // Render immediate feedback before touching the auth client. Local scope
-    // clears this device's session without waiting for a network-wide revoke.
+    // Render immediate feedback before touching auth or push services.
     setState(() => _isSigningOut = true);
     try {
+      // Remove this account's push-token association before clearing its session.
+      await _removeFcmToken();
       await Supabase.instance.client.auth.signOut(
         scope: SignOutScope.local,
       );
@@ -741,6 +888,22 @@ class _HomePageState extends State<HomePage> {
       _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
         _configureNotificationListener();
       });
+      if (fcmEnabled && Platform.isAndroid) {
+        try {
+          _fcmTokenSubscription = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+            final client = Supabase.instance.client;
+            final user = client.auth.currentUser;
+            if (user == null || token.isEmpty) return;
+            try {
+              await client.rpc('register_push_device_token', params: {'p_fcm_token': token});
+            } catch (error) {
+              debugPrint('SokoLink refreshed FCM token registration failed: $error');
+            }
+          });
+        } catch (error) {
+          debugPrint('SokoLink FCM token refresh listener unavailable: $error');
+        }
+      }
     }
   }
 
@@ -753,6 +916,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _notificationAuthSubscription?.cancel();
+    _fcmTokenSubscription?.cancel();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
@@ -870,7 +1034,7 @@ class _HomePageState extends State<HomePage> {
           .limit(50);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
-        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true);
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true,id:row['id']?.toString(),status:(row['status']??'pending').toString());
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) {
@@ -1586,6 +1750,18 @@ class _HomePageState extends State<HomePage> {
                 order.online ? 'COD order — payment due on delivery.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
+              if (order.online && order.id != null &&
+                  const ['confirmed','preparing','out_for_delivery','completed'].contains(order.status))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderChatPage(orderId: order.id!, orderNumber: order.number),
+                    )),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Chat about this order'),
+                  ),
+                ),
             ],
           ),
         ),
