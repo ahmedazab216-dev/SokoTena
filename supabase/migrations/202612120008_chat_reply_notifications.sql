@@ -6,7 +6,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_seller_id uuid;
 begin
