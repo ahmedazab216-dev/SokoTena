@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'order_chat_page.dart';
+import 'product_chat_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1492,12 +1493,30 @@ class _HomePageState extends State<HomePage> {
           ...((p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!])).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity)))),
           ...((p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!])).map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45)))))),
         ])),
-      const SizedBox(height:14),Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      const SizedBox(height:14),
+      Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${p.price} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
-      if(p.condition!=null) Padding(padding:const EdgeInsets.only(top:8),child:Chip(label:Text(p.condition!))),
-      const SizedBox(height:12),Text(p.description),
+      const SizedBox(height:8),
+      Text('Category: ${p.category}'),
+      Text('Condition: ${p.condition ?? 'Not specified'}'),
+      const SizedBox(height:12),
+      Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
-      const SizedBox(height:20),SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
+      const SizedBox(height:16),
+      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:const Text('SAFETY NOTICE: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      const SizedBox(height:12),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          icon:const Icon(Icons.chat_bubble_outline),
+          label:const Text('Chat with seller'),
+          onPressed:(){
+            final user=Supabase.instance.client.auth.currentUser!;
+            Navigator.pop(ctx);
+            Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
+          },
+        )),
+      const SizedBox(height:8),
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
     ]))));
 
   Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
