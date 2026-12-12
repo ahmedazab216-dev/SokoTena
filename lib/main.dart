@@ -602,10 +602,10 @@ class SokoCoinIntroPainter extends CustomPainter {
         ).createShader(coinRect),
     );
     canvas.drawOval(
-      coinRect.deflate(math.max(2, radius * .10)),
+      coinRect.deflate(math.max(2, radius * .10).toDouble()),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = math.max(1.5, radius * .055)
+        ..strokeWidth = math.max(1.5, radius * .055).toDouble()
         ..color = const Color(0xFFFFF0B8),
     );
     final mark = TextPainter(
@@ -613,7 +613,7 @@ class SokoCoinIntroPainter extends CustomPainter {
         text: 'S',
         style: TextStyle(
           color: const Color(0xFF7A4A08),
-          fontSize: math.max(20, radius * .60),
+          fontSize: math.max(20, radius * .60).toDouble(),
           fontWeight: FontWeight.w900,
         ),
       ),
