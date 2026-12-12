@@ -20,7 +20,7 @@ create index if not exists seller_ratings_seller_created_idx
 create or replace function public.guard_seller_rating()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if new.reviewer_id <> auth.uid() then
+  if new.reviewer_id <> (select auth.uid()) then
     raise exception 'You can only submit your own seller rating.';
   end if;
   if not exists (
