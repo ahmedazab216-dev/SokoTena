@@ -23,7 +23,7 @@ begin
   if new.message_text ~* '(https?://|www\.|wa\.me/|t\.me/|bit\.ly/|tinyurl\.com)' then
     raise exception 'External links are not allowed in SokoLink chat.';
   end if;
-  if new.message_text ~ '(^|[^[:alnum:]])\+?[0-9][0-9 ()().-]{7,}[0-9]([^[:alnum:]]|$)' then
+  if new.message_text ~ '(^|[^[:alnum:]])(\+?255[[:space:].-]?)?0?[6-9]([0-9 ()().-]{7,12}[0-9])([^[:alnum:]]|$)' then
     raise exception 'Phone numbers are not allowed in SokoLink chat.';
   end if;
   if not exists (
