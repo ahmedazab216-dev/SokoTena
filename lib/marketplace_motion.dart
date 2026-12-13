@@ -83,23 +83,73 @@ class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> {
   };
   @override void initState(){super.initState();timer=Timer.periodic(const Duration(seconds:4),(_){if(mounted)setState(()=>index=(index+1)%4);});}
   @override void dispose(){timer.cancel();super.dispose();}
-  @override Widget build(BuildContext context){
-    final item=(messages[widget.language]??messages['en']!)[index];
-    return Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Material(color:Colors.transparent,
-      child:InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(22),child:AnimatedContainer(duration:const Duration(milliseconds:550),
-        padding:const EdgeInsets.all(18),decoration:BoxDecoration(
-          gradient:LinearGradient(begin:Alignment(-1+.35*math.sin(index*2.1),-1),end:Alignment.bottomRight,colors:const [Color(0xFF102C59),_blue,_sky]),
-          borderRadius:BorderRadius.circular(22),border:Border.all(color:_gold.withOpacity(.9),width:1.4),
-          boxShadow:[BoxShadow(color:_ink.withOpacity(.22),blurRadius:18,offset:const Offset(0,7))]),
-        child:Row(children:[Expanded(child:AnimatedSwitcher(duration:const Duration(milliseconds:420),
-          transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.14),end:Offset.zero).animate(animation),child:child)),
-          child:Column(key:ValueKey(index.toString()+widget.language),crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(item[0],style:const TextStyle(color:Color(0xFFFFE5A3),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:.7)),
-            const SizedBox(height:8),Text(item[1],style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w800,height:1.25)),
-            const SizedBox(height:13),Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
-              decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20)),
-              child:Row(mainAxisSize:MainAxisSize.min,children:[Text(item[2],style:const TextStyle(color:_ink,fontSize:11,fontWeight:FontWeight.w900)),const SizedBox(width:6),const Icon(Icons.arrow_forward_rounded,color:_ink,size:15)]))
-          ]))),const SizedBox(width:8),const Icon(Icons.storefront_rounded,color:Color(0xFFFFE5A3),size:48)]))))));
+  @override
+  Widget build(BuildContext context) {
+    final item = (messages[widget.language] ?? messages['en']!)[index];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          borderRadius: BorderRadius.circular(22),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 550),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment(-1 + .35 * math.sin(index * 2.1), -1),
+                end: Alignment.bottomRight,
+                colors: const [Color(0xFF102C59), _blue, _sky],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: _gold.withOpacity(.9), width: 1.4),
+              boxShadow: [BoxShadow(color: _ink.withOpacity(.22), blurRadius: 18, offset: const Offset(0, 7))],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 420),
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(begin: const Offset(0, .14), end: Offset.zero).animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: Column(
+                      key: ValueKey(index.toString() + widget.language),
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item[0], style: const TextStyle(color: Color(0xFFFFE5A3), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                        const SizedBox(height: 8),
+                        Text(item[1], style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
+                        const SizedBox(height: 13),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(item[2], style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                              const SizedBox(width: 6),
+                              const Icon(Icons.arrow_forward_rounded, color: _ink, size: 15),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(Icons.storefront_rounded, color: Color(0xFFFFE5A3), size: 48),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
