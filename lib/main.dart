@@ -2203,7 +2203,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         if (orders.isEmpty)
-          const Expanded(
+          Expanded(
             child: Center(child: Text(tr('No orders yet'))),
           )
         else
@@ -2265,7 +2265,7 @@ class _HomePageState extends State<HomePage> {
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: paymentMethod, decoration: InputDecoration(labelText: 'Payment method'),
-              items: const [
+              items: [
                 DropdownMenuItem(value: 'nmb_bank', child: Text('NMB Bank')),
                 DropdownMenuItem(value: 'vodacom_lipa', child: Text(tr('Vodacom Lipa'))),
                 DropdownMenuItem(value: 'mixx_by_yas', child: Text(tr('Mixx by Yas'))),
@@ -2637,7 +2637,7 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height:12),
               TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:InputDecoration(labelText:'Team member login email')),
               const SizedBox(height:8),
-              DropdownButtonFormField<String>(value:role,decoration:InputDecoration(labelText:'Role'),items:const [
+              DropdownButtonFormField<String>(value:role,decoration:InputDecoration(labelText:'Role'),items:[
                 DropdownMenuItem(value:'support',child:Text(tr('Customer support'))),
                 DropdownMenuItem(value:'admin',child:Text(tr('Administrator'))),
                 DropdownMenuItem(value:'customer',child:Text(tr('Remove staff access'))),
