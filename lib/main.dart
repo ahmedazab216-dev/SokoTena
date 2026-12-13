@@ -2830,6 +2830,7 @@ class _HomePageState extends State<HomePage> {
     Future<List<Map<String, dynamic>>> loadApplications() => Supabase.instance.client
         .from('seller_applications')
         .select('id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at')
+        .eq('status', 'pending')
         .order('created_at', ascending: false)
         .limit(100);
     var applicationsFuture = loadApplications();
