@@ -2000,7 +2000,7 @@ class _HomePageState extends State<HomePage> {
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
           onPressed:submittingOrder?null:(){
             if(!form.currentState!.validate())return;
-            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
+            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
@@ -2017,18 +2017,18 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
       setOrderBusy(false,'Order saved');
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Order saved on this phone only. Online service is not active yet.'))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Order saved on this phone only. Online service is not active yet.'))));
       return;
     }
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Sign in from Account before placing an online order.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Sign in from Account before placing an online order.'))));
       return;
     }
     final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
     final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
     if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Please choose products published in the online marketplace.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose products published in the online marketplace.'))));
       return;
     }
     try {
@@ -2307,7 +2307,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showSuperSellerReviewPanel() async {
     if (!await _isCurrentUserOwner()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('Only the company Owner can approve Super Seller payments.'))));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Only the company Owner can approve Super Seller payments.'))));
       return;
     }
     if (!mounted) return;
@@ -2647,11 +2647,11 @@ class _HomePageState extends State<HomePage> {
               SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:() async {
                   final address=email.text.trim();
-                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Enter a valid account email.')))); return; }
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Enter a valid account email.')))); return; }
                   try {
                     await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
                     if(sheetContext.mounted) Navigator.pop(sheetContext);
-                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Team permissions updated.'))));
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Team permissions updated.'))));
                   } catch(e) {
                     if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
                   }
@@ -2670,7 +2670,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showAdminCommissionPanel() async {
     if (!await _isCurrentUserOwner()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(tr('Only the company Owner can approve financial collection.'))),
+        SnackBar(content: Text(tr('Only the company Owner can approve financial collection.'))),
       );
       return;
     }
@@ -3274,7 +3274,7 @@ class _HomePageState extends State<HomePage> {
             future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false).limit(50),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError) return const Center(child: Text(tr('Could not load history. Apply the feedback database update and try again.')));
+              if (snapshot.hasError) return Center(child: Text(tr('Could not load history. Apply the feedback database update and try again.')));
               final rows = snapshot.data ?? [];
               if (rows.isEmpty) return const Center(child: Text('No reports or suggestions yet.'));
               return ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
