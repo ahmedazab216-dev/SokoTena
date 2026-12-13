@@ -132,7 +132,7 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
   Widget media(){
     if(video!=null&&video!.value.isInitialized&&video!.value.isPlaying)return FittedBox(fit:BoxFit.cover,child:SizedBox(width:video!.value.size.width,height:video!.value.size.height,child:VideoPlayer(video!)));
     if(photos.isEmpty)return const Center(child:Icon(Icons.storefront_rounded,color:Colors.white70,size:66));
-    final path=photos[photoIndex.clamp(0,photos.length-1)];
+    final path=photos[photoIndex.clamp(0,photos.length-1).toInt()];
     if(File(path).existsSync())return Image.file(File(path),fit:BoxFit.cover,width:double.infinity);
     return Image.network(path,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.image_not_supported_outlined,color:Colors.white70,size:52)));
   }
