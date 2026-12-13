@@ -936,7 +936,7 @@ class _HomePageState extends State<HomePage> {
     'commission_payable' || 'commission_pending' => Icons.account_balance_wallet_outlined,
     'payment_update' => Icons.payments_outlined,
     'order_status' => Icons.local_shipping_outlined,
-    'seller_application' || 'seller_application_update' => Icons.storefront_outlined,
+    'seller_application' || 'seller_application_update' || 'super_seller_activated' || 'super_seller_rejected' => Icons.workspace_premium,
     'customer_feedback' || 'feedback_update' => Icons.support_agent,
     _ => Icons.notifications_outlined,
   };
@@ -1064,10 +1064,11 @@ class _HomePageState extends State<HomePage> {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
-          .from('products')
-          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition')
+          .from('marketplace_products')
+          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured')
           .eq('is_active', true)
           .eq('country_code', countryCode)
+          .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       final online = rows.map<Product>((row) => Product(
@@ -1437,6 +1438,8 @@ class _HomePageState extends State<HomePage> {
         FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:const Text('Manage orders & sales')),
         const SizedBox(height:10),
         if(role=='owner') OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Owner: approve 5% seller commission collection')),
+        const SizedBox(height:8),
+        if(role=='owner') OutlinedButton.icon(onPressed:_showSuperSellerReviewPanel,icon:const Icon(Icons.workspace_premium),label:const Text('Owner: review Super Seller payments')),
       ],
       if(role=='support') ...[
         FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:const Text('Open customer complaints inbox')),
@@ -2011,6 +2014,156 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Future<void> _requestSuperSellerMembership() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (!supabaseReady || user == null) return;
+    try {
+      final active = await Supabase.instance.client.from('super_seller_memberships')
+        .select('plan_code,ends_at').eq('seller_id', user.id).eq('status', 'active')
+        .gt('ends_at', DateTime.now().toUtc().toIso8601String())
+        .order('ends_at', ascending: false).limit(1).maybeSingle();
+      if (active != null) {
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Super Seller is active'),
+          content: Text('Your 5% commission waiver and featured placement are active until ${active['ends_at']}.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ));
+        return;
+      }
+      final pending = await Supabase.instance.client.from('super_seller_memberships')
+        .select('id').eq('seller_id', user.id).eq('status', 'pending_review').limit(1).maybeSingle();
+      if (pending != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your Super Seller payment is awaiting owner review.')));
+        return;
+      }
+    } catch (e) {
+      debugPrint('Super Seller status check failed: $e');
+    }
+    String plan = 'super_6_months';
+    String paymentMethod = 'nmb_bank';
+    final reference = TextEditingController();
+    final form = GlobalKey<FormState>();
+    bool busy = false;
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: const Text('Join Super Seller'),
+        content: Form(key: form, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Your 5% platform commission is waived only after the company verifies and approves your payment.'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: plan, decoration: const InputDecoration(labelText: 'Membership plan'),
+              items: const [
+                DropdownMenuItem(value: 'super_6_months', child: Text('6 months • TZS 250,000')),
+                DropdownMenuItem(value: 'super_12_months', child: Text('12 months • TZS 400,000')),
+              ],
+              onChanged: busy ? null : (v) => setDialog(() => plan = v ?? 'super_6_months'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: paymentMethod, decoration: const InputDecoration(labelText: 'Payment method'),
+              items: const [
+                DropdownMenuItem(value: 'nmb_bank', child: Text('NMB Bank')),
+                DropdownMenuItem(value: 'vodacom_lipa', child: Text('Vodacom Lipa')),
+                DropdownMenuItem(value: 'mixx_by_yas', child: Text('Mixx by Yas')),
+              ],
+              onChanged: busy ? null : (v) => setDialog(() => paymentMethod = v ?? 'nmb_bank'),
+            ),
+            const SizedBox(height: 8),
+            if (paymentMethod == 'nmb_bank') const Text('NMB Account: 24710060884 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            if (paymentMethod == 'vodacom_lipa') const Text('Vodacom Lipa Business Number: 352261376 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            if (paymentMethod == 'mixx_by_yas') const Text('Mixx by Yas Business Number: 178504977 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            TextFormField(controller: reference, decoration: const InputDecoration(labelText: 'Payment transaction reference'),
+              validator: (v) => v == null || v.trim().length < 3 ? 'Enter the transaction reference after payment' : null),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: busy ? null : () async {
+            if (!form.currentState!.validate()) return;
+            setDialog(() => busy = true);
+            try {
+              await Supabase.instance.client.rpc('request_super_seller_membership', params: {
+                'p_plan_code': plan, 'p_payment_method': paymentMethod, 'p_payment_reference': reference.text.trim(),
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Payment reference submitted. Membership starts only after owner approval.')),
+              );
+            } catch (e) {
+              setDialog(() => busy = false);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not submit membership request: $e')));
+            }
+          }, child: Text(busy ? 'Submitting…' : 'Submit payment reference')),
+        ],
+      ),
+    ));
+  }
+
+  Future<void> _showSuperSellerReviewPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the company Owner can approve Super Seller payments.')));
+      return;
+    }
+    if (!mounted) return;
+    Future<List<Map<String, dynamic>>> loadPending() async {
+      final rows = await Supabase.instance.client.from('super_seller_memberships')
+        .select('id,seller_id,plan_code,amount_tzs,payment_method,payment_reference')
+        .eq('status', 'pending_review').order('created_at');
+      return List<Map<String, dynamic>>.from(rows);
+    }
+    var pendingFuture = loadPending();
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheetContext) =>
+      StatefulBuilder(builder: (sheetContext, setSheet) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .82,
+        child: Padding(padding: const EdgeInsets.all(16), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Super Seller payment reviews', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 12),
+            Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: pendingFuture, builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+              if (snapshot.hasError) return Center(child: Text('Could not load requests: ${snapshot.error}'));
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Center(child: Text('No Super Seller payments awaiting review.'));
+              return ListView.builder(itemCount: rows.length, itemBuilder: (context, index) {
+                final row = rows[index];
+                final duration = row['plan_code'] == 'super_12_months' ? '12 months' : '6 months';
+                return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Seller: ${row['seller_id']}'),
+                    Text('$duration • TZS ${money(row['amount_tzs'])}'),
+                    Text('Method: ${row['payment_method']}'),
+                    SelectableText('Reference: ${row['payment_reference']}'),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: OutlinedButton(onPressed: () async {
+                        await Supabase.instance.client.rpc('admin_review_super_seller_membership', params: {
+                          'p_membership_id': row['id'], 'p_approve': false, 'p_admin_note': 'Payment not verified',
+                        });
+                        setSheet(() => pendingFuture = loadPending());
+                      }, child: const Text('Reject'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: FilledButton(onPressed: () async {
+                        await Supabase.instance.client.rpc('admin_review_super_seller_membership', params: {
+                          'p_membership_id': row['id'], 'p_approve': true, 'p_admin_note': null,
+                        });
+                        setSheet(() => pendingFuture = loadPending());
+                      }, child: const Text('Approve & activate'))),
+                    ]),
+                  ],
+                )));
+              });
+            })),
+          ],
+        )),
+      ))),
+    );
+  }
+
   Future<void> _showMyCommissions() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (!supabaseReady || user == null) return;
@@ -2036,7 +2189,7 @@ class _HomePageState extends State<HomePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Commission rate: 5% of item value. Delivery fees are excluded. It is recorded only after an order is completed. Cancelled, returned or refunded orders are reversed.'),
+              const Text('Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.'),
               const SizedBox(height: 16),
               Text('Payable: TZS ${money(payable)}', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 6),
@@ -2076,11 +2229,11 @@ class _HomePageState extends State<HomePage> {
             child:SizedBox(width:double.infinity,child:FilledButton.icon(
               onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
               label:const Text('Become a seller • Request access'))));
-          if(['seller','admin','owner'].contains(role)) return Padding(
-            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
-            child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
-              onPressed:_showMyCommissions,icon:const Icon(Icons.percent),
-              label:const Text('My seller commission • 5%'))));
+          if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
+          ]);
+          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('Seller commission ledger'))));
           return const SizedBox.shrink();
         },
       ),
