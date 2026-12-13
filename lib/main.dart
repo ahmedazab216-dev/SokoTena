@@ -1071,6 +1071,29 @@ class _HomePageState extends State<HomePage> {
   }
   String tr(String key) {
     const words={
+      "Unit price": {'ar': "سعر الوحدة", 'sw': "Bei ya kipande", 'fr': "Prix unitaire"},
+      "Line total": {'ar': "إجمالي البند", 'sw': "Jumla ya bidhaa", 'fr': "Total de la ligne"},
+      "Delivery fee": {'ar': "رسوم التوصيل", 'sw': "Ada ya usafirishaji", 'fr': "Frais de livraison"},
+      "Total": {'ar': "الإجمالي", 'sw': "Jumla", 'fr': "Total"},
+      "Payment method": {'ar': "طريقة الدفع", 'sw': "Njia ya malipo", 'fr': "Mode de paiement"},
+      "Seller:": {'ar': "البائع:", 'sw': "Muuzaji:", 'fr': "Vendeur :"},
+      "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
+      "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
+      "Not specified": {'ar': "غير محدد", 'sw': "Haijabainishwa", 'fr': "Non précisé"},
+      "Safety notice": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
+      "Photo": {'ar': "صورة", 'sw': "Picha", 'fr': "Photo"},
+      "Video available": {'ar': "الفيديو متاح", 'sw': "Video inapatikana", 'fr': "Vidéo disponible"},
+      "Items:": {'ar': "المنتجات:", 'sw': "Bidhaa:", 'fr': "Articles :"},
+      "Payment:": {'ar': "الدفع:", 'sw': "Malipo:", 'fr': "Paiement :"},
+      "Reference:": {'ar': "المرجع:", 'sw': "Kumbukumbu:", 'fr': "Référence :"},
+      "Order:": {'ar': "الطلب:", 'sw': "Agizo:", 'fr': "Commande :"},
+      "Status:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "Statut :"},
+      "View my shop": {'ar': "عرض متجري", 'sw': "Tazama duka langu", 'fr': "Voir ma boutique"},
+      "View seller details": {'ar': "عرض تفاصيل البائع", 'sw': "Tazama maelezo ya muuzaji", 'fr': "Voir les détails du vendeur"},
+      "Open seller message inbox": {'ar': "فتح رسائل البائع", 'sw': "Fungua ujumbe wa muuzaji", 'fr': "Ouvrir la boîte de messages du vendeur"},
+      "Sign out": {'ar': "تسجيل الخروج", 'sw': "Toka", 'fr': "Se déconnecter"},
+      "Welcome to SokoLink": {'ar': "أهلاً بك في سوكو لينك", 'sw': "Karibu SokoLink", 'fr': "Bienvenue sur SokoLink"},
+      "Payment will be checked manually": {'ar': "سيتم التحقق من الدفع يدويًا", 'sw': "Malipo yatakaguliwa kwa mikono", 'fr': "Le paiement sera vérifié manuellement"},
       "Notification details": {'ar': "تفاصيل الإشعار", 'sw': "Maelezo ya arifa", 'fr': "Détails de la notification"},
       "Order details": {'ar': "تفاصيل الطلب", 'sw': "Maelezo ya agizo", 'fr': "Détails de la commande"},
       "Items in this order": {'ar': "المنتجات في هذا الطلب", 'sw': "Bidhaa katika agizo hili", 'fr': "Articles de cette commande"},
@@ -1781,7 +1804,7 @@ class _HomePageState extends State<HomePage> {
           ),
           Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
             decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
-            child:Text('Photo ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
+            child:Text('${tr('Photo')} ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
         ])),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
         Padding(padding:const EdgeInsets.only(top:8),child:Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.videocam,color:Colors.white,size:16),label:const Text('Video available',style:TextStyle(color:Colors.white)),backgroundColor:green))),
@@ -1820,7 +1843,7 @@ class _HomePageState extends State<HomePage> {
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
     _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
-    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
+    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('${formatTzs(priceOf(p))} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
   ]);
 
   Widget _cart() => Column(children:[
@@ -1829,7 +1852,7 @@ class _HomePageState extends State<HomePage> {
     if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
       leading:Text(p.emoji,style:const TextStyle(fontSize:30)),
       title:Text(p.name),
-      subtitle:Text('TZS ${p.price} each • Tap to view item and seller details'),
+      subtitle:Text('${formatTzs(priceOf(p))} each • Tap to view item and seller details'),
       onTap:()=>_details(p),
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
         IconButton(tooltip:'View item details',onPressed:()=>_details(p),icon:const Icon(Icons.info_outline,color:green)),
@@ -1867,8 +1890,8 @@ class _HomePageState extends State<HomePage> {
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>AnimatedPadding(duration:const Duration(milliseconds:180),curve:Curves.easeOut,padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(key:const PageStorageKey('sokolink-checkout-scroll'),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
         const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
-        const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
-        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:'Phone number',hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
+        const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:tr('Full name'),border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?tr('Enter your name'):null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
         const SizedBox(height:16),
         const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:Text(tr('Delivery to my address')),subtitle:Text(tr('Choose your region and district')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
@@ -1881,7 +1904,7 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height:12),
           DropdownButtonFormField<String>(value:selectedWard.isEmpty?null:selectedWard,isExpanded:true,decoration:const InputDecoration(labelText:'Ward / Local area (Kata)'),items:(regionDistrictWards['$selectedRegion|$selectedDistrict']??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedWard=v??'')),
           const SizedBox(height:12),
-          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Street, neighbourhood or landmark (optional)',hintText:'House number, street or nearby landmark')),
+          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:tr('Street, neighbourhood or landmark (optional)'),hintText:tr('House number, street or nearby landmark'))),
         ] else
           const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
@@ -1895,7 +1918,7 @@ class _HomePageState extends State<HomePage> {
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:Text(tr('Mixx by Yas')),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         if(paymentMethod!='cash_on_delivery') ...[
           const SizedBox(height:8),
-          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:tr('Payment transaction reference (after payment)'),hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
         ],
         const SizedBox(height:12),
@@ -2054,7 +2077,7 @@ class _HomePageState extends State<HomePage> {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('TZS ${order.total} • Cash on delivery'),
+              Text('${formatTzs(order.total)} • Cash on delivery'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
