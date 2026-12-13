@@ -1125,7 +1125,7 @@ class _HomePageState extends State<HomePage> {
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
     } catch (e) { debugPrint('SokoLink online orders: $e'); }
   }
-  Future<void> _saveProducts() async {  Future<void> _saveProducts() async {
+  Future<void> _saveProducts() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
   }
