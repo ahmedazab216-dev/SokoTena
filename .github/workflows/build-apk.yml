@@ -188,6 +188,8 @@ jobs:
           p.write_text(s)
           PY
           echo "SOKOTENA_SIGNING_MODE=persistent" >> "$GITHUB_ENV"
+      - name: Apply animated marketplace home experience
+        run: python3 tool/enhance_marketplace_ui.py
       - name: Run automated tests
         run: flutter test
       - name: Build release APK
