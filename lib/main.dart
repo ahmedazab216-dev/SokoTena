@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:app_links/app_links.dart';
+import 'money_formatter.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -766,6 +767,7 @@ class _HomePageState extends State<HomePage> {
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _notificationAuthSubscription;
   StreamSubscription<String>? _fcmTokenSubscription;
+  StreamSubscription<RemoteMessage>? _fcmOpenedSubscription;
 
   Future<void> _registerFcmToken() async {
     if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
@@ -997,7 +999,36 @@ class _HomePageState extends State<HomePage> {
         } catch (error) {
           debugPrint('SokoLink FCM token refresh listener unavailable: $error');
         }
+        _fcmOpenedSubscription = FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteNotificationTap);
+        FirebaseMessaging.instance.getInitialMessage().then((message) {
+          if (message != null) _handleRemoteNotificationTap(message);
+        });
       }
+    }
+  }
+
+  Future<void> _handleRemoteNotificationTap(RemoteMessage message) async {
+    if (!supabaseReady) return;
+    final notificationId = message.data['notification_id']?.toString();
+    final user = Supabase.instance.client.auth.currentUser;
+    if (notificationId == null || notificationId.isEmpty || user == null) return;
+    try {
+      final raw = await Supabase.instance.client
+          .from('user_notifications')
+          .select('id,notification_type,title,body,data,created_at,read_at')
+          .eq('id', notificationId)
+          .eq('recipient_id', user.id)
+          .maybeSingle();
+      if (raw == null || !mounted) return;
+      final row = Map<String, dynamic>.from(raw);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NotificationDetailsPage(
+          notification: row,
+          onOpenRelated: () => _openNotificationTarget(row),
+        ),
+      ));
+    } catch (error) {
+      debugPrint('SokoLink push notification tap could not be opened: $error');
     }
   }
 
@@ -1011,6 +1042,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
+    _fcmOpenedSubscription?.cancel();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
@@ -1393,7 +1425,7 @@ class _HomePageState extends State<HomePage> {
     p.name.toLowerCase().contains(search.toLowerCase())).toList();
   int priceOf(Product p) => int.parse(p.price.replaceAll(',',''));
   int get total => myProducts.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
-  String money(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
+  String money(int n) => formatMoney(n);
 
   void add(Product p) => setState(()=>cart[p.id]=(cart[p.id]??0)+1);
   void changeQty(Product p,int delta) => setState(() {
@@ -1468,7 +1500,9 @@ class _HomePageState extends State<HomePage> {
           roleSnapshot.connectionState==ConnectionState.waiting) {
         return const Scaffold(body:Center(child:CircularProgressIndicator()));
       }
-      return Scaffold(
+      return Directionality(
+        textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
+        child: Scaffold(
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
           SafeArea(child:staff ? _staffDashboard(role) :
@@ -1485,7 +1519,7 @@ class _HomePageState extends State<HomePage> {
             NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
           ],
         )),
-      );
+      ));
     },
   );
 
@@ -2540,8 +2574,8 @@ class _HomePageState extends State<HomePage> {
                                       style: const TextStyle(fontWeight: FontWeight.w700)),
                                     Text('Seller ID: ${row['seller_id']}',
                                       style: const TextStyle(fontSize: 11, color: Colors.black54)),
-                                    Text('Sale value: TZS ${row['gross_item_amount_tzs']}'),
-                                    Text('5% commission: TZS ${row['commission_amount_tzs']}',
+                                    Text('Sale value: ${formatTzs(row['gross_item_amount_tzs'])}'),
+                                    Text('5% commission: ${formatTzs(row['commission_amount_tzs'])}',
                                       style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
                                     Row(
                                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2718,7 +2752,7 @@ class _HomePageState extends State<HomePage> {
                                       style: const TextStyle(color: Colors.black54, fontSize: 12)),
                                     const SizedBox(height: 5),
                                     Text('Items: $items'),
-                                    Text('Total: TZS ${row['total_tzs'] ?? 0}',
+                                    Text('Total: ${formatTzs(row['total_tzs'] ?? 0)}',
                                       style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
                                     Text('Payment: $paymentMethod • $paymentStatus',
                                       style: const TextStyle(fontSize: 12, color: Colors.black54)),
