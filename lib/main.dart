@@ -670,7 +670,66 @@ class LocalOrder {
   final bool online;
   final String? id;
   final String status;
-  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.id,this.status='pending'});
+  final Map<String, dynamic>? details;
+  LocalOrder(this.number,this.customer,this.phone,this.address,this.items,this.total,this.imagePaths,{this.online=false,this.id,this.status='pending',this.details});
+}
+
+class NotificationDetailsPage extends StatelessWidget {
+  final Map<String, dynamic> notification; final VoidCallback onOpenRelated;
+  const NotificationDetailsPage({super.key, required this.notification, required this.onOpenRelated});
+  @override Widget build(BuildContext context) {
+    final created=DateTime.tryParse((notification['created_at']??'').toString())?.toLocal();
+    final data=notification['data'] is Map?Map<String,dynamic>.from(notification['data'] as Map):<String,dynamic>{};
+    final hasOrder=(data['order_id']??data['orderId'])!=null, hasProduct=(data['product_id']??data['productId'])!=null;
+    return Scaffold(appBar:AppBar(title:const Text('Notification details')),body:ListView(padding:const EdgeInsets.all(18),children:[
+      const CircleAvatar(radius:30,backgroundColor:Color(0xFFEAF2FF),child:Icon(Icons.notifications_active_outlined,color:green,size:30)),
+      const SizedBox(height:18),
+      Text((notification['title']??'SokoLink update').toString(),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
+      const SizedBox(height:12),Text((notification['body']??'No additional message.').toString(),style:const TextStyle(fontSize:16,height:1.5)),
+      const SizedBox(height:18),
+      _row('Notification type',(notification['notification_type']??'Update').toString()),
+      _row('Received',created?.toString().substring(0,16)??'Time unavailable'),
+      ...data.entries.where((e)=>!e.key.toLowerCase().contains('phone')&&!e.key.toLowerCase().contains('email')).map((e)=>_row(e.key.replaceAll('_',' '),e.value.toString())),
+      if(hasOrder||hasProduct) ...[const SizedBox(height:18),FilledButton.icon(onPressed:onOpenRelated,icon:const Icon(Icons.open_in_new),label:Text(hasOrder?'Open related order':'Open related product'))],
+    ]));
+  }
+  Widget _row(String a,String b)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(a,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(b,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
+}
+class OrderDetailsPage extends StatelessWidget {
+  final Map<String,dynamic> order; const OrderDetailsPage({super.key,required this.order});
+  @override Widget build(BuildContext context) {
+    final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
+    final status=(order['status']??'pending').toString();
+    final canChat=order['id']!=null&&const ['confirmed','preparing','out_for_delivery','completed'].contains(status);
+    String amount(dynamic v)=>'TZS ${money(int.tryParse(v?.toString()??'')??0)}';
+    return Scaffold(appBar:AppBar(title:const Text('Order details')),body:ListView(padding:const EdgeInsets.all(18),children:[
+      Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
+      const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
+      _row(Icons.calendar_today_outlined,'Order date',created?.toString().substring(0,16)??'Not available'),
+      _row(Icons.person_outline,'Customer',(order['customer_name']??'Not available').toString()),
+      _row(Icons.phone_outlined,'Contact',(order['customer_phone']??'Not available').toString()),
+      _row(Icons.location_on_outlined,'Delivery address',(order['delivery_address']??'Not available').toString()),
+      if((order['delivery_notes']??'').toString().isNotEmpty)_row(Icons.notes,'Delivery notes',order['delivery_notes'].toString()),
+      const SizedBox(height:18),const Text('Items in this order',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
+      if(items.isEmpty)const Text('Item details are not available.') else ...items.map((raw){
+        final item=Map<String,dynamic>.from(raw as Map), product=item['products'] is Map?Map<String,dynamic>.from(item['products']):<String,dynamic>{}, seller=item['seller'] is Map?Map<String,dynamic>.from(item['seller']):<String,dynamic>{};
+        final images=(product['image_urls'] as List? ?? const []).map((e)=>e.toString()).toList(); if(images.isEmpty&&product['image_url']!=null)images.add(product['image_url'].toString());
+        return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text((item['product_name']??product['name']??'Product').toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:ink,fontSize:16)),
+          if(images.isNotEmpty)SizedBox(height:130,child:ListView(scrollDirection:Axis.horizontal,children:images.map((url)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(url,width:130,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(width:130,child:Icon(Icons.image_not_supported)))))).toList())),
+          if((product['description']??'').toString().isNotEmpty)Text(product['description'].toString()),
+          _row(Icons.storefront_outlined,'Seller',(seller['full_name']??'Seller').toString()),_row(Icons.inventory_2_outlined,'Quantity',(item['quantity']??1).toString()),
+          _row(Icons.sell_outlined,'Unit price',amount(item['unit_price_tzs'])),_row(Icons.calculate_outlined,'Line total',amount(item['line_total_tzs'])),
+        ])));
+      }),
+      const Divider(height:28),_row(Icons.shopping_basket_outlined,'Subtotal',amount(order['subtotal_tzs'])),_row(Icons.local_shipping_outlined,'Delivery fee',amount(order['delivery_fee_tzs'])),
+      _row(Icons.payments_outlined,'Total',amount(order['total_tzs'])),_row(Icons.payment_outlined,'Payment method',(order['payment_method']??'cash_on_delivery').toString().replaceAll('_',' ')),
+      _row(Icons.verified_outlined,'Payment status',(order['payment_status']??'pending').toString().replaceAll('_',' ')),
+      if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,'Payment reference',order['payment_reference'].toString()),
+      if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:const Text('Chat about this order')),
+    ]));
+  }
+  Widget _row(IconData icon,String label,String value)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:green),title:Text(label,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(value,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
 }
 
 class HomePage extends StatefulWidget {
@@ -769,6 +828,26 @@ class _HomePageState extends State<HomePage> {
       ..subscribe();
   }
 
+  Future<void> _openNotificationTarget(Map<String, dynamic> notification) async {
+    final rawData = notification['data'];
+    final data = rawData is Map ? Map<String, dynamic>.from(rawData) : <String, dynamic>{};
+    final orderId = (data['order_id'] ?? data['orderId'])?.toString();
+    if (orderId != null && orderId.isNotEmpty && supabaseReady) {
+      try {
+        final row = await Supabase.instance.client.from('orders').select('id,order_number,customer_id,customer_name,customer_phone,delivery_address,delivery_notes,payment_method,payment_status,payment_reference,subtotal_tzs,delivery_fee_tzs,total_tzs,status,created_at,order_items(id,product_id,seller_id,product_name,unit_price_tzs,quantity,line_total_tzs,products(name,category,description,condition,image_url,image_urls,location),seller:profiles!order_items_seller_id_fkey(full_name))').eq('id', orderId).single();
+        if (!mounted) return;
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row))));
+        return;
+      } catch (error) { debugPrint('SokoLink notification order target unavailable: $error'); }
+    }
+    final productId = (data['product_id'] ?? data['productId'])?.toString();
+    if (productId != null && productId.isNotEmpty && mounted) {
+      final matches = myProducts.where((item) => item.id == productId);
+      if (matches.isNotEmpty) { _details(matches.first); return; }
+    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No linked order or product is available for this notification.')));
+  }
+
   Future<void> _showNotifications() async {
     if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -825,6 +904,8 @@ class _HomePageState extends State<HomePage> {
                         title: Text((row['title'] ?? 'SokoLink update').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: Text('${row['body'] ?? ''}${created == null ? '' : '\\n${created.toString().substring(0, 16)}'}'),
                         isThreeLine: true,
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationDetailsPage(notification: row, onOpenRelated: () => _openNotificationTarget(row)))),
                       );
                     },
                   )),
@@ -1031,20 +1112,20 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _loadOnlineOrders() async {
-    if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) return;
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) return;
     try {
-      final rows = await Supabase.instance.client.from('orders').select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,created_at,order_items(product_name,quantity,line_total_tzs)').order('created_at',ascending:false)
-          .limit(50);
+      final rows = await Supabase.instance.client.from('orders')
+          .select('id,order_number,customer_id,customer_name,customer_phone,delivery_address,delivery_notes,payment_method,payment_status,payment_reference,subtotal_tzs,delivery_fee_tzs,total_tzs,status,created_at,order_items(id,product_id,seller_id,product_name,unit_price_tzs,quantity,line_total_tzs,products(name,category,description,condition,image_url,image_urls,location),seller:profiles!order_items_seller_id_fkey(full_name))')
+          .eq('customer_id', user.id).order('created_at', ascending: false).limit(50);
       final loaded = rows.map<LocalOrder>((row) {
         final items = (row['order_items'] as List? ?? []).map((item) => (item['product_name'] ?? 'Item').toString() + ' x' + (item['quantity'] ?? 1).toString()).join(', ');
-        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(),row['customer_name']?.toString() ?? '',row['customer_phone']?.toString() ?? '',row['delivery_address']?.toString() ?? '',items,(row['total_tzs'] ?? 0).toString(),const [],online:true,id:row['id']?.toString(),status:(row['status']??'pending').toString());
+        return LocalOrder(row['order_number']?.toString() ?? row['id'].toString(), row['customer_name']?.toString() ?? '', row['customer_phone']?.toString() ?? '', row['delivery_address']?.toString() ?? '', items, (row['total_tzs'] ?? 0).toString(), const [], online: true, id: row['id']?.toString(), status: (row['status'] ?? 'pending').toString(), details: Map<String, dynamic>.from(row));
       }).toList();
       if (mounted) setState(() { orders..clear()..addAll(loaded); });
-    } catch (e) {
-      debugPrint('SokoLink online orders: $e');
-    }
+    } catch (e) { debugPrint('SokoLink online orders: $e'); }
   }
-  Future<void> _saveProducts() async {
+  Future<void> _saveProducts() async {  Future<void> _saveProducts() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sokotena_my_products', jsonEncode(myProducts.map((p)=>p.toJson()).toList()));
   }
@@ -1815,7 +1896,7 @@ class _HomePageState extends State<HomePage> {
 
       return Card(
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-        child: Padding(
+        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}))), child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1860,7 +1941,7 @@ class _HomePageState extends State<HomePage> {
                 ),
             ],
           ),
-        ),
+        )),
       );
     }).toList();
 
@@ -2835,6 +2916,7 @@ class _HomePageState extends State<HomePage> {
     Future<List<Map<String, dynamic>>> loadApplications() => Supabase.instance.client
         .from('seller_applications')
         .select('id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at')
+        .eq('status', 'pending')
         .order('created_at', ascending: false)
         .limit(100);
     var applicationsFuture = loadApplications();
