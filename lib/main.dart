@@ -129,6 +129,16 @@ const flagYellow = Color(0xFFF2C66D); // restrained champagne accent
 const gold = Color(0xFFD6AD62);
 const cream = Color(0xFFF4F7FC);
 
+class ThousandsSeparatorInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits=newValue.text.replaceAll(RegExp(r'[^0-9]'),'');
+    if(digits.isEmpty) return const TextEditingValue(text:'');
+    final formatted=digits.replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>',');
+    return TextEditingValue(text:formatted,selection:TextSelection.collapsed(offset:formatted.length));
+  }
+}
+
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   final int style;
   const TanzaniaFlagBackgroundPainter(this.style);
@@ -1573,7 +1583,7 @@ class _HomePageState extends State<HomePage> {
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
         Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Text(p.location,style:const TextStyle(fontSize:10,color:Colors.black54))]),
-        const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${p.price}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${money(priceOf(p))}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
     ])));
@@ -1670,7 +1680,7 @@ class _HomePageState extends State<HomePage> {
       
       const SizedBox(height:14),
       Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
-      Text('TZS ${p.price} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+      Text('TZS ${money(priceOf(p))} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),
       Text('Category: ${p.category}'),
       Text('Condition: ${p.condition ?? 'Not specified'}'),
@@ -3202,7 +3212,7 @@ class _HomePageState extends State<HomePage> {
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:const InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
-        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:const [ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         DropdownButtonFormField<String>(value:location,decoration:const InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:const InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
