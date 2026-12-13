@@ -57,6 +57,14 @@ grant select on public.super_seller_memberships to authenticated;
 alter table public.products
   add column if not exists featured_until timestamptz;
 
+-- The public marketplace view uses security_invoker and therefore needs
+-- the same public SELECT privilege as the underlying RLS-protected listings.
+grant select on public.products to anon, authenticated;
+
+create index if not exists products_active_featured_priority_idx
+  on public.products (country_code, featured_until desc, created_at desc)
+  where is_active = true;
+
 create or replace function public.request_super_seller_membership(
   p_plan_code text,
   p_payment_method text,
