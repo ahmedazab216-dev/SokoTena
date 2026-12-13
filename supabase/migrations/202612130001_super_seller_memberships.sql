@@ -293,4 +293,15 @@ create trigger products_set_super_seller_featured_until
 before insert or update on public.products
 for each row execute function public.set_product_super_seller_featured_until();
 
+-- This view computes priority from the current time so expired memberships
+-- automatically stop receiving featured placement without a cron job.
+create or replace view public.marketplace_products
+with (security_invoker = true)
+as
+select p.*,
+       (p.featured_until is not null and p.featured_until > now()) as is_super_seller_featured
+from public.products p;
+
+grant select on public.marketplace_products to anon, authenticated;
+
 commit;
