@@ -686,13 +686,13 @@ class LocalOrder {
 }
 
 class NotificationDetailsPage extends StatelessWidget {
-  final Map<String, dynamic> notification; final VoidCallback onOpenRelated;
-  const NotificationDetailsPage({super.key, required this.notification, required this.onOpenRelated});
+  final Map<String, dynamic> notification; final VoidCallback onOpenRelated; final String Function(String) translate;
+  const NotificationDetailsPage({super.key, required this.notification, required this.onOpenRelated, required this.translate});
   @override Widget build(BuildContext context) {
     final created=DateTime.tryParse((notification['created_at']??'').toString())?.toLocal();
     final data=notification['data'] is Map?Map<String,dynamic>.from(notification['data'] as Map):<String,dynamic>{};
     final hasOrder=(data['order_id']??data['orderId'])!=null, hasProduct=(data['product_id']??data['productId'])!=null;
-    return Scaffold(appBar:AppBar(title:Text(tr('Notification details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
+    return Scaffold(appBar:AppBar(title:Text(translate('Notification details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       const CircleAvatar(radius:30,backgroundColor:Color(0xFFEAF2FF),child:Icon(Icons.notifications_active_outlined,color:green,size:30)),
       const SizedBox(height:18),
       Text((notification['title']??'SokoLink update').toString(),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
@@ -707,13 +707,13 @@ class NotificationDetailsPage extends StatelessWidget {
   Widget _row(String a,String b)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(a,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(b,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
 }
 class OrderDetailsPage extends StatelessWidget {
-  final Map<String,dynamic> order; const OrderDetailsPage({super.key,required this.order});
+  final Map<String,dynamic> order; final String Function(String) translate; const OrderDetailsPage({super.key,required this.order,required this.translate});
   @override Widget build(BuildContext context) {
     final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
     final status=(order['status']??'pending').toString();
     final canChat=order['id']!=null&&const ['confirmed','preparing','out_for_delivery','completed'].contains(status);
     String amount(dynamic v) { final n=int.tryParse(v?.toString()??'')??0; final formatted=n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','); return 'TZS $formatted'; }
-    return Scaffold(appBar:AppBar(title:Text(tr('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
+    return Scaffold(appBar:AppBar(title:Text(translate('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
       const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
       _row(Icons.calendar_today_outlined,'Order date',created?.toString().substring(0,16)??'Not available'),
@@ -722,7 +722,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.location_on_outlined,'Delivery address',(order['delivery_address']??'Not available').toString()),
       if((order['delivery_notes']??'').toString().isNotEmpty)_row(Icons.notes,'Delivery notes',order['delivery_notes'].toString()),
       const SizedBox(height:18),const Text('Items in this order',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
-      if(items.isEmpty)Text(tr('Item details are not available.')) else ...items.map((raw){
+      if(items.isEmpty)Text(translate('Item details are not available.')) else ...items.map((raw){
         final item=Map<String,dynamic>.from(raw as Map), product=item['products'] is Map?Map<String,dynamic>.from(item['products']):<String,dynamic>{}, seller=item['seller'] is Map?Map<String,dynamic>.from(item['seller']):<String,dynamic>{};
         final images=(product['image_urls'] as List? ?? const []).map((e)=>e.toString()).toList(); if(images.isEmpty&&product['image_url']!=null)images.add(product['image_url'].toString());
         return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -737,7 +737,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,'Total',amount(order['total_tzs'])),_row(Icons.payment_outlined,'Payment method',(order['payment_method']??'cash_on_delivery').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,'Payment status',(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,'Payment reference',order['payment_reference'].toString()),
-      if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(tr('Chat about this order'))),
+      if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
   }
   Widget _row(IconData icon,String label,String value)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:green),title:Text(label,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(value,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
@@ -848,7 +848,7 @@ class _HomePageState extends State<HomePage> {
       try {
         final row = await Supabase.instance.client.from('orders').select('id,order_number,customer_id,customer_name,customer_phone,delivery_address,delivery_notes,payment_method,payment_status,payment_reference,subtotal_tzs,delivery_fee_tzs,total_tzs,status,created_at,order_items(id,product_id,seller_id,product_name,unit_price_tzs,quantity,line_total_tzs,products(name,category,description,condition,image_url,image_urls,location),seller:profiles!order_items_seller_id_fkey(full_name))').eq('id', orderId).single();
         if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row))));
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row), translate: tr)));
         return;
       } catch (error) { debugPrint('SokoLink notification order target unavailable: $error'); }
     }
@@ -857,7 +857,7 @@ class _HomePageState extends State<HomePage> {
       final matches = myProducts.where((item) => item.id == productId);
       if (matches.isNotEmpty) { _details(matches.first); return; }
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('No linked order or product is available for this notification.'))));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No linked order or product is available for this notification.'))));
   }
 
   Future<void> _showNotifications() async {
@@ -900,7 +900,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const Divider(height: 1),
               Expanded(child: rows.isEmpty
-                ? const Center(child: Text(tr('No notifications yet.')))
+                ? Center(child: Text(tr('No notifications yet.')))
                 : ListView.separated(
                     padding: const EdgeInsets.all(14),
                     itemCount: rows.length,
@@ -917,7 +917,7 @@ class _HomePageState extends State<HomePage> {
                         subtitle: Text('${row['body'] ?? ''}${created == null ? '' : '\\n${created.toString().substring(0, 16)}'}'),
                         isThreeLine: true,
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationDetailsPage(notification: row, onOpenRelated: () => _openNotificationTarget(row)))),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationDetailsPage(notification: row, onOpenRelated: () => _openNotificationTarget(row), translate: tr))),
                       );
                     },
                   )),
@@ -1025,6 +1025,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => NotificationDetailsPage(
           notification: row,
           onOpenRelated: () => _openNotificationTarget(row),
+          translate: tr,
         ),
       ));
     } catch (error) {
@@ -1075,7 +1076,6 @@ class _HomePageState extends State<HomePage> {
       "Line total": {'ar': "إجمالي البند", 'sw': "Jumla ya bidhaa", 'fr': "Total de la ligne"},
       "Delivery fee": {'ar': "رسوم التوصيل", 'sw': "Ada ya usafirishaji", 'fr': "Frais de livraison"},
       "Total": {'ar': "الإجمالي", 'sw': "Jumla", 'fr': "Total"},
-      "Payment method": {'ar': "طريقة الدفع", 'sw': "Njia ya malipo", 'fr': "Mode de paiement"},
       "Seller:": {'ar': "البائع:", 'sw': "Muuzaji:", 'fr': "Vendeur :"},
       "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
       "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
@@ -1091,8 +1091,6 @@ class _HomePageState extends State<HomePage> {
       "View my shop": {'ar': "عرض متجري", 'sw': "Tazama duka langu", 'fr': "Voir ma boutique"},
       "View seller details": {'ar': "عرض تفاصيل البائع", 'sw': "Tazama maelezo ya muuzaji", 'fr': "Voir les détails du vendeur"},
       "Open seller message inbox": {'ar': "فتح رسائل البائع", 'sw': "Fungua ujumbe wa muuzaji", 'fr': "Ouvrir la boîte de messages du vendeur"},
-      "Sign out": {'ar': "تسجيل الخروج", 'sw': "Toka", 'fr': "Se déconnecter"},
-      "Welcome to SokoLink": {'ar': "أهلاً بك في سوكو لينك", 'sw': "Karibu SokoLink", 'fr': "Bienvenue sur SokoLink"},
       "Payment will be checked manually": {'ar': "سيتم التحقق من الدفع يدويًا", 'sw': "Malipo yatakaguliwa kwa mikono", 'fr': "Le paiement sera vérifié manuellement"},
       "Notification details": {'ar': "تفاصيل الإشعار", 'sw': "Maelezo ya arifa", 'fr': "Détails de la notification"},
       "Order details": {'ar': "تفاصيل الطلب", 'sw': "Maelezo ya agizo", 'fr': "Détails de la commande"},
@@ -1834,7 +1832,7 @@ class _HomePageState extends State<HomePage> {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Added to cart'))));},child:Text(tr('Add to cart'))))
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Added to cart'))));},child:Text(tr('Add to cart'))))
     ])))));
 
   }
@@ -1848,7 +1846,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _cart() => Column(children:[
     _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
-    if(cart.isEmpty) const Expanded(child:Center(child:Text(tr('Your cart is empty')))),
+    if(cart.isEmpty) Expanded(child:Center(child:Text(tr('Your cart is empty')))),
     if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
       leading:Text(p.emoji,style:const TextStyle(fontSize:30)),
       title:Text(p.name),
@@ -2063,7 +2061,7 @@ class _HomePageState extends State<HomePage> {
 
       return Card(
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}))), child: Padding(
+        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}, translate: tr))), child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
