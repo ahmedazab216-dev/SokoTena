@@ -1558,6 +1558,15 @@ class _HomePageState extends State<HomePage> {
       Expanded(child:Stack(children:[
         Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF0F5FC),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
           child:_productVisual(p)),
+        Positioned(left:8,bottom:8,child:Container(
+          padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
+          decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
+          child:Text('${p.imagePaths.length+p.imageUrls.length==0?1:p.imagePaths.length+p.imageUrls.length} ${p.imagePaths.length+p.imageUrls.length==1?'photo':'photos'}',
+            style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)))),
+        if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
+          Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+            decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
+            child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text('Video',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
         Positioned(right:5,top:5,child:IconButton(onPressed:()=>setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id)),
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
       ])),
@@ -1637,13 +1646,28 @@ class _HomePageState extends State<HomePage> {
       ]);
     });
 
-  void _details(Product p) => showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
-    builder:(ctx)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-      if(p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty || p.imagePath!=null || p.imageUrl!=null)
-        SizedBox(height:230,child:PageView(children:[
-          ...((p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!])).map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity)))),
-          ...((p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!])).map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45)))))),
+  void _details(Product p) {
+    final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
+    final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
+    final photoCount=local.length+remote.length;
+    var currentPhotoIndex=0;\n    showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,setSheet)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(photoCount>0)
+        SizedBox(height:230,child:Stack(children:[
+          PageView(
+            onPageChanged:(index)=>setSheet(()=>currentPhotoIndex=index),
+            children:[
+              ...local.map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity))),
+              ...remote.map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45))))),
+            ],
+          ),
+          Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+            decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
+            child:Text('Photo ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
         ])),
+      if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
+        Padding(padding:const EdgeInsets.only(top:8),child:Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.videocam,color:Colors.white,size:16),label:const Text('Video available',style:TextStyle(color:Colors.white)),backgroundColor:green))),
+      
       const SizedBox(height:14),
       Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${p.price} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
@@ -1670,7 +1694,9 @@ class _HomePageState extends State<HomePage> {
       _sellerInboxEntry(p),
       const SizedBox(height:8),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
-    ]))));
+    ])))));
+
+  }
 
   Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
