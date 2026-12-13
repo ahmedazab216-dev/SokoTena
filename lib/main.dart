@@ -926,7 +926,7 @@ class _HomePageState extends State<HomePage> {
     'commission_payable' || 'commission_pending' => Icons.account_balance_wallet_outlined,
     'payment_update' => Icons.payments_outlined,
     'order_status' => Icons.local_shipping_outlined,
-    'seller_application' || 'seller_application_update' => Icons.storefront_outlined,
+    'seller_application' || 'seller_application_update' || 'super_seller_activated' || 'super_seller_rejected' => Icons.workspace_premium,
     'customer_feedback' || 'feedback_update' => Icons.support_agent,
     _ => Icons.notifications_outlined,
   };
@@ -1055,9 +1055,10 @@ class _HomePageState extends State<HomePage> {
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
           .from('products')
-          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition')
+          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until')
           .eq('is_active', true)
           .eq('country_code', countryCode)
+          .order('featured_until', ascending: false, nullsFirst: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       final online = rows.map<Product>((row) => Product(
@@ -2127,7 +2128,7 @@ class _HomePageState extends State<HomePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Commission rate: 5% of item value. Delivery fees are excluded. It is recorded only after an order is completed. Cancelled, returned or refunded orders are reversed.'),
+              const Text('Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.'),
               const SizedBox(height: 16),
               Text('Payable: TZS ${money(payable)}', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 6),
