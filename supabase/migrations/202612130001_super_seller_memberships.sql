@@ -284,7 +284,7 @@ revoke all on function public.set_product_super_seller_featured_until() from pub
 
 drop trigger if exists products_set_super_seller_featured_until on public.products;
 create trigger products_set_super_seller_featured_until
-before insert or update of seller_id on public.products
+before insert or update on public.products
 for each row execute function public.set_product_super_seller_featured_until();
 
 commit;
