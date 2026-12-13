@@ -701,7 +701,7 @@ class OrderDetailsPage extends StatelessWidget {
     final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
     final status=(order['status']??'pending').toString();
     final canChat=order['id']!=null&&const ['confirmed','preparing','out_for_delivery','completed'].contains(status);
-    String amount(dynamic v)=>'TZS ${money(int.tryParse(v?.toString()??'')??0)}';
+    String amount(dynamic v) { final n=int.tryParse(v?.toString()??'')??0; final formatted=n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','); return 'TZS $formatted'; }
     return Scaffold(appBar:AppBar(title:const Text('Order details')),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
       const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
