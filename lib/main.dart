@@ -686,58 +686,58 @@ class LocalOrder {
 }
 
 class NotificationDetailsPage extends StatelessWidget {
-  final Map<String, dynamic> notification; final VoidCallback onOpenRelated;
-  const NotificationDetailsPage({super.key, required this.notification, required this.onOpenRelated});
+  final Map<String, dynamic> notification; final VoidCallback onOpenRelated; final String Function(String) translate;
+  const NotificationDetailsPage({super.key, required this.notification, required this.onOpenRelated, required this.translate});
   @override Widget build(BuildContext context) {
     final created=DateTime.tryParse((notification['created_at']??'').toString())?.toLocal();
     final data=notification['data'] is Map?Map<String,dynamic>.from(notification['data'] as Map):<String,dynamic>{};
     final hasOrder=(data['order_id']??data['orderId'])!=null, hasProduct=(data['product_id']??data['productId'])!=null;
-    return Scaffold(appBar:AppBar(title:const Text('Notification details')),body:ListView(padding:const EdgeInsets.all(18),children:[
+    return Scaffold(appBar:AppBar(title:Text(translate('Notification details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       const CircleAvatar(radius:30,backgroundColor:Color(0xFFEAF2FF),child:Icon(Icons.notifications_active_outlined,color:green,size:30)),
       const SizedBox(height:18),
       Text((notification['title']??'SokoLink update').toString(),style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,color:ink)),
       const SizedBox(height:12),Text((notification['body']??'No additional message.').toString(),style:const TextStyle(fontSize:16,height:1.5)),
       const SizedBox(height:18),
-      _row('Notification type',(notification['notification_type']??'Update').toString()),
-      _row('Received',created?.toString().substring(0,16)??'Time unavailable'),
+      _row(translate('Notification type'),(notification['notification_type']??'Update').toString()),
+      _row(translate('Received'),created?.toString().substring(0,16)??translate('Time unavailable')),
       ...data.entries.where((e)=>!e.key.toLowerCase().contains('phone')&&!e.key.toLowerCase().contains('email')).map((e)=>_row(e.key.replaceAll('_',' '),e.value.toString())),
-      if(hasOrder||hasProduct) ...[const SizedBox(height:18),FilledButton.icon(onPressed:onOpenRelated,icon:const Icon(Icons.open_in_new),label:Text(hasOrder?'Open related order':'Open related product'))],
+      if(hasOrder||hasProduct) ...[const SizedBox(height:18),FilledButton.icon(onPressed:onOpenRelated,icon:const Icon(Icons.open_in_new),label:Text(hasOrder?translate('Open related order'):translate('Open related product')))],
     ]));
   }
   Widget _row(String a,String b)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(a,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(b,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
 }
 class OrderDetailsPage extends StatelessWidget {
-  final Map<String,dynamic> order; const OrderDetailsPage({super.key,required this.order});
+  final Map<String,dynamic> order; final String Function(String) translate; const OrderDetailsPage({super.key,required this.order,required this.translate});
   @override Widget build(BuildContext context) {
     final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
     final status=(order['status']??'pending').toString();
     final canChat=order['id']!=null&&const ['confirmed','preparing','out_for_delivery','completed'].contains(status);
-    String amount(dynamic v) { final n=int.tryParse(v?.toString()??'')??0; final formatted=n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','); return 'TZS $formatted'; }
-    return Scaffold(appBar:AppBar(title:const Text('Order details')),body:ListView(padding:const EdgeInsets.all(18),children:[
+    String amount(dynamic v) => formatTzs(v);
+    return Scaffold(appBar:AppBar(title:Text(translate('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
       const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
-      _row(Icons.calendar_today_outlined,'Order date',created?.toString().substring(0,16)??'Not available'),
-      _row(Icons.person_outline,'Customer',(order['customer_name']??'Not available').toString()),
-      _row(Icons.phone_outlined,'Contact',(order['customer_phone']??'Not available').toString()),
-      _row(Icons.location_on_outlined,'Delivery address',(order['delivery_address']??'Not available').toString()),
-      if((order['delivery_notes']??'').toString().isNotEmpty)_row(Icons.notes,'Delivery notes',order['delivery_notes'].toString()),
-      const SizedBox(height:18),const Text('Items in this order',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
-      if(items.isEmpty)const Text('Item details are not available.') else ...items.map((raw){
+      _row(Icons.calendar_today_outlined,translate('Order date'),created?.toString().substring(0,16)??'Not available'),
+      _row(Icons.person_outline,translate('Customer'),(order['customer_name']??'Not available').toString()),
+      _row(Icons.phone_outlined,translate('Contact'),(order['customer_phone']??'Not available').toString()),
+      _row(Icons.location_on_outlined,translate('Delivery address'),(order['delivery_address']??'Not available').toString()),
+      if((order['delivery_notes']??'').toString().isNotEmpty)_row(Icons.notes,translate('Delivery notes'),order['delivery_notes'].toString()),
+      const SizedBox(height:18),Text(translate('Items in this order'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
+      if(items.isEmpty)Text(translate('Item details are not available.')) else ...items.map((raw){
         final item=Map<String,dynamic>.from(raw as Map), product=item['products'] is Map?Map<String,dynamic>.from(item['products']):<String,dynamic>{}, seller=item['seller'] is Map?Map<String,dynamic>.from(item['seller']):<String,dynamic>{};
         final images=(product['image_urls'] as List? ?? const []).map((e)=>e.toString()).toList(); if(images.isEmpty&&product['image_url']!=null)images.add(product['image_url'].toString());
         return Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text((item['product_name']??product['name']??'Product').toString(),style:const TextStyle(fontWeight:FontWeight.w900,color:ink,fontSize:16)),
           if(images.isNotEmpty)SizedBox(height:130,child:ListView(scrollDirection:Axis.horizontal,children:images.map((url)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(url,width:130,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(width:130,child:Icon(Icons.image_not_supported)))))).toList())),
           if((product['description']??'').toString().isNotEmpty)Text(product['description'].toString()),
-          _row(Icons.storefront_outlined,'Seller',(seller['full_name']??'Seller').toString()),_row(Icons.inventory_2_outlined,'Quantity',(item['quantity']??1).toString()),
-          _row(Icons.sell_outlined,'Unit price',amount(item['unit_price_tzs'])),_row(Icons.calculate_outlined,'Line total',amount(item['line_total_tzs'])),
+          _row(Icons.storefront_outlined,translate('Seller'),(seller['full_name']??translate('Seller')).toString()),_row(Icons.inventory_2_outlined,translate('Quantity'),(item['quantity']??1).toString()),
+          _row(Icons.sell_outlined,translate('Unit price'),amount(item['unit_price_tzs'])),_row(Icons.calculate_outlined,translate('Line total'),amount(item['line_total_tzs'])),
         ])));
       }),
-      const Divider(height:28),_row(Icons.shopping_basket_outlined,'Subtotal',amount(order['subtotal_tzs'])),_row(Icons.local_shipping_outlined,'Delivery fee',amount(order['delivery_fee_tzs'])),
-      _row(Icons.payments_outlined,'Total',amount(order['total_tzs'])),_row(Icons.payment_outlined,'Payment method',(order['payment_method']??'cash_on_delivery').toString().replaceAll('_',' ')),
-      _row(Icons.verified_outlined,'Payment status',(order['payment_status']??'pending').toString().replaceAll('_',' ')),
-      if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,'Payment reference',order['payment_reference'].toString()),
-      if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:const Text('Chat about this order')),
+      const Divider(height:28),_row(Icons.shopping_basket_outlined,translate('Subtotal'),amount(order['subtotal_tzs'])),_row(Icons.local_shipping_outlined,translate('Delivery fee'),amount(order['delivery_fee_tzs'])),
+      _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'cash_on_delivery').toString().replaceAll('_',' ')),
+      _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
+      if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
+      if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
   }
   Widget _row(IconData icon,String label,String value)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:green),title:Text(label,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(value,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
@@ -848,7 +848,7 @@ class _HomePageState extends State<HomePage> {
       try {
         final row = await Supabase.instance.client.from('orders').select('id,order_number,customer_id,customer_name,customer_phone,delivery_address,delivery_notes,payment_method,payment_status,payment_reference,subtotal_tzs,delivery_fee_tzs,total_tzs,status,created_at,order_items(id,product_id,seller_id,product_name,unit_price_tzs,quantity,line_total_tzs,products(name,category,description,condition,image_url,image_urls,location),seller:profiles!order_items_seller_id_fkey(full_name))').eq('id', orderId).single();
         if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row))));
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row), translate: tr)));
         return;
       } catch (error) { debugPrint('SokoLink notification order target unavailable: $error'); }
     }
@@ -857,13 +857,13 @@ class _HomePageState extends State<HomePage> {
       final matches = myProducts.where((item) => item.id == productId);
       if (matches.isNotEmpty) { _details(matches.first); return; }
     }
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No linked order or product is available for this notification.')));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No linked order or product is available for this notification.'))));
   }
 
   Future<void> _showNotifications() async {
     if (!supabaseReady || Supabase.instance.client.auth.currentUser == null) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sign in to view your notifications.')),
+        SnackBar(content: Text(tr('Sign in to view your notifications.'))),
       );
       return;
     }
@@ -900,7 +900,7 @@ class _HomePageState extends State<HomePage> {
               ),
               const Divider(height: 1),
               Expanded(child: rows.isEmpty
-                ? const Center(child: Text('No notifications yet.'))
+                ? Center(child: Text(tr('No notifications yet.')))
                 : ListView.separated(
                     padding: const EdgeInsets.all(14),
                     itemCount: rows.length,
@@ -917,7 +917,7 @@ class _HomePageState extends State<HomePage> {
                         subtitle: Text('${row['body'] ?? ''}${created == null ? '' : '\\n${created.toString().substring(0, 16)}'}'),
                         isThreeLine: true,
                         trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationDetailsPage(notification: row, onOpenRelated: () => _openNotificationTarget(row)))),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => NotificationDetailsPage(notification: row, onOpenRelated: () => _openNotificationTarget(row), translate: tr))),
                       );
                     },
                   )),
@@ -1025,6 +1025,7 @@ class _HomePageState extends State<HomePage> {
         builder: (_) => NotificationDetailsPage(
           notification: row,
           onOpenRelated: () => _openNotificationTarget(row),
+          translate: tr,
         ),
       ));
     } catch (error) {
@@ -1071,6 +1072,171 @@ class _HomePageState extends State<HomePage> {
   }
   String tr(String key) {
     const words={
+      "Seller commission ledger": {'ar': "سجل عمولات البائع", 'sw': "Daftari la kamisheni za wauzaji", 'fr': "Registre des commissions vendeurs"},
+      "Support: customer complaints inbox": {'ar': "الدعم: صندوق شكاوى العملاء", 'sw': "Usaidizi: kikasha cha malalamiko", 'fr': "Assistance : boîte des réclamations clients"},
+      "Admin: manage customer reports": {'ar': "الإدارة: إدارة بلاغات العملاء", 'sw': "Msimamizi: simamia taarifa za wateja", 'fr': "Admin : gérer les signalements clients"},
+      "Admin: approve seller applications": {'ar': "الإدارة: الموافقة على طلبات البائعين", 'sw': "Msimamizi: idhinisha maombi ya wauzaji", 'fr': "Admin : approuver les demandes des vendeurs"},
+      "Admin: manage orders & sales": {'ar': "الإدارة: إدارة الطلبات والمبيعات", 'sw': "Msimamizi: simamia maagizo na mauzo", 'fr': "Admin : gérer les commandes et les ventes"},
+      "Owner • Team access": {'ar': "المالك • صلاحيات الفريق", 'sw': "Mmiliki • Ruhusa za timu", 'fr': "Propriétaire • Accès de l’équipe"},
+      "Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.": {'ar': "أضف حسابًا موجودًا في SokoLink كمسؤول أو موظف دعم عملاء. يجب أن يكون الحساب قد سجّل الدخول مرة واحدة على الأقل.", 'sw': "Ongeza akaunti iliyopo ya SokoLink kama msimamizi au msaidizi wa wateja. Akaunti lazima iwe imeingia angalau mara moja.", 'fr': "Ajoutez un compte SokoLink existant comme administrateur ou agent d’assistance. Le compte doit s’être connecté au moins une fois."},
+      "Current team": {'ar': "الفريق الحالي", 'sw': "Timu ya sasa", 'fr': "Équipe actuelle"},
+      "Team member login email": {'ar': "بريد تسجيل دخول عضو الفريق", 'sw': "Barua pepe ya kuingia ya mwanatimu", 'fr': "E-mail de connexion du membre"},
+      "Role": {'ar': "الدور", 'sw': "Jukumu", 'fr': "Rôle"},
+      "Remove staff access": {'ar': "إزالة صلاحية الموظف", 'sw': "Ondoa ruhusa za mfanyakazi", 'fr': "Retirer l’accès du personnel"},
+      "No staff accounts yet.": {'ar': "لا توجد حسابات موظفين حتى الآن.", 'sw': "Bado hakuna akaunti za wafanyakazi.", 'fr': "Aucun compte du personnel pour le moment."},
+      "Save team permissions": {'ar': "حفظ صلاحيات الفريق", 'sw': "Hifadhi ruhusa za timu", 'fr': "Enregistrer les autorisations de l’équipe"},
+      "Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.": {'ar': "المالك فقط يمكنه تغيير أدوار الموظفين. لا يمكن تعيين دور المالك من هذه الشاشة.", 'sw': "Mmiliki pekee anaweza kubadilisha majukumu ya wafanyakazi. Jukumu la Mmiliki haliwezi kutolewa kwenye ukurasa huu.", 'fr': "Seul le propriétaire peut modifier les rôles du personnel. Le rôle de propriétaire ne peut pas être attribué depuis cet écran."},
+      "Enter a valid account email.": {'ar': "أدخل بريدًا إلكترونيًا صالحًا للحساب.", 'sw': "Weka barua pepe sahihi ya akaunti.", 'fr': "Saisissez une adresse e-mail de compte valide."},
+      "Team permissions updated.": {'ar': "تم تحديث صلاحيات الفريق.", 'sw': "Ruhusa za timu zimesasishwa.", 'fr': "Autorisations de l’équipe mises à jour."},
+      "Only the company Owner can approve financial collection.": {'ar': "مالك الشركة فقط يمكنه اعتماد التحصيل المالي.", 'sw': "Mmiliki wa kampuni pekee ndiye anayeweza kuidhinisha ukusanyaji wa fedha.", 'fr': "Seul le propriétaire de l’entreprise peut approuver l’encaissement."},
+      "Only the company Owner can approve Super Seller payments.": {'ar': "مالك الشركة فقط يمكنه اعتماد مدفوعات Super Seller.", 'sw': "Mmiliki wa kampuni pekee ndiye anayeweza kuidhinisha malipo ya Super Seller.", 'fr': "Seul le propriétaire de l’entreprise peut approuver les paiements Super Seller."},
+      "Order could not be submitted:": {'ar': "تعذر إرسال الطلب:", 'sw': "Agizo halikuweza kutumwa:", 'fr': "La commande n’a pas pu être envoyée :"},
+      "Please choose your ward / local area.": {'ar': "يرجى اختيار الحارة أو المنطقة المحلية.", 'sw': "Tafadhali chagua kata au eneo lako.", 'fr': "Veuillez choisir votre quartier ou zone locale."},
+      "Sign in from Account before placing an online order.": {'ar': "سجّل الدخول من صفحة الحساب قبل تقديم طلب عبر الإنترنت.", 'sw': "Ingia kupitia Akaunti kabla ya kuweka agizo la mtandaoni.", 'fr': "Connectez-vous depuis Compte avant de passer une commande en ligne."},
+      "Please choose products published in the online marketplace.": {'ar': "يرجى اختيار منتجات منشورة في السوق الإلكتروني.", 'sw': "Tafadhali chagua bidhaa zilizochapishwa sokoni mtandaoni.", 'fr': "Veuillez choisir des produits publiés sur la marketplace."},
+      "Order saved on this phone only. Online service is not active yet.": {'ar': "تم حفظ الطلب على هذا الهاتف فقط. الخدمة عبر الإنترنت غير مفعّلة بعد.", 'sw': "Agizo limehifadhiwa kwenye simu hii pekee. Huduma ya mtandaoni bado haijawashwa.", 'fr': "Commande enregistrée uniquement sur ce téléphone. Le service en ligne n’est pas encore actif."},
+      "Your order was submitted. You can follow it in your report history.": {'ar': "تم إرسال طلبك. يمكنك متابعته من سجل البلاغات.", 'sw': "Taarifa yako imetumwa. Unaweza kuifuatilia kwenye historia ya taarifa zako.", 'fr': "Votre signalement a été envoyé. Vous pouvez le suivre dans votre historique."},
+      "Could not load history. Apply the feedback database update and try again.": {'ar': "تعذر تحميل السجل. طبّق تحديث قاعدة بيانات الملاحظات ثم حاول مجددًا.", 'sw': "Historia haikuweza kupakiwa. Tekeleza sasisho la hifadhidata ya maoni kisha ujaribu tena.", 'fr': "Impossible de charger l’historique. Appliquez la mise à jour de la base des retours puis réessayez."},
+      "Seller applications": {'ar': "طلبات البائعين", 'sw': "Maombi ya wauzaji", 'fr': "Demandes des vendeurs"},
+      "SAFETY NOTICE": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
+      "Order date": {'ar': "تاريخ الطلب", 'sw': "Tarehe ya agizo", 'fr': "Date de commande"},
+      "Customer": {'ar': "العميل", 'sw': "Mteja", 'fr': "Client"},
+      "Contact": {'ar': "التواصل", 'sw': "Mawasiliano", 'fr': "Contact"},
+      "Delivery address": {'ar': "عنوان التوصيل", 'sw': "Anwani ya usafirishaji", 'fr': "Adresse de livraison"},
+      "Delivery notes": {'ar': "ملاحظات التوصيل", 'sw': "Maelezo ya usafirishaji", 'fr': "Notes de livraison"},
+      "Seller": {'ar': "البائع", 'sw': "Muuzaji", 'fr': "Vendeur"},
+      "Quantity": {'ar': "الكمية", 'sw': "Idadi", 'fr': "Quantité"},
+      "Payment status": {'ar': "حالة الدفع", 'sw': "Hali ya malipo", 'fr': "Statut du paiement"},
+      "Payment reference": {'ar': "مرجع الدفع", 'sw': "Kumbukumbu ya malipo", 'fr': "Référence de paiement"},
+      "Open related order": {'ar': "فتح الطلب المرتبط", 'sw': "Fungua agizo husika", 'fr': "Ouvrir la commande associée"},
+      "Open related product": {'ar': "فتح المنتج المرتبط", 'sw': "Fungua bidhaa husika", 'fr': "Ouvrir le produit associé"},
+      "Notification type": {'ar': "نوع الإشعار", 'sw': "Aina ya arifa", 'fr': "Type de notification"},
+      "Received": {'ar': "تم الاستلام", 'sw': "Imepokelewa", 'fr': "Reçu"},
+      "Time unavailable": {'ar': "الوقت غير متاح", 'sw': "Muda haupatikani", 'fr': "Heure indisponible"},
+      "Seller commission reconciliation": {'ar': "مطابقة عمولات البائعين", 'sw': "Ulinganishaji wa kamisheni za wauzaji", 'fr': "Rapprochement des commissions vendeurs"},
+      "Orders & sales management": {'ar': "إدارة الطلبات والمبيعات", 'sw': "Usimamizi wa maagizo na mauzo", 'fr': "Gestion des commandes et des ventes"},
+      "No commission entries yet.": {'ar': "لا توجد سجلات عمولات حتى الآن.", 'sw': "Bado hakuna rekodi za kamisheni.", 'fr': "Aucune commission enregistrée pour le moment."},
+      "Record commission collection": {'ar': "تسجيل تحصيل العمولة", 'sw': "Rekodi ukusanyaji wa kamisheni", 'fr': "Enregistrer l’encaissement de la commission"},
+      "Receipt / transfer reference": {'ar': "مرجع الإيصال / التحويل", 'sw': "Kumbukumbu ya risiti / uhamisho", 'fr': "Référence du reçu / virement"},
+      "Confirm received": {'ar': "تأكيد الاستلام", 'sw': "Thibitisha kupokea", 'fr': "Confirmer la réception"},
+      "Mark collected": {'ar': "تحديد كمحصّل", 'sw': "Weka kuwa imekusanywa", 'fr': "Marquer comme encaissé"},
+      "Review manual payment": {'ar': "مراجعة الدفع اليدوي", 'sw': "Kagua malipo ya mkono", 'fr': "Vérifier le paiement manuel"},
+      "Mark not received": {'ar': "تحديد أنه لم يُستلم", 'sw': "Weka kuwa haijapokelewa", 'fr': "Marquer comme non reçu"},
+      "Update order status": {'ar': "تحديث حالة الطلب", 'sw': "Sasisha hali ya agizo", 'fr': "Mettre à jour le statut de la commande"},
+      "New status": {'ar': "الحالة الجديدة", 'sw': "Hali mpya", 'fr': "Nouveau statut"},
+      "Awaiting payment": {'ar': "بانتظار الدفع", 'sw': "Inasubiri malipo", 'fr': "En attente de paiement"},
+      "Pending": {'ar': "معلّق", 'sw': "Inasubiri", 'fr': "En attente"},
+      "Confirmed": {'ar': "مؤكد", 'sw': "Imethibitishwa", 'fr': "Confirmé"},
+      "Preparing": {'ar': "قيد التجهيز", 'sw': "Inaandaliwa", 'fr': "En préparation"},
+      "Out for delivery": {'ar': "خرج للتوصيل", 'sw': "Iko njiani kupelekwa", 'fr': "En cours de livraison"},
+      "Completed": {'ar': "مكتمل", 'sw': "Imekamilika", 'fr': "Terminée"},
+      "Cancelled": {'ar': "ملغي", 'sw': "Imeghairiwa", 'fr': "Annulée"},
+      "Returned": {'ar': "مرتجع", 'sw': "Imerejeshwa", 'fr': "Retournée"},
+      "Refunded": {'ar': "تم رد المبلغ", 'sw': "Imerejeshewa fedha", 'fr': "Remboursée"},
+      "Save update": {'ar': "حفظ التحديث", 'sw': "Hifadhi sasisho", 'fr': "Enregistrer la mise à jour"},
+      "Review reports, update their status, and send a reply to the customer.": {'ar': "راجع البلاغات وحدّث حالتها وأرسل ردًا إلى العميل.", 'sw': "Kagua taarifa, sasisha hali yake na umjibu mteja.", 'fr': "Examinez les signalements, mettez leur statut à jour et répondez au client."},
+      "No customer reports yet.": {'ar': "لا توجد بلاغات من العملاء حتى الآن.", 'sw': "Bado hakuna taarifa za wateja.", 'fr': "Aucun signalement client pour le moment."},
+      "Previous reply:": {'ar': "الرد السابق:", 'sw': "Jibu la awali:", 'fr': "Réponse précédente :"},
+      "Reply to customer": {'ar': "الرد على العميل", 'sw': "Mjibu mteja", 'fr': "Répondre au client"},
+      "Under review": {'ar': "قيد المراجعة", 'sw': "Inakaguliwa", 'fr': "En cours d’examen"},
+      "In progress": {'ar': "قيد التنفيذ", 'sw': "Inaendelea", 'fr': "En cours"},
+      "Resolved": {'ar': "تم الحل", 'sw': "Imetatuliwa", 'fr': "Résolu"},
+      "Closed": {'ar': "مغلق", 'sw': "Imefungwa", 'fr': "Fermé"},
+      "Approve genuine sellers here. Approval automatically grants seller access.": {'ar': "اعتمد البائعين الحقيقيين هنا. الموافقة تمنحهم صلاحية البيع تلقائيًا.", 'sw': "Idhinisha wauzaji halisi hapa. Idhini huwapa ruhusa ya kuuza moja kwa moja.", 'fr': "Approuvez les vendeurs authentiques ici. L’approbation leur donne automatiquement l’accès vendeur."},
+      "No seller applications yet.": {'ar': "لا توجد طلبات بائعين حتى الآن.", 'sw': "Bado hakuna maombi ya wauzaji.", 'fr': "Aucune demande de vendeur pour le moment."},
+      "Phone:": {'ar': "الهاتف:", 'sw': "Simu:", 'fr': "Téléphone :"},
+      "Area:": {'ar': "المنطقة:", 'sw': "Eneo:", 'fr': "Zone :"},
+      "Admin note:": {'ar': "ملاحظة الإدارة:", 'sw': "Dokezo la msimamizi:", 'fr': "Note de l’administration :"},
+      "Reject": {'ar': "رفض", 'sw': "Kataa", 'fr': "Rejeter"},
+      "Unit price": {'ar': "سعر الوحدة", 'sw': "Bei ya kipande", 'fr': "Prix unitaire"},
+      "Line total": {'ar': "إجمالي البند", 'sw': "Jumla ya bidhaa", 'fr': "Total de la ligne"},
+      "Delivery fee": {'ar': "رسوم التوصيل", 'sw': "Ada ya usafirishaji", 'fr': "Frais de livraison"},
+      "Total": {'ar': "الإجمالي", 'sw': "Jumla", 'fr': "Total"},
+      "Seller:": {'ar': "البائع:", 'sw': "Muuzaji:", 'fr': "Vendeur :"},
+      "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
+      "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
+      "Not specified": {'ar': "غير محدد", 'sw': "Haijabainishwa", 'fr': "Non précisé"},
+      "Safety notice": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
+      "Photo": {'ar': "صورة", 'sw': "Picha", 'fr': "Photo"},
+      "Video available": {'ar': "الفيديو متاح", 'sw': "Video inapatikana", 'fr': "Vidéo disponible"},
+      "Items:": {'ar': "المنتجات:", 'sw': "Bidhaa:", 'fr': "Articles :"},
+      "Payment:": {'ar': "الدفع:", 'sw': "Malipo:", 'fr': "Paiement :"},
+      "Reference:": {'ar': "المرجع:", 'sw': "Kumbukumbu:", 'fr': "Référence :"},
+      "Order:": {'ar': "الطلب:", 'sw': "Agizo:", 'fr': "Commande :"},
+      "Status:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "Statut :"},
+      "View my shop": {'ar': "عرض متجري", 'sw': "Tazama duka langu", 'fr': "Voir ma boutique"},
+      "View seller details": {'ar': "عرض تفاصيل البائع", 'sw': "Tazama maelezo ya muuzaji", 'fr': "Voir les détails du vendeur"},
+      "Open seller message inbox": {'ar': "فتح رسائل البائع", 'sw': "Fungua ujumbe wa muuzaji", 'fr': "Ouvrir la boîte de messages du vendeur"},
+      "Payment will be checked manually": {'ar': "سيتم التحقق من الدفع يدويًا", 'sw': "Malipo yatakaguliwa kwa mikono", 'fr': "Le paiement sera vérifié manuellement"},
+      "Notification details": {'ar': "تفاصيل الإشعار", 'sw': "Maelezo ya arifa", 'fr': "Détails de la notification"},
+      "Order details": {'ar': "تفاصيل الطلب", 'sw': "Maelezo ya agizo", 'fr': "Détails de la commande"},
+      "Items in this order": {'ar': "المنتجات في هذا الطلب", 'sw': "Bidhaa katika agizo hili", 'fr': "Articles de cette commande"},
+      "Item details are not available.": {'ar': "تفاصيل المنتج غير متاحة.", 'sw': "Maelezo ya bidhaa hayapatikani.", 'fr': "Les détails du produit ne sont pas disponibles."},
+      "Chat about this order": {'ar': "محادثة حول هذا الطلب", 'sw': "Zungumza kuhusu agizo hili", 'fr': "Discuter de cette commande"},
+      "Notifications": {'ar': "الإشعارات", 'sw': "Arifa", 'fr': "Notifications"},
+      "No notifications yet.": {'ar': "لا توجد إشعارات حتى الآن.", 'sw': "Bado hakuna arifa.", 'fr': "Aucune notification pour le moment."},
+      "Sign in to view your notifications.": {'ar': "سجّل الدخول لعرض إشعاراتك.", 'sw': "Ingia ili kuona arifa zako.", 'fr': "Connectez-vous pour voir vos notifications."},
+      "No linked order or product is available for this notification.": {'ar': "لا يوجد طلب أو منتج مرتبط بهذا الإشعار.", 'sw': "Hakuna agizo au bidhaa inayohusishwa na arifa hii.", 'fr': "Aucune commande ni aucun produit associé à cette notification."},
+      "Open notifications inbox": {'ar': "فتح صندوق الإشعارات", 'sw': "Fungua kikasha cha arifa", 'fr': "Ouvrir la boîte de réception des notifications"},
+      "Manage administrators & support team": {'ar': "إدارة المسؤولين وفريق الدعم", 'sw': "Simamia wasimamizi na timu ya usaidizi", 'fr': "Gérer les administrateurs et l’équipe d’assistance"},
+      "Customer complaints & suggestions": {'ar': "شكاوى العملاء واقتراحاتهم", 'sw': "Malalamiko na mapendekezo ya wateja", 'fr': "Réclamations et suggestions des clients"},
+      "Approve seller applications": {'ar': "الموافقة على طلبات البائعين", 'sw': "Idhinisha maombi ya wauzaji", 'fr': "Approuver les demandes des vendeurs"},
+      "Manage orders & sales": {'ar': "إدارة الطلبات والمبيعات", 'sw': "Simamia maagizo na mauzo", 'fr': "Gérer les commandes et les ventes"},
+      "Owner: approve 5% seller commission collection": {'ar': "المالك: اعتماد تحصيل عمولة البائع 5٪", 'sw': "Mmiliki: idhinisha ukusanyaji wa kamisheni ya 5%", 'fr': "Propriétaire : approuver l’encaissement de la commission vendeur de 5 %"},
+      "Owner: review Super Seller payments": {'ar': "المالك: مراجعة مدفوعات البائع المميز", 'sw': "Mmiliki: kagua malipo ya Super Seller", 'fr': "Propriétaire : vérifier les paiements Super Seller"},
+      "Everything you need,\nin one marketplace.": {'ar': "كل ما تحتاجه، في سوق واحد.", 'sw': "Kila unachohitaji, katika soko moja.", 'fr': "Tout ce dont vous avez besoin, sur une seule marketplace."},
+      "Shop local. Live better.": {'ar': "تسوّق محليًا. عش أفضل.", 'sw': "Nunua karibu. Ishi vizuri.", 'fr': "Achetez local. Vivez mieux."},
+      "Popular near you": {'ar': "الأكثر رواجًا بالقرب منك", 'sw': "Maarufu karibu nawe", 'fr': "Populaires près de chez vous"},
+      "Your cart": {'ar': "سلة مشترياتك", 'sw': "Kikapu chako", 'fr': "Votre panier"},
+      "Your cart is empty": {'ar': "سلة مشترياتك فارغة", 'sw': "Kikapu chako ni tupu", 'fr': "Votre panier est vide"},
+      "Subtotal": {'ar': "المجموع الفرعي", 'sw': "Jumla ndogo", 'fr': "Sous-total"},
+      "Continue to checkout": {'ar': "متابعة إتمام الشراء", 'sw': "Endelea kulipa", 'fr': "Continuer vers le paiement"},
+      "Checkout": {'ar': "إتمام الشراء", 'sw': "Malipo", 'fr': "Paiement"},
+      "Full name": {'ar': "الاسم الكامل", 'sw': "Jina kamili", 'fr': "Nom complet"},
+      "Enter your name": {'ar': "أدخل اسمك", 'sw': "Weka jina lako", 'fr': "Saisissez votre nom"},
+      "Phone number": {'ar': "رقم الهاتف", 'sw': "Nambari ya simu", 'fr': "Numéro de téléphone"},
+      "Enter a valid phone number": {'ar': "أدخل رقم هاتف صحيحًا", 'sw': "Weka nambari sahihi ya simu", 'fr': "Saisissez un numéro de téléphone valide"},
+      "Delivery option": {'ar': "خيار التوصيل", 'sw': "Chaguo la usafirishaji", 'fr': "Option de livraison"},
+      "Delivery to my address": {'ar': "التوصيل إلى عنواني", 'sw': "Niletee kwenye anwani yangu", 'fr': "Livrer à mon adresse"},
+      "Choose your region and district": {'ar': "اختر المنطقة والحي", 'sw': "Chagua mkoa na wilaya", 'fr': "Choisissez votre région et district"},
+      "Pickup from seller": {'ar': "الاستلام من البائع", 'sw': "Kuchukua kwa muuzaji", 'fr': "Retrait chez le vendeur"},
+      "I will collect the item myself": {'ar': "سأستلم المنتج بنفسي", 'sw': "Nitachukua bidhaa mwenyewe", 'fr': "Je récupérerai l’article moi-même"},
+      "Region (Mkoa)": {'ar': "المنطقة (Mkoa)", 'sw': "Mkoa", 'fr': "Région (Mkoa)"},
+      "District / Area (Wilaya)": {'ar': "المنطقة / الحي (Wilaya)", 'sw': "Wilaya / Eneo", 'fr': "District / Zone (Wilaya)"},
+      "Ward / Local area (Kata)": {'ar': "الحارة / المنطقة المحلية (Kata)", 'sw': "Kata / Eneo la karibu", 'fr': "Quartier / zone locale (Kata)"},
+      "Street, neighbourhood or landmark (optional)": {'ar': "الشارع أو الحي أو علامة مميزة (اختياري)", 'sw': "Mtaa, kitongoji au alama ya karibu (si lazima)", 'fr': "Rue, quartier ou repère (facultatif)"},
+      "House number, street or nearby landmark": {'ar': "رقم المنزل أو الشارع أو علامة قريبة", 'sw': "Namba ya nyumba, mtaa au alama ya karibu", 'fr': "Numéro, rue ou repère à proximité"},
+      "No delivery address is needed for pickup.": {'ar': "لا يلزم عنوان توصيل عند الاستلام.", 'sw': "Anwani ya usafirishaji haihitajiki kwa kuchukua mwenyewe.", 'fr': "Aucune adresse de livraison n’est nécessaire pour le retrait."},
+      "Payment method": {'ar': "طريقة الدفع", 'sw': "Njia ya malipo", 'fr': "Mode de paiement"},
+      "Cash on delivery": {'ar': "الدفع عند الاستلام", 'sw': "Lipa unapopokea", 'fr': "Paiement à la livraison"},
+      "Pay when you receive or collect your order.": {'ar': "ادفع عند استلام طلبك أو جمعه.", 'sw': "Lipa unapopokea au kuchukua agizo lako.", 'fr': "Payez à la réception ou au retrait de votre commande."},
+      "NMB Bank transfer": {'ar': "تحويل بنكي عبر NMB", 'sw': "Uhamisho wa benki ya NMB", 'fr': "Virement bancaire NMB"},
+      "Vodacom Lipa": {'ar': "Vodacom Lipa", 'sw': "Vodacom Lipa", 'fr': "Vodacom Lipa"},
+      "Mixx by Yas": {'ar': "Mixx by Yas", 'sw': "Mixx by Yas", 'fr': "Mixx by Yas"},
+      "Payment transaction reference (after payment)": {'ar': "مرجع المعاملة (بعد الدفع)", 'sw': "Namba ya kumbukumbu ya malipo", 'fr': "Référence de transaction (après paiement)"},
+      "Enter transaction ID / reference": {'ar': "أدخل رقم المعاملة أو المرجع", 'sw': "Weka kitambulisho au kumbukumbu ya muamala", 'fr': "Saisissez l’identifiant ou la référence de transaction"},
+      "Order confirmed": {'ar': "تم تأكيد الطلب", 'sw': "Agizo limethibitishwa", 'fr': "Commande confirmée"},
+      "Your order reference code is:": {'ar': "رمز مرجع طلبك هو:", 'sw': "Namba ya kumbukumbu ya agizo lako ni:", 'fr': "Le code de référence de votre commande est :"},
+      "One or more attached photos could not be uploaded.": {'ar': "تعذر رفع صورة أو أكثر من الصور المرفقة.", 'sw': "Picha moja au zaidi hazikuweza kupakiwa.", 'fr': "Une ou plusieurs photos jointes n’ont pas pu être envoyées."},
+      "No orders yet": {'ar': "لا توجد طلبات حتى الآن", 'sw': "Bado hakuna maagizo", 'fr': "Aucune commande pour le moment"},
+      "Super Seller is active": {'ar': "اشتراك Super Seller نشط", 'sw': "Super Seller iko hai", 'fr': "Super Seller est actif"},
+      "Join Super Seller": {'ar': "اشترك في Super Seller", 'sw': "Jiunge na Super Seller", 'fr': "Rejoindre Super Seller"},
+      "My seller commission": {'ar': "عمولتي كبائع", 'sw': "Kamisheni yangu ya muuzaji", 'fr': "Ma commission vendeur"},
+      "Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.": {'ar': "العمولة القياسية 5٪ من قيمة المنتج ولا تشمل التوصيل. يُعفى أعضاء Super Seller أثناء سريان اشتراكهم المعتمد. تُسجّل العمولة بعد اكتمال الطلب، وتُعكس للطلبات الملغاة أو المرتجعة أو المستردة.", 'sw': "Kamisheni ya kawaida ni 5% ya thamani ya bidhaa bila ada ya usafirishaji. Wanachama wa Super Seller hawalipi wakati uanachama wao ulioidhinishwa unaendelea. Kamisheni hurekodiwa baada ya agizo kukamilika; maagizo yaliyoghairiwa, kurejeshwa au kufidiwa hubatilishwa.", 'fr': "La commission standard est de 5 % de la valeur de l’article, hors livraison. Les membres Super Seller en sont exonérés pendant leur adhésion approuvée. La commission est enregistrée après exécution de la commande ; les commandes annulées, retournées ou remboursées sont contrepassées."},
+      "Close": {'ar': "إغلاق", 'sw': "Funga", 'fr': "Fermer"},
+      "Open customer complaints inbox": {'ar': "فتح صندوق شكاوى العملاء", 'sw': "Fungua kikasha cha malalamiko ya wateja", 'fr': "Ouvrir la boîte des réclamations clients"},
+      "Approve seller": {'ar': "الموافقة على البائع", 'sw': "Idhinisha muuzaji", 'fr': "Approuver le vendeur"},
+      "Review / reply": {'ar': "مراجعة / رد", 'sw': "Kagua / jibu", 'fr': "Examiner / répondre"},
+      "Update status": {'ar': "تحديث الحالة", 'sw': "Sasisha hali", 'fr': "Mettre à jour le statut"},
+      "Customer support": {'ar': "دعم العملاء", 'sw': "Usaidizi kwa wateja", 'fr': "Assistance client"},
+      "Administrator": {'ar': "مسؤول الإدارة", 'sw': "Msimamizi", 'fr': "Administrateur"},
+      "Save": {'ar': "حفظ", 'sw': "Hifadhi", 'fr': "Enregistrer"},
+      "Cancel": {'ar': "إلغاء", 'sw': "Ghairi", 'fr': "Annuler"},
+      "Send": {'ar': "إرسال", 'sw': "Tuma", 'fr': "Envoyer"},
+      "Rate this seller after purchase": {'ar': "قيّم هذا البائع بعد الشراء", 'sw': "Mpe muuzaji alama baada ya kununua", 'fr': "Évaluer ce vendeur après l’achat"},
+      "Chat with seller": {'ar': "محادثة البائع", 'sw': "Zungumza na muuzaji", 'fr': "Discuter avec le vendeur"},
+      "Add to cart": {'ar': "أضف إلى السلة", 'sw': "Ongeza kwenye kikapu", 'fr': "Ajouter au panier"},
+      "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic Tanzania':{'ar':'ألوان تنزانيا الكلاسيكية','sw':'Rangi za Tanzania','fr':'Tanzanie classique'},'Green & Blue':{'ar':'الأخضر والأزرق','sw':'Kijani na bluu','fr':'Vert et bleu'},'Soft Gradient':{'ar':'تدرج هادئ','sw':'Mchanganyiko laini','fr':'Dégradé doux'}
@@ -1455,26 +1621,26 @@ class _HomePageState extends State<HomePage> {
           label: Text(_unreadNotifications > 99 ? '99+' : '$_unreadNotifications'),
           child: const Icon(Icons.notifications_active_outlined),
         ),
-        label: const Text('Open notifications inbox'),
+        label: Text(tr('Open notifications inbox')),
       ),
       const SizedBox(height:10),
       if(role=='owner') ...[
-        FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:const Text('Manage administrators & support team')),
+        FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:Text(tr('Manage administrators & support team'))),
         const SizedBox(height:10),
       ],
       if(role=='owner'||role=='admin') ...[
-        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:const Text('Customer complaints & suggestions')),
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:Text(tr('Customer complaints & suggestions'))),
         const SizedBox(height:10),
-        FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:const Text('Approve seller applications')),
+        FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:Text(tr('Approve seller applications'))),
         const SizedBox(height:10),
-        FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:const Text('Manage orders & sales')),
+        FilledButton.icon(onPressed:_showAdminOrdersPanel,icon:const Icon(Icons.receipt_long),label:Text(tr('Manage orders & sales'))),
         const SizedBox(height:10),
-        if(role=='owner') OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:const Text('Owner: approve 5% seller commission collection')),
+        if(role=='owner') OutlinedButton.icon(onPressed:_showAdminCommissionPanel,icon:const Icon(Icons.account_balance_wallet),label:Text(tr('Owner: approve 5% seller commission collection'))),
         const SizedBox(height:8),
-        if(role=='owner') OutlinedButton.icon(onPressed:_showSuperSellerReviewPanel,icon:const Icon(Icons.workspace_premium),label:const Text('Owner: review Super Seller payments')),
+        if(role=='owner') OutlinedButton.icon(onPressed:_showSuperSellerReviewPanel,icon:const Icon(Icons.workspace_premium),label:Text(tr('Owner: review Super Seller payments'))),
       ],
       if(role=='support') ...[
-        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:const Text('Open customer complaints inbox')),
+        FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.support_agent),label:Text(tr('Open customer complaints inbox'))),
         const SizedBox(height:8),
         const Text('You can read reports, reply to customers, and update case status. Payment, order, seller approval, and team settings are not available to this role.',
           style:TextStyle(fontSize:13,color:Colors.black54)),
@@ -1689,7 +1855,7 @@ class _HomePageState extends State<HomePage> {
         if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
             onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name,languageCode:appLanguage))),
-            icon:const Icon(Icons.star_rate_outlined),label:const Text('Rate this seller after purchase'))),
+            icon:const Icon(Icons.star_rate_outlined),label:Text(tr('Rate this seller after purchase')))),
       ]);
     });
 
@@ -1711,7 +1877,7 @@ class _HomePageState extends State<HomePage> {
           ),
           Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
             decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
-            child:Text('Photo ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
+            child:Text('${tr('Photo')} ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
         ])),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
         Padding(padding:const EdgeInsets.only(top:8),child:Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.videocam,color:Colors.white,size:16),label:const Text('Video available',style:TextStyle(color:Colors.white)),backgroundColor:green))),
@@ -1720,20 +1886,20 @@ class _HomePageState extends State<HomePage> {
       Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${money(priceOf(p))} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),
-      Text('Category: ${p.category}'),
-      Text('Condition: ${p.condition ?? 'Not specified'}'),
+      Text('${tr('Category:')} ${p.category}'),
+      Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
       const SizedBox(height:14),
       _sellerRatingSection(p),
       const SizedBox(height:16),
-      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:const Text('SAFETY NOTICE: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           icon:const Icon(Icons.chat_bubble_outline),
-          label:const Text('Chat with seller'),
+          label:Text(tr('Chat with seller')),
           onPressed:(){
             Navigator.pop(ctx);
             Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
@@ -1741,7 +1907,7 @@ class _HomePageState extends State<HomePage> {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Added to cart')));},child:const Text('Add to cart')))
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Added to cart'))));},child:Text(tr('Add to cart'))))
     ])))));
 
   }
@@ -1750,16 +1916,16 @@ class _HomePageState extends State<HomePage> {
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
     _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
-    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
+    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('${formatTzs(priceOf(p))} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
   ]);
 
   Widget _cart() => Column(children:[
     _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
-    if(cart.isEmpty) const Expanded(child:Center(child:Text('Your cart is empty'))),
+    if(cart.isEmpty) Expanded(child:Center(child:Text(tr('Your cart is empty')))),
     if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
       leading:Text(p.emoji,style:const TextStyle(fontSize:30)),
       title:Text(p.name),
-      subtitle:Text('TZS ${p.price} each • Tap to view item and seller details'),
+      subtitle:Text('${formatTzs(priceOf(p))} each • Tap to view item and seller details'),
       onTap:()=>_details(p),
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
         IconButton(tooltip:'View item details',onPressed:()=>_details(p),icon:const Icon(Icons.info_outline,color:green)),
@@ -1769,7 +1935,7 @@ class _HomePageState extends State<HomePage> {
       ]))).toList())),
     if(cart.isNotEmpty) Padding(padding:const EdgeInsets.all(20),child:Column(children:[
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal',style:TextStyle(fontSize:16)),Text('TZS ${money(total)}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:green))]),
-      const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:_checkout,child:const Text('Continue to checkout')))
+      const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:_checkout,child:Text(tr('Continue to checkout'))))
     ]))
   ]);
 
@@ -1797,21 +1963,21 @@ class _HomePageState extends State<HomePage> {
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>AnimatedPadding(duration:const Duration(milliseconds:180),curve:Curves.easeOut,padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(key:const PageStorageKey('sokolink-checkout-scroll'),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
         const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
-        const SizedBox(height:16),TextFormField(controller:name,decoration:const InputDecoration(labelText:'Full name',border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?'Enter your name':null),
-        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:'Phone number',hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?'Enter a valid phone number':null),
+        const SizedBox(height:16),TextFormField(controller:name,decoration:InputDecoration(labelText:tr('Full name'),border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?tr('Enter your name'):null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
         const SizedBox(height:16),
         const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:const Text('Delivery to my address'),subtitle:const Text('Choose your region and district'),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pickup',groupValue:fulfillmentMethod,title:const Text('Pickup from seller'),subtitle:const Text('I will collect the item myself'),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:Text(tr('Delivery to my address')),subtitle:Text(tr('Choose your region and district')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pickup',groupValue:fulfillmentMethod,title:Text(tr('Pickup from seller')),subtitle:Text(tr('I will collect the item myself')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
         if(fulfillmentMethod=='delivery') ...[
           const SizedBox(height:8),
-          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:const InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedRegion=v??regions.first; selectedDistrict=regionDistricts[selectedRegion]!.first; selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first; });}),
+          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedRegion=v??regions.first; selectedDistrict=regionDistricts[selectedRegion]!.first; selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first; });}),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:const InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedDistrict=v??selectedDistrict; final wards=regionDistrictWards['$selectedRegion|$selectedDistrict']??[]; selectedWard=wards.isNotEmpty?wards.first:''; });}),
+          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedDistrict=v??selectedDistrict; final wards=regionDistrictWards['$selectedRegion|$selectedDistrict']??[]; selectedWard=wards.isNotEmpty?wards.first:''; });}),
           const SizedBox(height:12),
-          DropdownButtonFormField<String>(value:selectedWard.isEmpty?null:selectedWard,isExpanded:true,decoration:const InputDecoration(labelText:'Ward / Local area (Kata)'),items:(regionDistrictWards['$selectedRegion|$selectedDistrict']??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedWard=v??'')),
+          DropdownButtonFormField<String>(value:selectedWard.isEmpty?null:selectedWard,isExpanded:true,decoration:InputDecoration(labelText:'Ward / Local area (Kata)'),items:(regionDistrictWards['$selectedRegion|$selectedDistrict']??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedWard=v??'')),
           const SizedBox(height:12),
-          TextFormField(controller:address,maxLines:2,decoration:const InputDecoration(labelText:'Street, neighbourhood or landmark (optional)',hintText:'House number, street or nearby landmark')),
+          TextFormField(controller:address,maxLines:2,decoration:InputDecoration(labelText:tr('Street, neighbourhood or landmark (optional)'),hintText:tr('House number, street or nearby landmark'))),
         ] else
           const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
@@ -1819,13 +1985,13 @@ class _HomePageState extends State<HomePage> {
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:const Text('Cash on delivery'),subtitle:const Text('Pay when you receive or collect your order.'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:const Text('NMB Bank transfer'),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:const Text('Vodacom Lipa'),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:const Text('Mixx by Yas'),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:Text(tr('Cash on delivery')),subtitle:Text(tr('Pay when you receive or collect your order.')),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:Text(tr('NMB Bank transfer')),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:Text(tr('Vodacom Lipa')),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:Text(tr('Mixx by Yas')),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         if(paymentMethod!='cash_on_delivery') ...[
           const SizedBox(height:8),
-          TextFormField(controller:paymentReference,decoration:const InputDecoration(labelText:'Payment transaction reference (after payment)',hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          TextFormField(controller:paymentReference,decoration:InputDecoration(labelText:tr('Payment transaction reference (after payment)'),hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
         ],
         const SizedBox(height:12),
@@ -1833,7 +1999,7 @@ class _HomePageState extends State<HomePage> {
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
           onPressed:submittingOrder?null:(){
             if(!form.currentState!.validate())return;
-            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
+            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
@@ -1850,18 +2016,18 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
       setOrderBusy(false,'Order saved');
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Order saved on this phone only. Online service is not active yet.'))));
       return;
     }
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in from Account before placing an online order.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Sign in from Account before placing an online order.'))));
       return;
     }
     final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
     final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
     if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose products published in the online marketplace.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose products published in the online marketplace.'))));
       return;
     }
     try {
@@ -1930,17 +2096,17 @@ class _HomePageState extends State<HomePage> {
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('Order confirmed'),
+            title: Text(tr('Order confirmed')),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Your order reference code is:'),
+                Text(tr('Your order reference code is:')),
                 const SizedBox(height: 12),
                 SelectableText(orderNumber, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: green)),
                 if (!photosUploaded) ...[
                   const SizedBox(height: 12),
-                  const Text('One or more attached photos could not be uploaded.'),
+                  Text(tr('One or more attached photos could not be uploaded.')),
                 ],
               ],
             ),
@@ -1970,7 +2136,7 @@ class _HomePageState extends State<HomePage> {
 
       return Card(
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}))), child: Padding(
+        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}, translate: tr))), child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1984,7 +2150,7 @@ class _HomePageState extends State<HomePage> {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('TZS ${order.total} • Cash on delivery'),
+              Text('${formatTzs(order.total)} • Cash on delivery'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
@@ -2010,7 +2176,7 @@ class _HomePageState extends State<HomePage> {
                       builder: (_) => OrderChatPage(orderId: order.id!, orderNumber: order.number),
                     )),
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: const Text('Chat about this order'),
+                    label: Text(tr('Chat about this order')),
                   ),
                 ),
             ],
@@ -2037,8 +2203,8 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         if (orders.isEmpty)
-          const Expanded(
-            child: Center(child: Text('No orders yet')),
+          Expanded(
+            child: Center(child: Text(tr('No orders yet'))),
           )
         else
           Expanded(
@@ -2059,9 +2225,9 @@ class _HomePageState extends State<HomePage> {
       if (active != null) {
         if (!mounted) return;
         await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-          title: const Text('Super Seller is active'),
+          title: Text(tr('Super Seller is active')),
           content: Text('Your 5% commission waiver and featured placement are active until ${active['ends_at']}.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
         ));
         return;
       }
@@ -2082,14 +2248,14 @@ class _HomePageState extends State<HomePage> {
     bool busy = false;
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialog) => AlertDialog(
-        title: const Text('Join Super Seller'),
+        title: Text(tr('Join Super Seller')),
         content: Form(key: form, child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Your 5% platform commission is waived only after the company verifies and approves your payment.'),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
-              value: plan, decoration: const InputDecoration(labelText: 'Membership plan'),
+              value: plan, decoration: InputDecoration(labelText: 'Membership plan'),
               items: const [
                 DropdownMenuItem(value: 'super_6_months', child: Text('6 months • TZS 250,000')),
                 DropdownMenuItem(value: 'super_12_months', child: Text('12 months • TZS 400,000')),
@@ -2098,11 +2264,11 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              value: paymentMethod, decoration: const InputDecoration(labelText: 'Payment method'),
-              items: const [
+              value: paymentMethod, decoration: InputDecoration(labelText: 'Payment method'),
+              items: [
                 DropdownMenuItem(value: 'nmb_bank', child: Text('NMB Bank')),
-                DropdownMenuItem(value: 'vodacom_lipa', child: Text('Vodacom Lipa')),
-                DropdownMenuItem(value: 'mixx_by_yas', child: Text('Mixx by Yas')),
+                DropdownMenuItem(value: 'vodacom_lipa', child: Text(tr('Vodacom Lipa'))),
+                DropdownMenuItem(value: 'mixx_by_yas', child: Text(tr('Mixx by Yas'))),
               ],
               onChanged: busy ? null : (v) => setDialog(() => paymentMethod = v ?? 'nmb_bank'),
             ),
@@ -2111,12 +2277,12 @@ class _HomePageState extends State<HomePage> {
             if (paymentMethod == 'vodacom_lipa') const Text('Vodacom Lipa Business Number: 352261376 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
             if (paymentMethod == 'mixx_by_yas') const Text('Mixx by Yas Business Number: 178504977 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
             const SizedBox(height: 10),
-            TextFormField(controller: reference, decoration: const InputDecoration(labelText: 'Payment transaction reference'),
+            TextFormField(controller: reference, decoration: InputDecoration(labelText: 'Payment transaction reference'),
               validator: (v) => v == null || v.trim().length < 3 ? 'Enter the transaction reference after payment' : null),
           ],
         ))),
         actions: [
-          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(onPressed: busy ? null : () async {
             if (!form.currentState!.validate()) return;
             setDialog(() => busy = true);
@@ -2140,7 +2306,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showSuperSellerReviewPanel() async {
     if (!await _isCurrentUserOwner()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the company Owner can approve Super Seller payments.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Only the company Owner can approve Super Seller payments.'))));
       return;
     }
     if (!mounted) return;
@@ -2218,12 +2384,12 @@ class _HomePageState extends State<HomePage> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('My seller commission'),
+          title: Text(tr('My seller commission')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.'),
+              Text(tr('Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.')),
               const SizedBox(height: 16),
               Text('Payable: TZS ${money(payable)}', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 6),
@@ -2234,7 +2400,7 @@ class _HomePageState extends State<HomePage> {
               Text('Recorded order items: ${rows.length}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
             ],
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
         ),
       );
     } catch (e) {
@@ -2267,7 +2433,7 @@ class _HomePageState extends State<HomePage> {
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
           ]);
-          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('Seller commission ledger'))));
+          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger')))));
           return const SizedBox.shrink();
         },
       ),
@@ -2285,7 +2451,7 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
-      value:appLanguage,decoration:const InputDecoration(filled:true,fillColor:Colors.white,border:OutlineInputBorder()),
+      value:appLanguage,decoration:InputDecoration(filled:true,fillColor:Colors.white,border:OutlineInputBorder()),
       items:const [DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'sw',child:Text('Kiswahili')),DropdownMenuItem(value:'fr',child:Text('Français')),DropdownMenuItem(value:'ar',child:Text('العربية'))],
       onChanged:(v){if(v!=null)_setLanguage(v);}
     )),
@@ -2309,7 +2475,7 @@ class _HomePageState extends State<HomePage> {
               child: SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:_showAdminFeedbackPanel,
                 icon:const Icon(Icons.support_agent),
-                label:const Text('Support: customer complaints inbox'),
+                label:Text(tr('Support: customer complaints inbox')),
               )),
             )
           : const SizedBox.shrink(),
@@ -2341,7 +2507,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.icon(
                       onPressed: _showAdminFeedbackPanel,
                       icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: const Text('Admin: manage customer reports'),
+                      label: Text(tr('Admin: manage customer reports')),
                     ),
                   ),
                 ),
@@ -2352,7 +2518,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.icon(
                       onPressed: _showAdminSellerApplicationsPanel,
                       icon: const Icon(Icons.verified_user_outlined),
-                      label: const Text('Admin: approve seller applications'),
+                      label: Text(tr('Admin: approve seller applications')),
                     ),
                   ),
                 ),
@@ -2363,7 +2529,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.tonalIcon(
                       onPressed: _showAdminOrdersPanel,
                       icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Admin: manage orders & sales'),
+                      label: Text(tr('Admin: manage orders & sales')),
                     ),
                   ),
                 ),
@@ -2469,27 +2635,27 @@ class _HomePageState extends State<HomePage> {
                 },
               ),
               const SizedBox(height:12),
-              TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Team member login email')),
+              TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:InputDecoration(labelText:'Team member login email')),
               const SizedBox(height:8),
-              DropdownButtonFormField<String>(value:role,decoration:const InputDecoration(labelText:'Role'),items:const [
-                DropdownMenuItem(value:'support',child:Text('Customer support')),
-                DropdownMenuItem(value:'admin',child:Text('Administrator')),
-                DropdownMenuItem(value:'customer',child:Text('Remove staff access')),
+              DropdownButtonFormField<String>(value:role,decoration:InputDecoration(labelText:'Role'),items:[
+                DropdownMenuItem(value:'support',child:Text(tr('Customer support'))),
+                DropdownMenuItem(value:'admin',child:Text(tr('Administrator'))),
+                DropdownMenuItem(value:'customer',child:Text(tr('Remove staff access'))),
               ],onChanged:(v)=>setSheet(()=>role=v??'support')),
               const SizedBox(height:12),
               SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:() async {
                   final address=email.text.trim();
-                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid account email.'))); return; }
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Enter a valid account email.')))); return; }
                   try {
                     await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
                     if(sheetContext.mounted) Navigator.pop(sheetContext);
-                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Team permissions updated.')));
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Team permissions updated.'))));
                   } catch(e) {
                     if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
                   }
                 },
-                icon:const Icon(Icons.shield_outlined),label:const Text('Save team permissions'),
+                icon:const Icon(Icons.shield_outlined),label:Text(tr('Save team permissions')),
               )),
               const SizedBox(height:6),
               const Text('Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.',style:TextStyle(fontSize:11,color:Colors.black54)),
@@ -2503,7 +2669,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showAdminCommissionPanel() async {
     if (!await _isCurrentUserOwner()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only the company Owner can approve financial collection.')),
+        SnackBar(content: Text(tr('Only the company Owner can approve financial collection.'))),
       );
       return;
     }
@@ -2592,13 +2758,13 @@ class _HomePageState extends State<HomePage> {
                                                   content: TextField(
                                                     controller: reference,
                                                     autofocus: true,
-                                                    decoration: const InputDecoration(
+                                                    decoration: InputDecoration(
                                                       labelText: 'Receipt / transfer reference',
                                                       hintText: 'Required',
                                                     ),
                                                   ),
                                                   actions: [
-                                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
                                                     FilledButton(
                                                       onPressed: () {
                                                         final value = reference.text.trim();
@@ -2815,7 +2981,7 @@ class _HomePageState extends State<HomePage> {
                                                 title: const Text('Update order status'),
                                                 content: DropdownButtonFormField<String>(
                                                   value: nextStatus,
-                                                  decoration: const InputDecoration(labelText: 'New status'),
+                                                  decoration: InputDecoration(labelText: 'New status'),
                                                   items: [
                                                     if (status == 'awaiting_payment')
                                                       const DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
@@ -2831,8 +2997,8 @@ class _HomePageState extends State<HomePage> {
                                                   onChanged: (value) => setDialog(() => nextStatus = value ?? status),
                                                 ),
                                                 actions: [
-                                                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, nextStatus), child: const Text('Save')),
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
+                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, nextStatus), child: Text(tr('Save'))),
                                                 ],
                                               ),
                                             ),
@@ -2855,7 +3021,7 @@ class _HomePageState extends State<HomePage> {
                                           }
                                         },
                                         icon: const Icon(Icons.edit_outlined),
-                                        label: const Text('Update status'),
+                                        label: Text(tr('Update status')),
                                       ),
                                     ),
                                   ],
@@ -2970,7 +3136,7 @@ class _HomePageState extends State<HomePage> {
                                                     children: [
                                                       DropdownButtonFormField<String>(
                                                         value: nextStatus,
-                                                        decoration: const InputDecoration(labelText: 'Status'),
+                                                        decoration: InputDecoration(labelText: 'Status'),
                                                         items: const [
                                                           DropdownMenuItem(value: 'received', child: Text('Received')),
                                                           DropdownMenuItem(value: 'under_review', child: Text('Under review')),
@@ -2984,13 +3150,13 @@ class _HomePageState extends State<HomePage> {
                                                       TextFormField(
                                                         controller: reply,
                                                         maxLines: 4,
-                                                        decoration: const InputDecoration(labelText: 'Reply to customer'),
+                                                        decoration: InputDecoration(labelText: 'Reply to customer'),
                                                       ),
                                                     ],
                                                   ),
                                                 ),
                                                 actions: [
-                                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Cancel'))),
                                                   FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save update')),
                                                 ],
                                               ),
@@ -3021,7 +3187,7 @@ class _HomePageState extends State<HomePage> {
                                           }
                                         },
                                         icon: const Icon(Icons.edit_outlined),
-                                        label: const Text('Review / reply'),
+                                        label: Text(tr('Review / reply')),
                                       ),
                                     ),
                                   ],
@@ -3057,7 +3223,7 @@ class _HomePageState extends State<HomePage> {
       content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         DropdownButtonFormField<String>(
           value: kind,
-          decoration: const InputDecoration(labelText: 'Report type'),
+          decoration: InputDecoration(labelText: 'Report type'),
           items: const [
             DropdownMenuItem(value: 'complaint', child: Text('Complaint / شكوى')),
             DropdownMenuItem(value: 'suggestion', child: Text('Suggestion / اقتراح')),
@@ -3066,11 +3232,11 @@ class _HomePageState extends State<HomePage> {
           ],
           onChanged: (v) => setDialog(() => kind = v ?? 'complaint'),
         ),
-        TextFormField(controller: subject, decoration: const InputDecoration(labelText: 'Subject / عنوان البلاغ'), validator: (v) => v == null || v.trim().isEmpty ? 'Please enter a subject' : null),
-        TextFormField(controller: details, maxLines: 5, decoration: const InputDecoration(labelText: 'Details / التفاصيل'), validator: (v) => v == null || v.trim().length < 10 ? 'Please add more details (at least 10 characters)' : null),
+        TextFormField(controller: subject, decoration: InputDecoration(labelText: 'Subject / عنوان البلاغ'), validator: (v) => v == null || v.trim().isEmpty ? 'Please enter a subject' : null),
+        TextFormField(controller: details, maxLines: 5, decoration: InputDecoration(labelText: 'Details / التفاصيل'), validator: (v) => v == null || v.trim().length < 10 ? 'Please add more details (at least 10 characters)' : null),
       ]))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
         FilledButton.icon(onPressed: () async {
           if (!form.currentState!.validate()) return;
           try {
@@ -3086,7 +3252,7 @@ class _HomePageState extends State<HomePage> {
           } catch (e) {
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not submit. Please try again after the feedback database update is applied.')));
           }
-        }, icon: const Icon(Icons.send), label: const Text('Send')),
+        }, icon: const Icon(Icons.send), label: Text(tr('Send'))),
       ],
     )));
   }
@@ -3107,7 +3273,7 @@ class _HomePageState extends State<HomePage> {
             future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false).limit(50),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError) return const Center(child: Text('Could not load history. Apply the feedback database update and try again.'));
+              if (snapshot.hasError) return Center(child: Text(tr('Could not load history. Apply the feedback database update and try again.')));
               final rows = snapshot.data ?? [];
               if (rows.isEmpty) return const Center(child: Text('No reports or suggestions yet.'));
               return ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
@@ -3232,7 +3398,7 @@ class _HomePageState extends State<HomePage> {
                                       }
                                     },
                                     icon: const Icon(Icons.check_circle_outline),
-                                    label: const Text('Approve seller'),
+                                    label: Text(tr('Approve seller')),
                                   )),
                                 ]),
                               ],
@@ -3268,13 +3434,13 @@ class _HomePageState extends State<HomePage> {
         children: [
           const Text('Send your details. The SokoLink team will review your request before seller access is granted.'),
           const SizedBox(height: 12),
-          TextFormField(controller: business, decoration: const InputDecoration(labelText: 'Name / business name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your name or business name' : null),
-          TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone'), validator: (v) => v == null || v.trim().length < 8 ? 'Enter a valid phone number' : null),
-          TextFormField(controller: area, decoration: const InputDecoration(labelText: 'City / area'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your area' : null),
+          TextFormField(controller: business, decoration: InputDecoration(labelText: 'Name / business name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your name or business name' : null),
+          TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Contact phone'), validator: (v) => v == null || v.trim().length < 8 ? 'Enter a valid phone number' : null),
+          TextFormField(controller: area, decoration: InputDecoration(labelText: 'City / area'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your area' : null),
         ],
       ))),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
         FilledButton(onPressed: () async {
           if (!form.currentState!.validate()) return;
           try {
@@ -3335,7 +3501,7 @@ class _HomePageState extends State<HomePage> {
     await showDialog(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('SokoLink connection test'),
       content:SingleChildScrollView(child:SelectableText(results.join('\n\n'))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))],
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))],
     ));
   }
 
@@ -3348,13 +3514,13 @@ class _HomePageState extends State<HomePage> {
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
       content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:const InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
+        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
         const SizedBox(height:12),
-        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:const InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
+        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
         const SizedBox(height:10),
         TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoLink? Create an account'))
       ])),
-      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:busy?null:() async {
+      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:busy?null:() async {
         if(!form.currentState!.validate()) return;
         setDialog(()=>busy=true);
         try {
@@ -3399,14 +3565,14 @@ class _HomePageState extends State<HomePage> {
         if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:()=>setDialog(()=>photos.removeAt(i)),child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
-        TextFormField(controller:name,enabled:!publishing,decoration:const InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
-        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:const InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
-        DropdownButtonFormField<String>(value:location,decoration:const InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
-        TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
-        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:const InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
-        DropdownButtonFormField<String>(value:category,decoration:const InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
+        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
+        TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
+        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
+        DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
       ]))),
-      actions:[TextButton(onPressed:publishing?null:()=>Navigator.pop(ctx),child:const Text('Cancel')),FilledButton(onPressed:publishing?null:() async {
+      actions:[TextButton(onPressed:publishing?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
         final amount=int.parse(price.text.replaceAll(',','').trim());
