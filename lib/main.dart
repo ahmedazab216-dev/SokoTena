@@ -767,6 +767,7 @@ class _HomePageState extends State<HomePage> {
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _notificationAuthSubscription;
   StreamSubscription<String>? _fcmTokenSubscription;
+  StreamSubscription<RemoteMessage>? _fcmOpenedSubscription;
 
   Future<void> _registerFcmToken() async {
     if (!fcmEnabled || !supabaseReady || !Platform.isAndroid) return;
@@ -998,7 +999,36 @@ class _HomePageState extends State<HomePage> {
         } catch (error) {
           debugPrint('SokoLink FCM token refresh listener unavailable: $error');
         }
+        _fcmOpenedSubscription = FirebaseMessaging.onMessageOpenedApp.listen(_handleRemoteNotificationTap);
+        FirebaseMessaging.instance.getInitialMessage().then((message) {
+          if (message != null) _handleRemoteNotificationTap(message);
+        });
       }
+    }
+  }
+
+  Future<void> _handleRemoteNotificationTap(RemoteMessage message) async {
+    if (!supabaseReady) return;
+    final notificationId = message.data['notification_id']?.toString();
+    final user = Supabase.instance.client.auth.currentUser;
+    if (notificationId == null || notificationId.isEmpty || user == null) return;
+    try {
+      final raw = await Supabase.instance.client
+          .from('user_notifications')
+          .select('id,notification_type,title,body,data,created_at,read_at')
+          .eq('id', notificationId)
+          .eq('recipient_id', user.id)
+          .maybeSingle();
+      if (raw == null || !mounted) return;
+      final row = Map<String, dynamic>.from(raw);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => NotificationDetailsPage(
+          notification: row,
+          onOpenRelated: () => _openNotificationTarget(row),
+        ),
+      ));
+    } catch (error) {
+      debugPrint('SokoLink push notification tap could not be opened: $error');
     }
   }
 
@@ -1012,6 +1042,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
+    _fcmOpenedSubscription?.cancel();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
