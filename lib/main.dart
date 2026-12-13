@@ -1602,10 +1602,15 @@ class _HomePageState extends State<HomePage> {
     _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(cart.isEmpty) const Expanded(child:Center(child:Text('Your cart is empty'))),
     if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
-      leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('TZS ${p.price} each'),
+      leading:Text(p.emoji,style:const TextStyle(fontSize:30)),
+      title:Text(p.name),
+      subtitle:Text('TZS ${p.price} each • Tap to view item and seller details'),
+      onTap:()=>_details(p),
       trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-        IconButton(onPressed:()=>changeQty(p,-1),icon:const Icon(Icons.remove_circle_outline)),
-        Text('${cart[p.id]}'),IconButton(onPressed:()=>changeQty(p,1),icon:const Icon(Icons.add_circle_outline,color:green))
+        IconButton(tooltip:'View item details',onPressed:()=>_details(p),icon:const Icon(Icons.info_outline,color:green)),
+        IconButton(tooltip:'Decrease quantity',onPressed:()=>changeQty(p,-1),icon:const Icon(Icons.remove_circle_outline)),
+        Text('${cart[p.id]}'),
+        IconButton(tooltip:'Increase quantity',onPressed:()=>changeQty(p,1),icon:const Icon(Icons.add_circle_outline,color:green))
       ]))).toList())),
     if(cart.isNotEmpty) Padding(padding:const EdgeInsets.all(20),child:Column(children:[
       Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal',style:TextStyle(fontSize:16)),Text('TZS ${money(total)}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:green))]),
