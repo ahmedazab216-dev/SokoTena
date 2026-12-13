@@ -134,7 +134,7 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
   TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
     final digits=newValue.text.replaceAll(RegExp(r'[^0-9]'),'');
     if(digits.isEmpty) return const TextEditingValue(text:'');
-    final formatted=digits.replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>',');
+    final formatted=digits.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'),(m)=>',');
     return TextEditingValue(text:formatted,selection:TextSelection.collapsed(offset:formatted.length));
   }
 }
@@ -1660,7 +1660,8 @@ class _HomePageState extends State<HomePage> {
     final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
     final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
     final photoCount=local.length+remote.length;
-    var currentPhotoIndex=0;\n    showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+    var currentPhotoIndex=0;
+    showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
       builder:(ctx)=>StatefulBuilder(builder:(ctx,setSheet)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
       if(photoCount>0)
         SizedBox(height:230,child:Stack(children:[
