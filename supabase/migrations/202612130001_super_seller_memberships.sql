@@ -30,6 +30,12 @@ create table if not exists public.super_seller_memberships (
 create index if not exists super_seller_memberships_seller_status_end_idx
   on public.super_seller_memberships (seller_id, status, ends_at desc);
 
+create unique index if not exists super_seller_memberships_one_pending_per_seller_idx
+  on public.super_seller_memberships (seller_id) where status = 'pending_review';
+
+create unique index if not exists super_seller_memberships_payment_reference_unique_idx
+  on public.super_seller_memberships (payment_method, payment_reference);
+
 alter table public.super_seller_memberships enable row level security;
 
 drop policy if exists "Sellers read own Super Seller memberships" on public.super_seller_memberships;
