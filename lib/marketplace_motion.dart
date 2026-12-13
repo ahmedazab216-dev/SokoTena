@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 
-const _marketInk = Color(0xFF102544);
-const _marketBlue = Color(0xFF1769E0);
-const _marketSky = Color(0xFF0EA5E9);
-const _marketGold = Color(0xFFF2C66D);
+const _blue = Color(0xFF1769E0);
+const _sky = Color(0xFF0EA5E9);
+const _ink = Color(0xFF102544);
+const _gold = Color(0xFFF2C66D);
 
 class AnimatedMarketBackdrop extends StatefulWidget {
   final int style;
@@ -13,94 +15,150 @@ class AnimatedMarketBackdrop extends StatefulWidget {
   @override State<AnimatedMarketBackdrop> createState() => _AnimatedMarketBackdropState();
 }
 class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  @override void initState() { super.initState(); _controller = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat(); }
-  @override void dispose() { _controller.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _controller,
-    builder: (_, __) => CustomPaint(painter: _MarketBackdropPainter(_controller.value, widget.style), child: const SizedBox.expand()),
-  );
+  late final AnimationController c;
+  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 11))..repeat(); }
+  @override void dispose() { c.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
+    animation: c, builder: (_, __) => CustomPaint(painter: _BackdropPainter(c.value, widget.style), child: const SizedBox.expand())));
 }
-class _MarketBackdropPainter extends CustomPainter {
+class _BackdropPainter extends CustomPainter {
   final double t; final int style;
-  const _MarketBackdropPainter(this.t, this.style);
+  const _BackdropPainter(this.t, this.style);
   @override void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFFF4F8FF), Color(0xFFF9FCFF), Color(0xFFEEF7FF)]).createShader(rect));
-    final phase = t * math.pi * 2;
-    canvas.drawCircle(Offset(size.width * (.96 + .025 * math.sin(phase)), size.height * (.10 + .025 * math.cos(phase))),
-      size.width * .43, Paint()..color = (style == 1 ? const Color(0xFF16A36A) : _marketBlue).withOpacity(.055));
-    canvas.drawCircle(Offset(size.width * (.02 + .02 * math.cos(phase * .7)), size.height * (.88 + .025 * math.sin(phase * .7))),
-      size.width * .37, Paint()..color = _marketSky.withOpacity(.055));
-    final ribbon = Path()..moveTo(size.width * (.72 + .018 * math.sin(phase)), 0)..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height * .17)..lineTo(size.width * (.81 + .018 * math.sin(phase)), size.height * .24)..close();
-    canvas.drawPath(ribbon, Paint()..color = _marketBlue.withOpacity(.035));
-    final gold = Path()..moveTo(size.width * (.79 + .018 * math.sin(phase)), 0)..lineTo(size.width * (.85 + .018 * math.sin(phase)), 0)
-      ..lineTo(size.width * .92, size.height * .19)..lineTo(size.width * .87, size.height * .21)..close();
-    canvas.drawPath(gold, Paint()..color = _marketGold.withOpacity(.10));
+    final r = Offset.zero & size;
+    canvas.drawRect(r, Paint()..shader = const LinearGradient(colors: [Color(0xFFEAF3FF), Color(0xFFF8FBFF), Color(0xFFE8F7F4)]).createShader(r));
+    final a = t * math.pi * 2, d = math.sin(a), e = math.cos(a * .72);
+    canvas.drawCircle(Offset(size.width * (.98 - .12 * d), size.height * (.13 + .035 * e)), size.width * .46,
+      Paint()..color = (style == 1 ? const Color(0xFF16A36A) : _blue).withOpacity(.12));
+    canvas.drawCircle(Offset(size.width * (.02 + .13 * e), size.height * (.83 - .045 * d)), size.width * .39,
+      Paint()..color = _sky.withOpacity(.13));
+    final x = .62 + .12 * d;
+    final ribbon = Path()..moveTo(size.width*x,0)..lineTo(size.width,0)..lineTo(size.width,size.height*(.24+.035*e))..lineTo(size.width*(x+.16),size.height*(.31+.035*e))..close();
+    canvas.drawPath(ribbon, Paint()..color = _blue.withOpacity(.12));
+    final stripe = Path()..moveTo(size.width*(x+.02),0)..lineTo(size.width*(x+.085),0)..lineTo(size.width*(x+.25),size.height*.27)..lineTo(size.width*(x+.19),size.height*.29)..close();
+    canvas.drawPath(stripe, Paint()..color = _gold.withOpacity(.24));
+    for (var i=0;i<8;i++) {
+      final px=size.width*(.08+.84*((i*.173+t*(.10+i*.006))%1));
+      final py=size.height*(.16+.72*((.13+i*.119+t*(.075+i*.004))%1));
+      final radius=5.0+(i%3)*4.0;
+      canvas.drawCircle(Offset(px,py),radius,Paint()..color=(i.isEven?_blue:const Color(0xFF16A36A)).withOpacity(.22));
+      canvas.drawCircle(Offset(px,py),radius+4,Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=_blue.withOpacity(.13));
+    }
+    final wave=Path()..moveTo(0,size.height*(.36+.025*d))..cubicTo(size.width*.28,size.height*(.29-.04*e),size.width*.62,size.height*(.44+.04*d),size.width,size.height*(.34-.02*e));
+    canvas.drawPath(wave,Paint()..color=_blue.withOpacity(.10)..style=PaintingStyle.stroke..strokeWidth=2);
   }
-  @override bool shouldRepaint(covariant _MarketBackdropPainter old) => old.t != t || old.style != style;
+  @override bool shouldRepaint(covariant _BackdropPainter old)=>old.t!=t||old.style!=style;
 }
 
 class MarketplacePromoBanner extends StatefulWidget {
   final String language; final VoidCallback onTap;
-  const MarketplacePromoBanner({super.key, required this.language, required this.onTap});
-  @override State<MarketplacePromoBanner> createState() => _MarketplacePromoBannerState();
+  const MarketplacePromoBanner({super.key,required this.language,required this.onTap});
+  @override State<MarketplacePromoBanner> createState()=>_MarketplacePromoBannerState();
 }
 class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> {
-  int _index = 0; late final Timer _timer;
-  static const _messages = <String, List<List<String>>>{
-    'en': [
-      ['SELL MORE WITH SOKOLINK', 'Reach more local customers. Put your products in front of Tanzania.', 'Explore seller tools'],
-      ['MAKE YOUR LISTING STAND OUT', 'Promote your products and help shoppers discover your shop.', 'Discover Super Seller'],
-      ['YOUR FIRST 5 LISTINGS ARE FREE', 'Start selling today. Add your products and grow your business.', 'Start selling'],
-    ],
-    'sw': [
-      ['UZA ZAIDI NA SOKOLINK', 'Fikia wateja wengi zaidi nchini Tanzania.', 'Tazama huduma za wauzaji'],
-      ['ANGAZISHA TANGAZO LAKO', 'Tangaza bidhaa zako ili wanunuzi wazione kwa urahisi.', 'Jua kuhusu Super Seller'],
-      ['MATANGAZO 5 YA KWANZA NI BURE', 'Anza kuuza leo na kukuza biashara yako.', 'Anza kuuza'],
-    ],
-    'ar': [
-      ['بِع أكثر مع SokoLink', 'اعرض منتجاتك أمام عدد أكبر من العملاء في تنزانيا.', 'اكتشف أدوات البائع'],
-      ['اجعل إعلانك أكثر ظهوراً', 'روّج لمنتجاتك وساعد المشترين في العثور على متجرك.', 'اكتشف Super Seller'],
-      ['أول 5 إعلانات مجانية', 'ابدأ البيع اليوم وأضف منتجاتك ونمّ تجارتك.', 'ابدأ البيع'],
-    ],
-    'fr': [
-      ['VENDEZ PLUS AVEC SOKOLINK', 'Touchez davantage de clients en Tanzanie.', 'Découvrir les outils vendeur'],
-      ['METTEZ VOTRE ANNONCE EN AVANT', 'Faites découvrir vos produits et votre boutique.', 'Découvrir Super Seller'],
-      ['VOS 5 PREMIÈRES ANNONCES SONT GRATUITES', 'Commencez à vendre et développez votre activité.', 'Commencer à vendre'],
-    ],
+  int index=0; late final Timer timer;
+  static const messages=<String,List<List<String>>>{
+    'en':[
+      ['WELCOME TO SOKOLINK','Buy and sell locally in Tanzania. Join free and discover great deals.','Create your account'],
+      ['SELLER PACKAGES','Unlock Super Seller visibility, featured listings and more customer reach.','View seller plans'],
+      ['SUPER SELLER BOOST','Feature your best ads so more shoppers notice your products.','Promote your products'],
+      ['YOUR FIRST 5 LISTINGS ARE FREE','Start selling today. No listing fee for your first five ads.','Start selling']],
+    'sw':[
+      ['KARIBU SOKOLINK','Nunua na uza karibu nawe Tanzania. Jiunge bure na ugundue ofa.','Fungua akaunti'],
+      ['VIFURUSHI VYA WAUZAJI','Pata mwonekano zaidi kwa Super Seller na matangazo yaliyoangaziwa.','Tazama vifurushi'],
+      ['ANGAZISHA TANGAZO LAKO','Angazia bidhaa zako ili wanunuzi wengi zaidi wazione.','Tangaza bidhaa'],
+      ['MATANGAZO 5 YA KWANZA BURE','Anza kuuza leo bila ada ya matangazo yako matano ya kwanza.','Anza kuuza']],
+    'ar':[
+      ['مرحباً بك في SokoLink','اشترِ وبِع بالقرب منك في تنزانيا. سجّل مجاناً واكتشف العروض.','أنشئ حسابك'],
+      ['باقات البائعين','احصل على ظهور أكبر مع Super Seller والإعلانات المميزة.','شاهد باقات البائعين'],
+      ['روّج لمنتجاتك','اجعل أفضل إعلاناتك مميزة ليشاهدها عدد أكبر من المشترين.','روّج الآن'],
+      ['أول 5 إعلانات مجانية','ابدأ البيع اليوم دون رسوم على أول خمسة إعلانات.','ابدأ البيع']],
+    'fr':[
+      ['BIENVENUE SUR SOKOLINK','Achetez et vendez près de chez vous en Tanzanie. Inscription gratuite.','Créer un compte'],
+      ['OFFRES POUR VENDEURS','Gagnez en visibilité avec Super Seller et les annonces à la une.','Voir les forfaits'],
+      ['BOOSTEZ VOS ANNONCES','Mettez vos meilleurs produits en avant auprès des acheteurs.','Promouvoir mes produits'],
+      ['5 PREMIÈRES ANNONCES GRATUITES','Commencez à vendre sans frais pour vos cinq premières annonces.','Commencer à vendre']]
   };
-  @override void initState() { super.initState(); _timer = Timer.periodic(const Duration(seconds: 5), (_) { if (mounted) setState(() => _index = (_index + 1) % 3); }); }
-  @override void dispose() { _timer.cancel(); super.dispose(); }
-  @override Widget build(BuildContext context) {
-    final messages = _messages[widget.language] ?? _messages['en']!;
-    final item = messages[_index];
-    return Padding(padding: const EdgeInsets.fromLTRB(20, 4, 20, 14), child: Material(color: Colors.transparent,
-      child: InkWell(onTap: widget.onTap, borderRadius: BorderRadius.circular(22),
-        child: AnimatedContainer(duration: const Duration(milliseconds: 650), padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(begin: Alignment(-1 + .35 * math.sin(_index * 2.1), -1), end: Alignment(1, 1),
-              colors: const [Color(0xFF102C59), _marketBlue, _marketSky]),
-            borderRadius: BorderRadius.circular(22), border: Border.all(color: _marketGold.withOpacity(.72), width: 1.1),
-            boxShadow: [BoxShadow(color: _marketInk.withOpacity(.12), blurRadius: 14, offset: const Offset(0, 6))]),
-          child: Row(children: [
-            Expanded(child: AnimatedSwitcher(duration: const Duration(milliseconds: 450),
-              transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
-                child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .12), end: Offset.zero).animate(animation), child: child)),
-              child: Column(key: ValueKey('$_index-${widget.language}'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item[0], style: const TextStyle(color: Color(0xFFFFE5A3), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6)),
-                const SizedBox(height: 8),
-                Text(item[1], style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
-                const SizedBox(height: 12),
-                Row(mainAxisSize: MainAxisSize.min, children: [Text(item[2], style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-                  const SizedBox(width: 5), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15)]),
-              ]))),
-            const SizedBox(width: 8), const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFE5A3), size: 48),
-          ]),
-        ),
-      ),
-    ));
+  @override void initState(){super.initState();timer=Timer.periodic(const Duration(seconds:4),(_){if(mounted)setState(()=>index=(index+1)%4);});}
+  @override void dispose(){timer.cancel();super.dispose();}
+  @override Widget build(BuildContext context){
+    final item=(messages[widget.language]??messages['en']!)[index];
+    return Padding(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Material(color:Colors.transparent,
+      child:InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(22),child:AnimatedContainer(duration:const Duration(milliseconds:550),
+        padding:const EdgeInsets.all(18),decoration:BoxDecoration(
+          gradient:LinearGradient(begin:Alignment(-1+.35*math.sin(index*2.1),-1),end:Alignment.bottomRight,colors:const [Color(0xFF102C59),_blue,_sky]),
+          borderRadius:BorderRadius.circular(22),border:Border.all(color:_gold.withOpacity(.9),width:1.4),
+          boxShadow:[BoxShadow(color:_ink.withOpacity(.22),blurRadius:18,offset:const Offset(0,7))]),
+        child:Row(children:[Expanded(child:AnimatedSwitcher(duration:const Duration(milliseconds:420),
+          transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.14),end:Offset.zero).animate(animation),child:child)),
+          child:Column(key:ValueKey(index.toString()+widget.language),crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(item[0],style:const TextStyle(color:Color(0xFFFFE5A3),fontSize:11,fontWeight:FontWeight.w900,letterSpacing:.7)),
+            const SizedBox(height:8),Text(item[1],style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w800,height:1.25)),
+            const SizedBox(height:13),Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+              decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(20)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[Text(item[2],style:const TextStyle(color:_ink,fontSize:11,fontWeight:FontWeight.w900)),const SizedBox(width:6),const Icon(Icons.arrow_forward_rounded,color:_ink,size:15)]))
+          ]))),const SizedBox(width:8),const Icon(Icons.storefront_rounded,color:Color(0xFFFFE5A3),size:48)]))))));
   }
+}
+
+class MarketplaceMediaItem {
+  final String name,price; final List<String> imagePaths,imageUrls; final String? videoUrl;
+  const MarketplaceMediaItem({required this.name,required this.price,this.imagePaths=const [],this.imageUrls=const [],this.videoUrl});
+}
+class MarketplaceMediaShowcase extends StatefulWidget {
+  final List<MarketplaceMediaItem> items; final VoidCallback onTap;
+  const MarketplaceMediaShowcase({super.key,required this.items,required this.onTap});
+  @override State<MarketplaceMediaShowcase> createState()=>_MarketplaceMediaShowcaseState();
+}
+class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
+  int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video;
+  @override void initState(){
+    super.initState();
+    itemTimer=Timer.periodic(const Duration(seconds:6),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
+    photoTimer=Timer.periodic(const Duration(milliseconds:2400),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
+    prepareVideo();
+  }
+  List<String> get photos {if(widget.items.isEmpty)return const [];final p=widget.items[itemIndex];return [...p.imagePaths,...p.imageUrls];}
+  Future<void> prepareVideo() async {
+    final url=widget.items.isEmpty?null:widget.items[itemIndex].videoUrl;
+    final old=video;video=null;await old?.dispose();
+    if(url==null||url.isEmpty||!mounted){if(mounted)setState((){});return;}
+    final c=VideoPlayerController.networkUrl(Uri.parse(url));video=c;
+    try{await c.initialize();await c.setLooping(true);await c.setVolume(0);if(mounted&&identical(video,c)){await c.play();setState((){});}else{await c.dispose();}}
+    catch(_){if(identical(video,c))video=null;await c.dispose();if(mounted)setState((){});}
+  }
+  @override void didUpdateWidget(covariant MarketplaceMediaShowcase oldWidget){super.didUpdateWidget(oldWidget);if(widget.items.length!=oldWidget.items.length){itemIndex=0;photoIndex=0;prepareVideo();}}
+  @override void dispose(){itemTimer?.cancel();photoTimer?.cancel();video?.dispose();super.dispose();}
+  Widget media(){
+    if(video!=null&&video!.value.isInitialized&&video!.value.isPlaying)return FittedBox(fit:BoxFit.cover,child:SizedBox(width:video!.value.size.width,height:video!.value.size.height,child:VideoPlayer(video!)));
+    if(photos.isEmpty)return const Center(child:Icon(Icons.storefront_rounded,color:Colors.white70,size:66));
+    final path=photos[photoIndex.clamp(0,photos.length-1)];
+    if(File(path).existsSync())return Image.file(File(path),fit:BoxFit.cover,width:double.infinity);
+    return Image.network(path,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.image_not_supported_outlined,color:Colors.white70,size:52)));
+  }
+  @override Widget build(BuildContext context){
+    if(widget.items.isEmpty)return const SizedBox.shrink();
+    final item=widget.items[itemIndex];
+    return Padding(padding:const EdgeInsets.fromLTRB(16,4,16,14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[const Icon(Icons.play_circle_fill_rounded,color:_blue,size:21),const SizedBox(width:7),const Text('Live product showcase',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w900)),const Spacer(),const Text('Auto preview',style:TextStyle(color:Colors.black54,fontSize:10))]),
+      const SizedBox(height:9),
+      GestureDetector(onTap:widget.onTap,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:SizedBox(height:206,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
+        AnimatedSwitcher(duration:const Duration(milliseconds:650),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
+        DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withOpacity(.03),Colors.transparent,Colors.black.withOpacity(.72)]))),
+        Positioned(left:14,right:14,bottom:13,child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+          const SizedBox(height:3),Text(item.price,style:const TextStyle(color:Color(0xFFFFE5A3),fontSize:14,fontWeight:FontWeight.w900))
+        ])),Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:8),decoration:BoxDecoration(color:_blue,borderRadius:BorderRadius.circular(18)),
+          child:const Row(children:[Text('View item',style:TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w900)),SizedBox(width:4),Icon(Icons.arrow_forward,color:Colors.white,size:14)]))])),
+        if(item.videoUrl!=null&&item.videoUrl!.isNotEmpty)const Positioned(right:12,top:12,child:_VideoBadge()),
+        Positioned(left:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:Colors.black.withOpacity(.55),borderRadius:BorderRadius.circular(16)),
+          child:Text((itemIndex+1).toString()+' / '+widget.items.length.toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w800))))
+      ])))),
+    ]));
+  }
+}
+class _VideoBadge extends StatelessWidget{
+  const _VideoBadge();
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:_blue,borderRadius:BorderRadius.circular(16)),
+    child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.volume_off_rounded,color:Colors.white,size:13),SizedBox(width:4),Text('VIDEO PREVIEW',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900))]));
 }
