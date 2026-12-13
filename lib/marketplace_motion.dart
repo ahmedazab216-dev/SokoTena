@@ -27,7 +27,9 @@ class _BackdropPainter extends CustomPainter {
   @override void paint(Canvas canvas, Size size) {
     final r = Offset.zero & size;
     canvas.drawRect(r, Paint()..shader = const LinearGradient(colors: [Color(0xFFEAF3FF), Color(0xFFF8FBFF), Color(0xFFE8F7F4)]).createShader(r));
-    final a = t * math.pi * 2, d = math.sin(a), e = math.cos(a * .72);
+    final a = t * math.pi * 2;
+    final d = math.sin(a);
+    final e = math.cos(a * .72);
     canvas.drawCircle(Offset(size.width * (.98 - .12 * d), size.height * (.13 + .035 * e)), size.width * .46,
       Paint()..color = (style == 1 ? const Color(0xFF16A36A) : _blue).withOpacity(.12));
     canvas.drawCircle(Offset(size.width * (.02 + .13 * e), size.height * (.83 - .045 * d)), size.width * .39,
