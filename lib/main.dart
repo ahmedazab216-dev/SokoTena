@@ -1980,6 +1980,30 @@ class _HomePageState extends State<HomePage> {
   Future<void> _requestSuperSellerMembership() async {
     final user = Supabase.instance.client.auth.currentUser;
     if (!supabaseReady || user == null) return;
+    try {
+      final active = await Supabase.instance.client.from('super_seller_memberships')
+        .select('plan_code,ends_at').eq('seller_id', user.id).eq('status', 'active')
+        .gt('ends_at', DateTime.now().toUtc().toIso8601String())
+        .order('ends_at', ascending: false).limit(1).maybeSingle();
+      if (active != null) {
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: const Text('Super Seller is active'),
+          content: Text('Your 5% commission waiver and featured placement are active until ${active['ends_at']}.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+        ));
+        return;
+      }
+      final pending = await Supabase.instance.client.from('super_seller_memberships')
+        .select('id').eq('seller_id', user.id).eq('status', 'pending_review').limit(1).maybeSingle();
+      if (pending != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your Super Seller payment is awaiting owner review.')));
+        return;
+      }
+    } catch (e) {
+      debugPrint('Super Seller status check failed: $e');
+    }
     String plan = 'super_6_months';
     String paymentMethod = 'nmb_bank';
     final reference = TextEditingController();
