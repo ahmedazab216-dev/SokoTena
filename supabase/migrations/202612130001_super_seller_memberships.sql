@@ -15,14 +15,14 @@ create table if not exists public.super_seller_memberships (
     check (status in ('pending_review','active','rejected','expired')),
   starts_at timestamptz,
   ends_at timestamptz,
-  approved_by uuid references public.profiles(id) on delete set null,
-  approved_at timestamptz,
+  reviewed_by uuid references public.profiles(id) on delete set null,
+  reviewed_at timestamptz,
   admin_note text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (
     (status = 'active' and starts_at is not null and ends_at is not null and ends_at > starts_at
-      and approved_by is not null and approved_at is not null)
+      and reviewed_by is not null and reviewed_at is not null)
     or status <> 'active'
   )
 );
@@ -181,8 +181,8 @@ begin
     set status = 'active',
         starts_at = v_starts,
         ends_at = v_ends,
-        approved_by = auth.uid(),
-        approved_at = now(),
+        reviewed_by = auth.uid(),
+        reviewed_at = now(),
         admin_note = nullif(trim(coalesce(p_admin_note,'')), ''),
         updated_at = now()
     where id = p_membership_id;
@@ -202,8 +202,8 @@ begin
   else
     update public.super_seller_memberships
     set status = 'rejected',
-        approved_by = auth.uid(),
-        approved_at = now(),
+        reviewed_by = auth.uid(),
+        reviewed_at = now(),
         admin_note = nullif(trim(coalesce(p_admin_note,'')), ''),
         updated_at = now()
     where id = p_membership_id;
