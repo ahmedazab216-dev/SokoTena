@@ -1054,11 +1054,11 @@ class _HomePageState extends State<HomePage> {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
-          .from('products')
-          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until')
+          .from('marketplace_products')
+          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured')
           .eq('is_active', true)
           .eq('country_code', countryCode)
-          .order('featured_until', ascending: false, nullsFirst: false)
+          .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       final online = rows.map<Product>((row) => Product(
