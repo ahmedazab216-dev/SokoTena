@@ -712,7 +712,7 @@ class OrderDetailsPage extends StatelessWidget {
     final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
     final status=(order['status']??'pending').toString();
     final canChat=order['id']!=null&&const ['confirmed','preparing','out_for_delivery','completed'].contains(status);
-    String amount(dynamic v) { final n=int.tryParse(v?.toString()??'')??0; final formatted=n.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','); return 'TZS $formatted'; }
+    String amount(dynamic v) => formatTzs(v);
     return Scaffold(appBar:AppBar(title:Text(translate('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
       const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
@@ -721,7 +721,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.phone_outlined,translate('Contact'),(order['customer_phone']??'Not available').toString()),
       _row(Icons.location_on_outlined,translate('Delivery address'),(order['delivery_address']??'Not available').toString()),
       if((order['delivery_notes']??'').toString().isNotEmpty)_row(Icons.notes,translate('Delivery notes'),order['delivery_notes'].toString()),
-      const SizedBox(height:18),const Text('Items in this order',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
+      const SizedBox(height:18),Text(translate('Items in this order'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink)),
       if(items.isEmpty)Text(translate('Item details are not available.')) else ...items.map((raw){
         final item=Map<String,dynamic>.from(raw as Map), product=item['products'] is Map?Map<String,dynamic>.from(item['products']):<String,dynamic>{}, seller=item['seller'] is Map?Map<String,dynamic>.from(item['seller']):<String,dynamic>{};
         final images=(product['image_urls'] as List? ?? const []).map((e)=>e.toString()).toList(); if(images.isEmpty&&product['image_url']!=null)images.add(product['image_url'].toString());
@@ -1072,6 +1072,33 @@ class _HomePageState extends State<HomePage> {
   }
   String tr(String key) {
     const words={
+      "Seller commission ledger": {'ar': "سجل عمولات البائع", 'sw': "Daftari la kamisheni za wauzaji", 'fr': "Registre des commissions vendeurs"},
+      "Support: customer complaints inbox": {'ar': "الدعم: صندوق شكاوى العملاء", 'sw': "Usaidizi: kikasha cha malalamiko", 'fr': "Assistance : boîte des réclamations clients"},
+      "Admin: manage customer reports": {'ar': "الإدارة: إدارة بلاغات العملاء", 'sw': "Msimamizi: simamia taarifa za wateja", 'fr': "Admin : gérer les signalements clients"},
+      "Admin: approve seller applications": {'ar': "الإدارة: الموافقة على طلبات البائعين", 'sw': "Msimamizi: idhinisha maombi ya wauzaji", 'fr': "Admin : approuver les demandes des vendeurs"},
+      "Admin: manage orders & sales": {'ar': "الإدارة: إدارة الطلبات والمبيعات", 'sw': "Msimamizi: simamia maagizo na mauzo", 'fr': "Admin : gérer les commandes et les ventes"},
+      "Owner • Team access": {'ar': "المالك • صلاحيات الفريق", 'sw': "Mmiliki • Ruhusa za timu", 'fr': "Propriétaire • Accès de l’équipe"},
+      "Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.": {'ar': "أضف حسابًا موجودًا في SokoLink كمسؤول أو موظف دعم عملاء. يجب أن يكون الحساب قد سجّل الدخول مرة واحدة على الأقل.", 'sw': "Ongeza akaunti iliyopo ya SokoLink kama msimamizi au msaidizi wa wateja. Akaunti lazima iwe imeingia angalau mara moja.", 'fr': "Ajoutez un compte SokoLink existant comme administrateur ou agent d’assistance. Le compte doit s’être connecté au moins une fois."},
+      "Current team": {'ar': "الفريق الحالي", 'sw': "Timu ya sasa", 'fr': "Équipe actuelle"},
+      "Team member login email": {'ar': "بريد تسجيل دخول عضو الفريق", 'sw': "Barua pepe ya kuingia ya mwanatimu", 'fr': "E-mail de connexion du membre"},
+      "Role": {'ar': "الدور", 'sw': "Jukumu", 'fr': "Rôle"},
+      "Remove staff access": {'ar': "إزالة صلاحية الموظف", 'sw': "Ondoa ruhusa za mfanyakazi", 'fr': "Retirer l’accès du personnel"},
+      "No staff accounts yet.": {'ar': "لا توجد حسابات موظفين حتى الآن.", 'sw': "Bado hakuna akaunti za wafanyakazi.", 'fr': "Aucun compte du personnel pour le moment."},
+      "Save team permissions": {'ar': "حفظ صلاحيات الفريق", 'sw': "Hifadhi ruhusa za timu", 'fr': "Enregistrer les autorisations de l’équipe"},
+      "Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.": {'ar': "المالك فقط يمكنه تغيير أدوار الموظفين. لا يمكن تعيين دور المالك من هذه الشاشة.", 'sw': "Mmiliki pekee anaweza kubadilisha majukumu ya wafanyakazi. Jukumu la Mmiliki haliwezi kutolewa kwenye ukurasa huu.", 'fr': "Seul le propriétaire peut modifier les rôles du personnel. Le rôle de propriétaire ne peut pas être attribué depuis cet écran."},
+      "Enter a valid account email.": {'ar': "أدخل بريدًا إلكترونيًا صالحًا للحساب.", 'sw': "Weka barua pepe sahihi ya akaunti.", 'fr': "Saisissez une adresse e-mail de compte valide."},
+      "Team permissions updated.": {'ar': "تم تحديث صلاحيات الفريق.", 'sw': "Ruhusa za timu zimesasishwa.", 'fr': "Autorisations de l’équipe mises à jour."},
+      "Only the company Owner can approve financial collection.": {'ar': "مالك الشركة فقط يمكنه اعتماد التحصيل المالي.", 'sw': "Mmiliki wa kampuni pekee ndiye anayeweza kuidhinisha ukusanyaji wa fedha.", 'fr': "Seul le propriétaire de l’entreprise peut approuver l’encaissement."},
+      "Only the company Owner can approve Super Seller payments.": {'ar': "مالك الشركة فقط يمكنه اعتماد مدفوعات Super Seller.", 'sw': "Mmiliki wa kampuni pekee ndiye anayeweza kuidhinisha malipo ya Super Seller.", 'fr': "Seul le propriétaire de l’entreprise peut approuver les paiements Super Seller."},
+      "Order could not be submitted:": {'ar': "تعذر إرسال الطلب:", 'sw': "Agizo halikuweza kutumwa:", 'fr': "La commande n’a pas pu être envoyée :"},
+      "Please choose your ward / local area.": {'ar': "يرجى اختيار الحارة أو المنطقة المحلية.", 'sw': "Tafadhali chagua kata au eneo lako.", 'fr': "Veuillez choisir votre quartier ou zone locale."},
+      "Sign in from Account before placing an online order.": {'ar': "سجّل الدخول من صفحة الحساب قبل تقديم طلب عبر الإنترنت.", 'sw': "Ingia kupitia Akaunti kabla ya kuweka agizo la mtandaoni.", 'fr': "Connectez-vous depuis Compte avant de passer une commande en ligne."},
+      "Please choose products published in the online marketplace.": {'ar': "يرجى اختيار منتجات منشورة في السوق الإلكتروني.", 'sw': "Tafadhali chagua bidhaa zilizochapishwa sokoni mtandaoni.", 'fr': "Veuillez choisir des produits publiés sur la marketplace."},
+      "Order saved on this phone only. Online service is not active yet.": {'ar': "تم حفظ الطلب على هذا الهاتف فقط. الخدمة عبر الإنترنت غير مفعّلة بعد.", 'sw': "Agizo limehifadhiwa kwenye simu hii pekee. Huduma ya mtandaoni bado haijawashwa.", 'fr': "Commande enregistrée uniquement sur ce téléphone. Le service en ligne n’est pas encore actif."},
+      "Your order was submitted. You can follow it in your report history.": {'ar': "تم إرسال طلبك. يمكنك متابعته من سجل البلاغات.", 'sw': "Taarifa yako imetumwa. Unaweza kuifuatilia kwenye historia ya taarifa zako.", 'fr': "Votre signalement a été envoyé. Vous pouvez le suivre dans votre historique."},
+      "Could not load history. Apply the feedback database update and try again.": {'ar': "تعذر تحميل السجل. طبّق تحديث قاعدة بيانات الملاحظات ثم حاول مجددًا.", 'sw': "Historia haikuweza kupakiwa. Tekeleza sasisho la hifadhidata ya maoni kisha ujaribu tena.", 'fr': "Impossible de charger l’historique. Appliquez la mise à jour de la base des retours puis réessayez."},
+      "Seller applications": {'ar': "طلبات البائعين", 'sw': "Maombi ya wauzaji", 'fr': "Demandes des vendeurs"},
+      "SAFETY NOTICE": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
       "Order date": {'ar': "تاريخ الطلب", 'sw': "Tarehe ya agizo", 'fr': "Date de commande"},
       "Customer": {'ar': "العميل", 'sw': "Mteja", 'fr': "Client"},
       "Contact": {'ar': "التواصل", 'sw': "Mawasiliano", 'fr': "Contact"},
@@ -1860,15 +1887,15 @@ class _HomePageState extends State<HomePage> {
       Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
       Text('TZS ${money(priceOf(p))} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
       const SizedBox(height:8),
-      Text('Category: ${p.category}'),
-      Text('Condition: ${p.condition ?? 'Not specified'}'),
+      Text('${tr('Category:')} ${p.category}'),
+      Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
       const SizedBox(height:14),
       _sellerRatingSection(p),
       const SizedBox(height:16),
-      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:const Text('SAFETY NOTICE: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
@@ -1973,7 +2000,7 @@ class _HomePageState extends State<HomePage> {
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
           onPressed:submittingOrder?null:(){
             if(!form.currentState!.validate())return;
-            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose your ward / local area.')));return;}
+            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
@@ -1990,18 +2017,18 @@ class _HomePageState extends State<HomePage> {
       setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
       setOrderBusy(false,'Order saved');
       if (sheetContext.mounted) Navigator.pop(sheetContext);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Order saved on this phone only. Online service is not active yet.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Order saved on this phone only. Online service is not active yet.'))));
       return;
     }
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in from Account before placing an online order.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Sign in from Account before placing an online order.'))));
       return;
     }
     final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
     final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
     if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please choose products published in the online marketplace.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Please choose products published in the online marketplace.'))));
       return;
     }
     try {
@@ -2280,7 +2307,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _showSuperSellerReviewPanel() async {
     if (!await _isCurrentUserOwner()) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only the company Owner can approve Super Seller payments.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('Only the company Owner can approve Super Seller payments.'))));
       return;
     }
     if (!mounted) return;
@@ -2407,7 +2434,7 @@ class _HomePageState extends State<HomePage> {
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
           ]);
-          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('Seller commission ledger'))));
+          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger')))));
           return const SizedBox.shrink();
         },
       ),
@@ -2449,7 +2476,7 @@ class _HomePageState extends State<HomePage> {
               child: SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:_showAdminFeedbackPanel,
                 icon:const Icon(Icons.support_agent),
-                label:const Text('Support: customer complaints inbox'),
+                label:Text(tr('Support: customer complaints inbox')),
               )),
             )
           : const SizedBox.shrink(),
@@ -2481,7 +2508,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.icon(
                       onPressed: _showAdminFeedbackPanel,
                       icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: const Text('Admin: manage customer reports'),
+                      label: Text(tr('Admin: manage customer reports')),
                     ),
                   ),
                 ),
@@ -2492,7 +2519,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.icon(
                       onPressed: _showAdminSellerApplicationsPanel,
                       icon: const Icon(Icons.verified_user_outlined),
-                      label: const Text('Admin: approve seller applications'),
+                      label: Text(tr('Admin: approve seller applications')),
                     ),
                   ),
                 ),
@@ -2503,7 +2530,7 @@ class _HomePageState extends State<HomePage> {
                     child: FilledButton.tonalIcon(
                       onPressed: _showAdminOrdersPanel,
                       icon: const Icon(Icons.receipt_long_outlined),
-                      label: const Text('Admin: manage orders & sales'),
+                      label: Text(tr('Admin: manage orders & sales')),
                     ),
                   ),
                 ),
@@ -2614,22 +2641,22 @@ class _HomePageState extends State<HomePage> {
               DropdownButtonFormField<String>(value:role,decoration:InputDecoration(labelText:'Role'),items:const [
                 DropdownMenuItem(value:'support',child:Text(tr('Customer support'))),
                 DropdownMenuItem(value:'admin',child:Text(tr('Administrator'))),
-                DropdownMenuItem(value:'customer',child:Text('Remove staff access')),
+                DropdownMenuItem(value:'customer',child:Text(tr('Remove staff access'))),
               ],onChanged:(v)=>setSheet(()=>role=v??'support')),
               const SizedBox(height:12),
               SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:() async {
                   final address=email.text.trim();
-                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Enter a valid account email.'))); return; }
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Enter a valid account email.')))); return; }
                   try {
                     await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
                     if(sheetContext.mounted) Navigator.pop(sheetContext);
-                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Team permissions updated.')));
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text(tr('Team permissions updated.'))));
                   } catch(e) {
                     if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
                   }
                 },
-                icon:const Icon(Icons.shield_outlined),label:const Text('Save team permissions'),
+                icon:const Icon(Icons.shield_outlined),label:Text(tr('Save team permissions')),
               )),
               const SizedBox(height:6),
               const Text('Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.',style:TextStyle(fontSize:11,color:Colors.black54)),
@@ -2643,7 +2670,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _showAdminCommissionPanel() async {
     if (!await _isCurrentUserOwner()) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Only the company Owner can approve financial collection.')),
+        const SnackBar(content: Text(tr('Only the company Owner can approve financial collection.'))),
       );
       return;
     }
@@ -3247,7 +3274,7 @@ class _HomePageState extends State<HomePage> {
             future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false).limit(50),
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
-              if (snapshot.hasError) return const Center(child: Text('Could not load history. Apply the feedback database update and try again.'));
+              if (snapshot.hasError) return const Center(child: Text(tr('Could not load history. Apply the feedback database update and try again.')));
               final rows = snapshot.data ?? [];
               if (rows.isEmpty) return const Center(child: Text('No reports or suggestions yet.'));
               return ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
