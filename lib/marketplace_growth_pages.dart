@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'product_chat_page.dart';
 import 'marketplace_report_dialog.dart';
 
@@ -355,6 +356,22 @@ class SafetyCenterPage extends StatelessWidget {
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyMarketplaceReportsPage())),
         icon: const Icon(Icons.assignment_outlined),
         label: const Text('Track my submitted reports'),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final uri = Uri.parse('https://wa.me/201010441544?text=${Uri.encodeComponent('Hello SokoLink Support, I have an inquiry or complaint about the app.')}');
+          final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          if (!opened && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp. Please check that WhatsApp is installed.')));
+          }
+        },
+        icon: const Icon(Icons.chat),
+        label: const Text('Contact SokoLink support on WhatsApp'),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('WhatsApp support: +20 101 044 1544', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
       ),
     ]),
   );
