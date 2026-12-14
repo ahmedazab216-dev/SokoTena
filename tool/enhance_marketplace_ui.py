@@ -9,8 +9,17 @@ old_bg = "Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainte
 new_bg = "Positioned.fill(child:AnimatedMarketBackdrop(style:backgroundStyle)),"
 if old_bg in s: s = s.replace(old_bg, new_bg, 1)
 elif new_bg not in s: raise SystemExit("Could not locate home background")
-promo = "    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:()=>setState(()=>tab=4))),\n"
+promo = "    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:()=>_requestSuperSellerMembership())),\n"
 header = "    SliverToBoxAdapter(child:_header()),\n"
+start_marker = "    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),"
+end_marker = "    SliverToBoxAdapter(child:SizedBox(height:76"
+if "AnimatedWelcomeMarketplaceHero(" not in s:
+    start = s.find(start_marker)
+    end = s.find(end_marker, start + 1)
+    if start < 0 or end < 0:
+        raise SystemExit("Could not locate static welcome hero for animated replacement")
+    s = s[:start] + "    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_requestSuperSellerMembership())),\\n" + s[end:]
+
 if "MarketplacePromoBanner(language:appLanguage" not in s:
     if header not in s: raise SystemExit("Could not locate home header for promotional banner")
     s = s.replace(header, header + promo, 1)
