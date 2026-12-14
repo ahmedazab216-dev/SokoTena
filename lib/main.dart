@@ -1879,7 +1879,7 @@ class _HomePageState extends State<HomePage> {
               Expanded(child:Stack(fit:StackFit.expand,children:[
                 ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(14)),child:url==null||url.isEmpty
                   ?const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo pending',style:TextStyle(fontSize:10,color:Colors.black45))))
-                  :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo unavailable',style:TextStyle(fontSize:9,color:Colors.black45))))),
+                  :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo unavailable',style:TextStyle(fontSize:9,color:Colors.black45)))))),
                 if(item.videoUrl!=null&&item.videoUrl!.isNotEmpty)const Positioned(right:6,top:6,child:CircleAvatar(radius:13,backgroundColor:Colors.black54,child:Icon(Icons.play_arrow,color:Colors.white,size:18))),
               ])),
               Padding(padding:const EdgeInsets.fromLTRB(8,7,8,7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
