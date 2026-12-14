@@ -2912,9 +2912,9 @@ class _HomePageState extends State<HomePage> {
     ))),
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
-      ChoiceChip(label:Text(tr('Classic yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.palette_outlined,color:Color(0xFFC83D35))),
-      ChoiceChip(label:Text(tr('Elegant ivory')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle_outlined,color:Color(0xFF24364B))),
-      ChoiceChip(label:Text(tr('Natural sage')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.eco_outlined,color:Color(0xFF397451))),
+      ChoiceChip(label:Text(tr('Bright yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.circle,color:Color(0xFFFFFF00))),
+      ChoiceChip(label:Text(tr('Pure white')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle,color:Colors.white)),
+      ChoiceChip(label:Text(tr('Olive green')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFF808000))),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
