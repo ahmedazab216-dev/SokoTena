@@ -5,10 +5,10 @@ if "import 'marketplace_motion.dart';" not in s:
     marker = "import 'seller_rating_page.dart';"
     if marker not in s: raise SystemExit("Could not locate imports")
     s = s.replace(marker, marker + "\nimport 'marketplace_motion.dart';", 1)
-old_bg = "Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),"
-new_bg = "Positioned.fill(child:AnimatedMarketBackdrop(style:backgroundStyle)),"
-if old_bg in s: s = s.replace(old_bg, new_bg, 1)
-elif new_bg not in s: raise SystemExit("Could not locate home background")
+# Keep the user's selected professional static background. Do not replace it with an animated backdrop.
+static_bg = "Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),"
+if static_bg not in s:
+    raise SystemExit("Expected the selected static Tanzania background; refusing to inject animation.")
 promo = "    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:()=>_requestSuperSellerMembership())),\n"
 header = "    SliverToBoxAdapter(child:_header()),\n"
 start_marker = "    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),"
@@ -19,7 +19,6 @@ if "AnimatedWelcomeMarketplaceHero(" not in s:
     if start < 0 or end < 0:
         raise SystemExit("Could not locate static welcome hero for animated replacement")
     s = s[:start] + "    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_requestSuperSellerMembership())),\n" + s[end:]
-
 if "MarketplacePromoBanner(language:appLanguage" not in s:
     if header not in s: raise SystemExit("Could not locate home header for promotional banner")
     s = s.replace(header, header + promo, 1)
@@ -39,4 +38,4 @@ if "MarketplaceMediaShowcase(" not in s:
     if ticker_marker not in s: raise SystemExit("Could not locate popular products section for media showcase")
     s = s.replace(ticker_marker, showcase + ticker_marker, 1)
 p.write_text(s)
-print("SokoLink motion, media showcase and promotional banner patch applied.")
+print("SokoLink marketplace enhancements applied while preserving the static professional background.")
