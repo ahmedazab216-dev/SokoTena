@@ -1553,6 +1553,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       } catch (error) {
         debugPrint('SokoLink trending ranking unavailable: $error');
       }
+      try {
+        final counts = await Supabase.instance.client.rpc('get_product_view_counts', params: {
+          'p_product_ids': rows.map((row) => row['id'].toString()).toList(),
+          'p_country_code': countryCode,
+        });
+        _trendingViews.addEntries((counts as List).map((row) => MapEntry(
+          row['product_id'].toString(), (row['view_count'] as num).toInt(),
+        )));
+      } catch (error) {
+        debugPrint('SokoLink product view totals unavailable: $error');
+      }
       final online = rows.map<Product>((row) {
         final featuredUntil = DateTime.tryParse((row['featured_until'] ?? '').toString());
         return Product(
