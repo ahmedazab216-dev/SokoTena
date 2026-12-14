@@ -108,7 +108,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   }
   Widget _metric(String label, int value, IconData icon) => Card(
     child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: const Color(0xFF1769E0), size: 25),
+      Icon(icon, color: const Color(0xFF1EB53A), size: 25),
       const SizedBox(height: 12),
       Text(value.toString(), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
       Text(label, style: const TextStyle(color: Colors.black54)),
@@ -132,7 +132,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         ]),
         const SizedBox(height: 18),
         Card(child: ListTile(
-          leading: const Icon(Icons.campaign_outlined, color: Color(0xFF1769E0)),
+          leading: const Icon(Icons.campaign_outlined, color: Color(0xFF1EB53A)),
           title: Text('Featured listings: $_featured'),
           subtitle: Text('Views received by featured listings: $_featuredViews'),
         )),
@@ -269,7 +269,7 @@ class _VerifiedSellersAdminPageState extends State<VerifiedSellersAdminPage> {
         itemBuilder: (context, i) {
           final row = _applications[i]; final id = row['user_id'].toString(); final verified = _verified.contains(id);
           return ListTile(
-            leading: Icon(verified ? Icons.verified : Icons.storefront_outlined, color: verified ? Colors.blue : Colors.grey),
+            leading: Icon(verified ? Icons.verified : Icons.storefront_outlined, color: verified ? Color(0xFF0B5D1E) : Colors.grey),
             title: Text(row['business_name']?.toString() ?? 'Seller'),
             subtitle: Text('${row['location'] ?? ''} • Seller ID: ${id.substring(0, 8)}'),
             trailing: TextButton(onPressed: () => _toggle(id, !verified), child: Text(verified ? 'Remove badge' : 'Verify seller')),
@@ -313,7 +313,7 @@ class _SharedProductPageState extends State<SharedProductPage> {
           if (image != null && image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(image, height: 240, fit: BoxFit.cover, errorBuilder: (_,__,___) => const SizedBox(height: 150, child: Icon(Icons.broken_image_outlined)))),
           const SizedBox(height: 16),
           Text(p!['name'].toString(), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          Text('TZS ${p['price_amount'] ?? 0} • ${p['location'] ?? ''}', style: const TextStyle(color: Color(0xFF1769E0), fontWeight: FontWeight.bold)),
+          Text('TZS ${p['price_amount'] ?? 0} • ${p['location'] ?? ''}', style: const TextStyle(color: Color(0xFF1EB53A), fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           Text(p['description']?.toString() ?? ''),
           const SizedBox(height: 18),
@@ -385,7 +385,7 @@ class _SafetyTip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: const Color(0xFF1769E0), size: 24),
+      Icon(icon, color: const Color(0xFF1EB53A), size: 24),
       const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -423,7 +423,7 @@ class _MyMarketplaceReportsPageState extends State<MyMarketplaceReportsPage> {
     if (status == 'resolved') return Colors.green;
     if (status == 'dismissed') return Colors.grey;
     if (status == 'under_review') return Colors.orange;
-    return const Color(0xFF1769E0);
+    return const Color(0xFF1EB53A);
   }
   @override
   Widget build(BuildContext context) => Scaffold(
