@@ -1167,8 +1167,13 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
+    final backgroundResetDone=prefs.getBool('sokotena_static_background_reset_v1')??false;
+    if(!backgroundResetDone){
+      await prefs.setInt('sokotena_background_style',0);
+      await prefs.setBool('sokotena_static_background_reset_v1',true);
+    }
     if(!mounted)return;
-    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
+    setState(() { backgroundStyle=backgroundResetDone?(prefs.getInt('sokotena_background_style')??0):0; darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
   }
   Future<void> _setDarkMode(bool value) async {
     setState(() => darkMode = value);
@@ -1359,7 +1364,7 @@ class _HomePageState extends State<HomePage> {
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -3904,43 +3909,6 @@ class _HomePageState extends State<HomePage> {
           }
         }, child: const Text('Submit request')),
       ],
-    ));
-  }
-
-  Future<void> _testServerConnection() async {
-    if (supabaseUrl.isEmpty || supabaseAnonKey.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Supabase URL or public key is missing from this build.')));
-      return;
-    }
-    showDialog(context:context,barrierDismissible:false,builder:(ctx)=>const AlertDialog(
-      content:Row(children:[CircularProgressIndicator(),SizedBox(width:16),Expanded(child:Text('Testing internet, Supabase, and authentication service...'))]),
-    ));
-    final client=HttpClient()..connectionTimeout=const Duration(seconds:12);
-    final results=<String>[];
-    Future<void> check(String label, Uri uri, {bool withApiKey=false}) async {
-      try {
-        final addresses=await InternetAddress.lookup(uri.host).timeout(const Duration(seconds:12));
-        final ips=addresses.map((a)=>a.address).join(', ');
-        final request=await client.getUrl(uri).timeout(const Duration(seconds:12));
-        if(withApiKey) request.headers.set('apikey',supabaseAnonKey);
-        final response=await request.close().timeout(const Duration(seconds:15));
-        final body=await response.transform(utf8.decoder).join().timeout(const Duration(seconds:8));
-        results.add('$label: HTTP ${response.statusCode}\nIP: $ips\nResponse: ${body.length>250?body.substring(0,250):body}');
-      } catch(e) {
-        results.add('$label: FAILED\n${e.runtimeType}: $e');
-      }
-    }
-    await check('General internet (example.com)',Uri.parse('https://example.com'));
-    await check('Supabase server root',Uri.parse(supabaseUrl));
-    final authSettingsUri=Uri.parse(supabaseUrl.replaceFirst(RegExp(r'/+$'), '') + '/auth/v1/settings');
-    await check('Supabase Auth service + public API key',authSettingsUri,withApiKey:true);
-    client.close(force:true);
-    if(!mounted) return;
-    Navigator.of(context,rootNavigator:true).pop();
-    await showDialog(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('SokoLink connection test'),
-      content:SingleChildScrollView(child:SelectableText(results.join('\n\n'))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))],
     ));
   }
 
