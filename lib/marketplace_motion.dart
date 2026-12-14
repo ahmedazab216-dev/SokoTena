@@ -16,30 +16,48 @@ class AnimatedMarketBackdrop extends StatefulWidget {
 }
 class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with SingleTickerProviderStateMixin {
   late final AnimationController c;
-  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 22))..repeat(); }
+  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat(); }
   @override void dispose() { c.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
     animation: c,
     builder: (_, __) {
       final t = c.value * math.pi * 2;
+      final colors = widget.style == 1
+          ? const [Color(0xFF101827), Color(0xFF1C2B40), Color(0xFF111827)]
+          : widget.style == 2
+              ? const [Color(0xFFE9F7EC), Color(0xFFE8F2FF), Color(0xFFFFF4D5)]
+              : const [Color(0xFFFFE58A), Color(0xFFFFF5C9), Color(0xFFFFE7A3)];
+      final red = widget.style == 1 ? const Color(0xFFFF6B63) : const Color(0xFFD92D20);
       return Stack(fit: StackFit.expand, children: [
-        const DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFFFFF3B8), Color(0xFFFFF9DF), Color(0xFFFFE9A6)]))),
+        DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment(-1 + .18 * math.sin(t), -1), end: Alignment.bottomRight, colors: colors))),
         Positioned(
           left: -70 + math.sin(t) * 18, top: -95 + math.cos(t) * 12,
           child: Container(width: 250, height: 250, decoration: BoxDecoration(
-            shape: BoxShape.circle, color: const Color(0xFFFFC928).withOpacity(.19))),
+            shape: BoxShape.circle, color: (widget.style == 1 ? const Color(0xFF38577C) : const Color(0xFFFFC928)).withOpacity(.16))),
         ),
         Positioned(
           right: -90 + math.cos(t) * 22, bottom: -110 + math.sin(t) * 18,
           child: Container(width: 300, height: 300, decoration: BoxDecoration(
-            shape: BoxShape.circle, color: const Color(0xFF1769E0).withOpacity(.055))),
+            shape: BoxShape.circle, color: (widget.style == 1 ? const Color(0xFF4B6585) : const Color(0xFF1769E0)).withOpacity(.08))),
         ),
+        // Animated red brand ribbons in light mode; flag-inspired green/blue ribbons in flag mode.
+        if (widget.style != 1)
+          Positioned(right: -34 + 10 * math.sin(t), top: 110,
+            child: Transform.rotate(angle: -.42, child: Container(width: 190, height: 7,
+              decoration: BoxDecoration(color: widget.style == 2 ? const Color(0xFF16834A).withOpacity(.30) : red.withOpacity(.28), borderRadius: BorderRadius.circular(8))))),
+        if (widget.style == 0)
+          Positioned(left: -30, bottom: 145,
+            child: Transform.rotate(angle: -.42, child: Container(width: 170, height: 5,
+              decoration: BoxDecoration(color: red.withOpacity(.24), borderRadius: BorderRadius.circular(8))))),
+        if (widget.style == 2)
+          Positioned(left: -40, top: 250,
+            child: Transform.rotate(angle: -.52, child: Container(width: 230, height: 12,
+              decoration: BoxDecoration(color: const Color(0xFF1769E0).withOpacity(.20), borderRadius: BorderRadius.circular(8))))),
         Positioned(
           right: 22, top: 90 + math.sin(t * .65) * 10,
           child: Container(width: 54, height: 54, decoration: BoxDecoration(
-            shape: BoxShape.circle, color: Colors.white.withOpacity(.23))),
+            shape: BoxShape.circle, color: Colors.white.withOpacity(widget.style == 1 ? .045 : .23))),
         ),
       ]);
     },
@@ -246,54 +264,109 @@ class AnimatedWelcomeMarketplaceHero extends StatefulWidget {
   @override State<AnimatedWelcomeMarketplaceHero> createState() => _AnimatedWelcomeMarketplaceHeroState();
 }
 class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> with SingleTickerProviderStateMixin {
-  late final AnimationController controller;
-  static const productPhotos = <String>[
-    'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=420&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=420&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=420&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=420&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=420&auto=format&fit=crop',
-    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=420&auto=format&fit=crop',
+  late final AnimationController motion;
+  late final Timer productTimer;
+  int index = 0;
+  static const products = <List<String>>[
+    ['Smartphone • Great condition', 'TZS 280,000', 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=1000&auto=format&fit=crop'],
+    ['Modern sofa • Special deal', 'TZS 450,000', 'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1000&auto=format&fit=crop'],
+    ['Smart TV • Weekend offer', 'TZS 620,000', 'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=1000&auto=format&fit=crop'],
+    ['Travel backpack • Hot pick', 'TZS 45,000', 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=1000&auto=format&fit=crop'],
+    ['Coffee machine • Great value', 'TZS 95,000', 'https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=1000&auto=format&fit=crop'],
+    ['Classic watch • Limited deal', 'TZS 75,000', 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1000&auto=format&fit=crop'],
   ];
-  @override void initState() { super.initState(); controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat(); }
-  @override void dispose() { controller.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 5, 16, 14),
-    child: Material(color: Colors.transparent, child: InkWell(
-      onTap: widget.onTap, borderRadius: BorderRadius.circular(24),
-      child: AnimatedBuilder(animation: controller, builder: (context, _) {
-        final t=controller.value;
-        return Container(height:190,decoration:BoxDecoration(
-          gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF082B50),Color(0xFF087D91),Color(0xFF13A89B)]),
-          borderRadius:BorderRadius.circular(24),border:Border.all(color:_gold.withOpacity(.9),width:1.3),
-          boxShadow:[BoxShadow(color:_ink.withOpacity(.22),blurRadius:22,offset:const Offset(0,9))]),
-          child:Stack(clipBehavior:Clip.hardEdge,children:[
-            Positioned(left:17,top:17,right:145,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              const Text('WELCOME TO SOKOLINK',style:TextStyle(color:Color(0xFFFFE5A3),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:.8)),
-              const SizedBox(height:9),
-              const Text('Real products. Real people. Great deals.',style:TextStyle(color:Colors.white,fontSize:18,height:1.14,fontWeight:FontWeight.w900)),
-              const SizedBox(height:8),
-              const Text('Shop local. Sell more. Discover Tanzania.',style:TextStyle(color:Colors.white70,fontSize:10.5)),
-              const SizedBox(height:12),
-              Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18)),
-                child:const Text('Explore marketplace  ›',style:TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w900))),
-            ])),
-            for(var i=0;i<productPhotos.length;i++)
-              Positioned(
-                right:8+(i%2)*66,
-                top:12+(i~/2)*55+7*math.sin(t*math.pi*2+i*.8),
-                child:Transform.rotate(angle:.045*math.sin(t*math.pi*2+i),child:Container(
-                  width:58,height:48,clipBehavior:Clip.antiAlias,
-                  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(11),
-                    border:Border.all(color:Colors.white.withOpacity(.8),width:1.5),
-                    boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:10,offset:const Offset(0,4))]),
-                  child:Image.network(productPhotos[i],fit:BoxFit.cover,
-                    errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFE7F3F5),child:Icon(Icons.photo_outlined,color:_blue))),
-                )),
+  @override void initState() {
+    super.initState();
+    motion = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
+    productTimer = Timer.periodic(const Duration(milliseconds: 3900), (_) {
+      if (mounted) setState(() => index = (index + 1) % products.length);
+    });
+  }
+  @override void dispose() { productTimer.cancel(); motion.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) {
+    final item = products[index];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 5, 16, 16),
+      child: Material(color: Colors.transparent, child: InkWell(
+        onTap: widget.onTap, borderRadius: BorderRadius.circular(26),
+        child: Container(
+          height: 252,
+          decoration: BoxDecoration(
+            color: const Color(0xFF0D3655),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xFFD92D20), width: 2),
+            boxShadow: [BoxShadow(color: _ink.withOpacity(.18), blurRadius: 20, offset: const Offset(0, 9))],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(fit: StackFit.expand, children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 1050),
+              switchInCurve: Curves.easeOutQuart,
+              switchOutCurve: Curves.easeInCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(.18, 0), end: Offset.zero).animate(animation),
+                  child: ScaleTransition(
+                    scale: Tween<double>(begin: .90, end: 1.04).animate(animation),
+                    child: child,
+                  ),
+                ),
               ),
-            Positioned(right:12,bottom:8,child:Text('🇹🇿',style:TextStyle(fontSize:18,shadows:[Shadow(color:Colors.black.withOpacity(.2),blurRadius:5)]))),
-          ]));
-      }),
-    )),
-  );
+              child: Image.network(
+                item[2], key: ValueKey(item[2]), width: double.infinity, height: double.infinity, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFEAF0F5), child: Center(child: Icon(Icons.storefront_rounded, size: 70, color: _blue))),
+              ),
+            ),
+            DecoratedBox(decoration: BoxDecoration(
+              gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                colors: [Colors.black.withOpacity(.12), Colors.transparent, Colors.black.withOpacity(.82)]))),
+            Positioned(left: 16, top: 15, child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(color: const Color(0xFFD92D20), borderRadius: BorderRadius.circular(20)),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.auto_awesome, color: Colors.white, size: 13), SizedBox(width: 5),
+                Text('SOKOTENA PICKS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              ]),
+            )),
+            Positioned(left: 16, right: 16, bottom: 16, child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 500),
+                  transitionBuilder: (child, animation) => FadeTransition(opacity: animation,
+                    child: SlideTransition(position: Tween<Offset>(begin: const Offset(0, .22), end: Offset.zero).animate(animation), child: child)),
+                  child: Column(key: ValueKey(item[0]), crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(item[0], maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 19, height: 1.12, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    Text(item[1], style: const TextStyle(color: Color(0xFFFFE58A), fontSize: 16, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 5),
+                    const Text('Discover your next great deal in Tanzania', style: TextStyle(color: Colors.white70, fontSize: 10.5)),
+                  ]),
+                )),
+                const SizedBox(width: 8),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Explore', style: TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                    SizedBox(width: 5), Icon(Icons.arrow_forward_rounded, color: _ink, size: 15),
+                  ]),
+                ),
+              ],
+            )),
+            Positioned(right: 15, top: 16, child: Text('${index + 1} / ${products.length}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11))),
+            Positioned(right: 14, bottom: 83, child: AnimatedBuilder(animation: motion, builder: (_, __) {
+              final pulse = .96 + .04 * math.sin(motion.value * math.pi * 2);
+              return Transform.scale(scale: pulse, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(color: const Color(0xFFD92D20).withOpacity(.94), borderRadius: BorderRadius.circular(18)),
+                child: const Text('SPECIAL OFFER', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5)),
+              ));
+            })),
+          ]),
+        ),
+      )),
+    );
+  }
 }
