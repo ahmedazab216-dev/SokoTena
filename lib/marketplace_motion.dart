@@ -41,11 +41,11 @@ class _UnderwaterScenePainter extends CustomPainter {
     canvas.save();
     canvas.translate(x,y); canvas.scale(flip ? -scale : scale, scale);
     final p=Paint()..color=color.withOpacity(.88);
-    canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:38,height:19),p);
+    canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:38,height:19),p);
     final tail=Path()..moveTo(-17,0)..lineTo(-31,-11)..lineTo(-31,11)..close();
     canvas.drawPath(tail,p);
     canvas.drawCircle(const Offset(11,-3),1.8,Paint()..color=const Color(0xFF082D48));
-    canvas.drawOval(const Rect.fromCenter(center:Offset(2,0),width:9,height:3),Paint()..color=Colors.white.withOpacity(.25));
+    canvas.drawOval(Rect.fromCenter(center:Offset(2,0),width:9,height:3),Paint()..color=Colors.white.withOpacity(.25));
     canvas.restore();
   }
   void coral(Canvas canvas, double x, double base, double scale, Color color) {
@@ -83,14 +83,14 @@ class _UnderwaterScenePainter extends CustomPainter {
       final x=w*((t*.12+.08)%1), y=h*.56+math.sin(t*math.pi*2)*h*.035;
       canvas.save();canvas.translate(x,y);
       final shell=Paint()..color=const Color(0xFF527B48);
-      canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:76,height:49),shell);
-      canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:55,height:35),Paint()..color=const Color(0xFF9AAE62));
+      canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:76,height:49),shell);
+      canvas.drawOval(Rect.fromCenter(center:Offset.zero,width:55,height:35),Paint()..color=const Color(0xFF9AAE62));
       final limb=Paint()..color=const Color(0xFF8FBF78);
       canvas.drawOval(Rect.fromCenter(center:Offset(-29,-19+math.sin(t*6)*4),width:30,height:13),limb);
       canvas.drawOval(Rect.fromCenter(center:Offset(25,20+math.sin(t*6+1)*4),width:30,height:13),limb);
       canvas.drawCircle(const Offset(43,-2),12,limb);canvas.drawCircle(const Offset(48,-5),2,Paint()..color=Colors.black);
       canvas.restore();
-      for(var i=0;i<5;i++){final xx=w*(.15+i*.18);canvas.drawLine(Offset(xx,h),Offset(xx+math.sin(t*3+i)*12,h*.76),Paint()..color=const Color(0xFF3D9B79).withOpacity(.75)..strokeWidth:5..strokeCap=StrokeCap.round);}
+      for(var i=0;i<5;i++){final xx=w*(.15+i*.18);canvas.drawLine(Offset(xx,h),Offset(xx+math.sin(t*3+i)*12,h*.76),Paint()..color=const Color(0xFF3D9B79).withOpacity(.75)..strokeWidth=5..strokeCap=StrokeCap.round);}
     } else {
       // Sunlit tropical lagoon with drifting manta rays and sea grass.
       for(var i=0;i<3;i++){
@@ -98,7 +98,7 @@ class _UnderwaterScenePainter extends CustomPainter {
         final ray=Path()..moveTo(x-42,y)..quadraticBezierTo(x-10,y-30,x,y-3)..quadraticBezierTo(x+10,y-30,x+42,y)..quadraticBezierTo(x+15,y+22,x,y+8)..quadraticBezierTo(x-15,y+22,x-42,y)..close();
         canvas.drawPath(ray,Paint()..color=const Color(0xFF174F70).withOpacity(.62));
       }
-      for(var i=0;i<9;i++){final x=w*i/8;canvas.drawLine(Offset(x,h),Offset(x+math.sin(t*3+i)*14,h*.82),Paint()..color=const Color(0xFF318F79)..strokeWidth:4..strokeCap=StrokeCap.round);}
+      for(var i=0;i<9;i++){final x=w*i/8;canvas.drawLine(Offset(x,h),Offset(x+math.sin(t*3+i)*14,h*.82),Paint()..color=const Color(0xFF318F79)..strokeWidth=4..strokeCap=StrokeCap.round);}
       canvas.drawCircle(Offset(w*.78,h*.15),h*.11,Paint()..color=const Color(0xFFFFF1B0).withOpacity(.22));
     }
   }
