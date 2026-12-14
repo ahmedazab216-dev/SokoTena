@@ -1923,6 +1923,7 @@ class _HomePageState extends State<HomePage> {
         'average_stars': rating?['average_stars'],
         'rating_count': rating?['rating_count'] ?? 0,
         'is_verified': badge != null,
+        'seller_id': sellerId,
       };
     }(),
     builder:(context,snapshot) {
@@ -1954,6 +1955,15 @@ class _HomePageState extends State<HomePage> {
             label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
             backgroundColor:Color(0xFF1769E0),
           )),
+        if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => MarketplaceReportDialog.show(context, targetType: 'account', reportedUserId: rating?['seller_id']?.toString()),
+              icon: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+              label: const Text('Report seller account'),
+            ),
+          ),
         if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
         if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
