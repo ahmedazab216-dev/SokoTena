@@ -113,7 +113,7 @@ class _ProductOffersPageState extends State<ProductOffersPage> {
     appBar:AppBar(title:const Text('Offers & special deals'),actions:[IconButton(onPressed:_load,icon:const Icon(Icons.refresh))]),
     floatingActionButton:Supabase.instance.client.auth.currentUser==null?null:FloatingActionButton.extended(
       onPressed:_saving?null:_createOffer,
-      icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.add_offer),
+      icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.local_offer_outlined),
       label:const Text('Create offer'),
     ),
     body:_loading?const Center(child:CircularProgressIndicator())
