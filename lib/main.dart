@@ -1771,7 +1771,11 @@ class _HomePageState extends State<HomePage> {
   );
 
   Future<void> _saveCurrentSearch() async {
-    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (!supabaseReady) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search alerts are temporarily unavailable.')));
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       await _emailSignIn();
       if (!mounted || Supabase.instance.client.auth.currentUser == null) return;
@@ -1779,7 +1783,23 @@ class _HomePageState extends State<HomePage> {
     final currentUser = Supabase.instance.client.auth.currentUser;
     if (currentUser == null) return;
     final rawQuery = search.trim();
-    final locationMatch = RegExp(r'\b(?:in|at|near)\s+(.+)Search saved. We will notify you when a matching listing is published.')));
+    final locationMatch = RegExp(r'\b(?:in|at|near)\s+(.+)$', caseSensitive: false).firstMatch(rawQuery);
+    final query = locationMatch == null ? rawQuery : rawQuery.substring(0, locationMatch.start).trim();
+    final searchLocation = locationMatch?.group(1)?.trim();
+    final selectedCategory = category > 0 && category < cats.length ? cats[category] : null;
+    if (query.isEmpty && selectedCategory == null && (searchLocation == null || searchLocation.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a search term, location or choose a category before saving.')));
+      return;
+    }
+    try {
+      await Supabase.instance.client.from('saved_searches').insert({
+        'user_id': currentUser.id,
+        'query_text': query,
+        'category': selectedCategory,
+        'location': searchLocation,
+        'country_code': 'TZ',
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search saved. We will notify you when a matching listing is published.')));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save this search. It may already exist or the service is unavailable.')));
     }
