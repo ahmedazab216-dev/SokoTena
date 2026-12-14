@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'product_chat_page.dart';
+import 'marketplace_report_dialog.dart';
 
 class SavedSearchesPage extends StatefulWidget {
   const SavedSearchesPage({super.key});
@@ -138,56 +139,6 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         const Text('Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.', style: TextStyle(color: Colors.black54, fontSize: 12)),
       ]),
   );
-}
-
-class MarketplaceReportDialog {
-  static Future<bool> show(BuildContext context, {required String targetType, String? productId, String? reportedUserId}) async {
-    final db = Supabase.instance.client;
-    final user = db.auth.currentUser;
-    if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in before submitting a report.')));
-      return false;
-    }
-    String reason = 'Suspicious or misleading listing';
-    final details = TextEditingController();
-    final form = GlobalKey<FormState>();
-    final reasons = targetType == 'listing'
-      ? ['Suspicious or misleading listing','Prohibited or unsafe item','Fake photos or incorrect details','Spam or duplicate listing','Other']
-      : ['Suspected scam or fraud','Harassment or abusive behaviour','Impersonation or fake identity','Spam or suspicious account','Other'];
-    final submitted = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialog) => AlertDialog(
-      title: Text(targetType == 'listing' ? 'Report this listing' : 'Report this account'),
-      content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        DropdownButtonFormField<String>(
-          value: reason, isExpanded: true, decoration: const InputDecoration(labelText: 'Reason'),
-          items: reasons.map((r) => DropdownMenuItem(value: r, child: Text(r))).toList(),
-          onChanged: (v) => setDialog(() => reason = v ?? reasons.first),
-        ),
-        const SizedBox(height: 10),
-        TextFormField(controller: details, maxLines: 4, maxLength: 2000, decoration: const InputDecoration(labelText: 'Additional details (optional)')),
-      ]))),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () async {
-          try {
-            await db.from('marketplace_reports').insert({
-              'reporter_id': user.id, 'target_type': targetType,
-              'product_id': targetType == 'listing' ? productId : null,
-              'reported_user_id': targetType == 'account' ? reportedUserId : null,
-              'reason': reason, 'details': details.text.trim(),
-            });
-            if (ctx.mounted) Navigator.pop(ctx, true);
-          } catch (_) {
-            if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Report could not be submitted. Please try again.')));
-          }
-        }, child: const Text('Submit report')),
-      ],
-    )));
-    details.dispose();
-    if (submitted == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thank you. Your report has been sent to the SokoLink safety team.')));
-    }
-    return submitted == true;
-  }
 }
 
 class MarketplaceReportsPage extends StatefulWidget {
