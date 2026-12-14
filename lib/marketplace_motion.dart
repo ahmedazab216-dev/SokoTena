@@ -16,33 +16,93 @@ class AnimatedMarketBackdrop extends StatefulWidget {
 }
 class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with SingleTickerProviderStateMixin {
   late final AnimationController c;
-  static const String _reefPhoto = 'https://images.unsplash.com/photo-1582623838120-455da222cdc7?auto=format&fit=crop&w=1800&q=82';
-  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 34))..repeat(); }
+  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 24))..repeat(); }
   @override void dispose() { c.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => IgnorePointer(child: Stack(fit:StackFit.expand,children:[
-    Positioned.fill(child: AnimatedBuilder(
-      animation:c,
-      child:Image.network(_reefPhoto,fit:BoxFit.cover,
-        filterQuality:FilterQuality.medium,
-        errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(
-          gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-            colors:[Color(0xFFB9E6F1),Color(0xFFEAF7F7)]))),
-      ),
-      builder:(_,photo){
-        final t=c.value;
-        return ClipRect(child:Transform.scale(
-          scale:1.015 + .035 * (0.5 + .5 * math.sin(t * math.pi * 2)),
-          child:Transform.translate(
-            offset:Offset(math.sin(t*math.pi*2)*7,math.cos(t*math.pi*2)*4),
-            child:photo,
-          ),
-        ));
-      },
-    )),
-    const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(
-      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)])))),
-  ]));
+  @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
+    animation: c,
+    builder: (_, __) => CustomPaint(
+      painter: _UnderwaterScenePainter(c.value, widget.style),
+      child: const SizedBox.expand(),
+    ),
+  ));
+}
+
+class _UnderwaterScenePainter extends CustomPainter {
+  final double t;
+  final int style;
+  _UnderwaterScenePainter(this.t, this.style);
+  void bubble(Canvas canvas, double x, double y, double r, double phase) {
+    final yy = (y - (t * 190 + phase) % 250);
+    final paint = Paint()..color = Colors.white.withOpacity(.48)..style = PaintingStyle.stroke..strokeWidth = 1.4;
+    canvas.drawCircle(Offset(x, yy), r, paint);
+    canvas.drawCircle(Offset(x-r*.3, yy-r*.3), r*.22, Paint()..color=Colors.white.withOpacity(.6));
+  }
+  void fish(Canvas canvas, double x, double y, double scale, Color color, bool flip) {
+    canvas.save();
+    canvas.translate(x,y); canvas.scale(flip ? -scale : scale, scale);
+    final p=Paint()..color=color.withOpacity(.88);
+    canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:38,height:19),p);
+    final tail=Path()..moveTo(-17,0)..lineTo(-31,-11)..lineTo(-31,11)..close();
+    canvas.drawPath(tail,p);
+    canvas.drawCircle(const Offset(11,-3),1.8,Paint()..color=const Color(0xFF082D48));
+    canvas.drawOval(const Rect.fromCenter(center:Offset(2,0),width:9,height:3),Paint()..color=Colors.white.withOpacity(.25));
+    canvas.restore();
+  }
+  void coral(Canvas canvas, double x, double base, double scale, Color color) {
+    final p=Paint()..color=color..strokeWidth=5*scale..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    final path=Path()..moveTo(x,base)..lineTo(x,base-30*scale)..lineTo(x-10*scale,base-44*scale)
+      ..moveTo(x,base-25*scale)..lineTo(x+12*scale,base-39*scale)
+      ..moveTo(x-10*scale,base-44*scale)..lineTo(x-10*scale,base-55*scale)
+      ..moveTo(x+12*scale,base-39*scale)..lineTo(x+15*scale,base-51*scale);
+    canvas.drawPath(path,p);
+  }
+  @override void paint(Canvas canvas, Size s) {
+    final w=s.width,h=s.height;
+    final palettes=[
+      [const Color(0xFF063B59),const Color(0xFF087E91),const Color(0xFFB5D9B5)],
+      [const Color(0xFF063B68),const Color(0xFF128DAA),const Color(0xFFB9E5D1)],
+      [const Color(0xFF07516C),const Color(0xFF25A6B7),const Color(0xFFD3EBCB)],
+    ][style.clamp(0,2)];
+    final rect=Offset.zero& s;
+    canvas.drawRect(rect,Paint()..shader=LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:palettes).createShader(rect));
+    // Moving shafts of sunlight.
+    for(var i=0;i<5;i++){
+      final x=w*(.08+i*.23)+math.sin(t*math.pi*2+i)*18;
+      final path=Path()..moveTo(x,-10)..lineTo(x+30,-10)..lineTo(x+100,h*.72)..lineTo(x+45,h*.72)..close();
+      canvas.drawPath(path,Paint()..color=Colors.white.withOpacity(.035));
+    }
+    for(var i=0;i<13;i++) bubble(canvas,w*((i*37)%97)/100,h*(.35+(i*19%55)/100),2.5+(i%4),i*31.0);
+    if(style==0){
+      // Coral reef and schools of colorful fish.
+      for(var i=0;i<7;i++) fish(canvas,((w+90)*((t*.17+i*.19)%1))-35,h*(.24+(i%3)*.13)+math.sin(t*math.pi*4+i)*12,.55+(i%3)*.13,[const Color(0xFFFFD166),const Color(0xFFFF8A65),const Color(0xFFB8E4FF)][i%3],i.isOdd);
+      canvas.drawOval(Rect.fromCenter(center:Offset(w*.5,h*1.03),width:w*1.5,height:h*.34),Paint()..color=const Color(0xFF164F49));
+      for(var i=0;i<12;i++) coral(canvas,w*i/11,h*.94, .65+(i%3)*.2,[const Color(0xFFFF8B7B),const Color(0xFFFFC078),const Color(0xFFB78AD6)][i%3]);
+      for(var i=0;i<18;i++) canvas.drawCircle(Offset((i*53.0)%w,h*.88+(i%3)*8),3+(i%3),Paint()..color=const Color(0xFF70C8A7));
+    } else if(style==1){
+      // Sea turtle glides slowly across the middle of the water.
+      final x=w*((t*.12+.08)%1), y=h*.56+math.sin(t*math.pi*2)*h*.035;
+      canvas.save();canvas.translate(x,y);
+      final shell=Paint()..color=const Color(0xFF527B48);
+      canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:76,height:49),shell);
+      canvas.drawOval(const Rect.fromCenter(center:Offset.zero,width:55,height:35),Paint()..color=const Color(0xFF9AAE62));
+      final limb=Paint()..color=const Color(0xFF8FBF78);
+      canvas.drawOval(Rect.fromCenter(center:Offset(-29,-19+math.sin(t*6)*4),width:30,height:13),limb);
+      canvas.drawOval(Rect.fromCenter(center:Offset(25,20+math.sin(t*6+1)*4),width:30,height:13),limb);
+      canvas.drawCircle(const Offset(43,-2),12,limb);canvas.drawCircle(const Offset(48,-5),2,Paint()..color=Colors.black);
+      canvas.restore();
+      for(var i=0;i<5;i++){final xx=w*(.15+i*.18);canvas.drawLine(Offset(xx,h),Offset(xx+math.sin(t*3+i)*12,h*.76),Paint()..color=const Color(0xFF3D9B79).withOpacity(.75)..strokeWidth:5..strokeCap=StrokeCap.round);}
+    } else {
+      // Sunlit tropical lagoon with drifting manta rays and sea grass.
+      for(var i=0;i<3;i++){
+        final x=w*((t*.09+i*.39)%1),y=h*(.35+i*.13);
+        final ray=Path()..moveTo(x-42,y)..quadraticBezierTo(x-10,y-30,x,y-3)..quadraticBezierTo(x+10,y-30,x+42,y)..quadraticBezierTo(x+15,y+22,x,y+8)..quadraticBezierTo(x-15,y+22,x-42,y)..close();
+        canvas.drawPath(ray,Paint()..color=const Color(0xFF174F70).withOpacity(.62));
+      }
+      for(var i=0;i<9;i++){final x=w*i/8;canvas.drawLine(Offset(x,h),Offset(x+math.sin(t*3+i)*14,h*.82),Paint()..color=const Color(0xFF318F79)..strokeWidth:4..strokeCap=StrokeCap.round);}
+      canvas.drawCircle(Offset(w*.78,h*.15),h*.11,Paint()..color=const Color(0xFFFFF1B0).withOpacity(.22));
+    }
+  }
+  @override bool shouldRepaint(covariant _UnderwaterScenePainter old) => old.t!=t || old.style!=style;
 }
 
 class MarketplacePromoBanner extends StatefulWidget {
