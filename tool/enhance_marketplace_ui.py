@@ -18,7 +18,7 @@ if "AnimatedWelcomeMarketplaceHero(" not in s:
     end = s.find(end_marker, start + 1)
     if start < 0 or end < 0:
         raise SystemExit("Could not locate static welcome hero for animated replacement")
-    s = s[:start] + "    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_requestSuperSellerMembership())),\\n" + s[end:]
+    s = s[:start] + "    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_requestSuperSellerMembership())),\n" + s[end:]
 
 if "MarketplacePromoBanner(language:appLanguage" not in s:
     if header not in s: raise SystemExit("Could not locate home header for promotional banner")
