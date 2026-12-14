@@ -24,6 +24,7 @@ import 'order_chat_page.dart';
 import 'product_chat_page.dart';
 import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
+import 'ai_assistant_page.dart';
 import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
 import 'product_offers_page.dart';
@@ -148,9 +149,9 @@ Future<void> main() async {
 const ink = Color(0xFF102544);
 const green = Color(0xFF1769E0); // SokoLink primary cobalt blue
 const flagBlue = Color(0xFF0EA5E9); // bright blue accent
-const flagYellow = Color(0xFFF2C66D); // restrained champagne accent
+const flagYellow = Color(0xFFFFFF00); // vivid yellow requested for the classic SokoLink background
 const gold = Color(0xFFD6AD62);
-const cream = Color(0xFFF4F7FC);
+const cream = Color(0xFFFFFF00);
 
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
   @override
@@ -170,14 +171,14 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final backgrounds = const [
-      Color(0xFFFFF2C6), // Classic warm yellow
-      Color(0xFFF7F4EC), // Ivory
-      Color(0xFFF0F5EE), // Soft sage
+      Color(0xFFFFFF00), // Bright vivid yellow
+      Color(0xFFFFFFFF), // Pure white
+      Color(0xFF808000), // Olive green
     ];
     final accents = const [
-      Color(0xFFC83D35), // Restrained red
-      Color(0xFF24364B), // Navy
-      Color(0xFF397451), // Deep green
+      Color(0xFFB58B00), // Golden contrast on yellow
+      Color(0xFF64748B), // Neutral contrast on white
+      Color(0xFF34420A), // Deep olive contrast
     ];
     canvas.drawColor(backgrounds[style.clamp(0, 2).toInt()], BlendMode.src);
     final accent = accents[style.clamp(0, 2).toInt()];
@@ -2821,6 +2822,15 @@ class _HomePageState extends State<HomePage> {
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+      child: SizedBox(width:double.infinity,child:FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1769E0), foregroundColor: Colors.white),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())),
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text('SokoLink AI Assistant'),
+      )),
+    ),
     Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
       Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
