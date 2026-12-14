@@ -826,6 +826,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String countryCode = 'TZ';
   String search = '';
   String locationFilter = '';
+  String minPriceFilter = '';
+  String maxPriceFilter = '';
   String sortMode = 'recommended';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
@@ -1884,6 +1886,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final matchesMode = discoveryMode != 1 || p.isFeatured;
       return matchesMode && (category == 0 || p.category == cats[category]) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
+        (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
+        (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         tokens.every((token) => searchable.contains(token));
     }).toList();
     if (sortMode == 'price_low') items.sort((a,b) => priceOf(a).compareTo(priceOf(b)));
@@ -1893,8 +1897,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return items;
   }
   List<Product> get recentlyViewedProducts => recentlyViewedIds
-    .map((id) => myProducts.where((p) => p.id == id).firstOrNull)
-    .whereType<Product>()
+    .map((id) => myProducts.where((p) => p.id == id))
+    .where((matches) => matches.isNotEmpty)
+    .map((matches) => matches.first)
     .toList();
   List<Product> get personalizedProducts {
     final viewed = recentlyViewedProducts;
@@ -2217,11 +2222,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
+      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
+        decoration:InputDecoration(hintText:'Min budget (TZS)',prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      const SizedBox(width:8),
+      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
+        decoration:InputDecoration(hintText:'Max budget (TZS)',prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+    ]))),    ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
         decoration:InputDecoration(hintText:'Filter by area (e.g. Kinyerezi, Kariakoo)',prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
-      PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(()=>sortMode=value),
+      PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
         itemBuilder:(_)=>const [
           PopupMenuItem(value:'recommended',child:Text('Recommended')),
           PopupMenuItem(value:'price_low',child:Text('Lowest price first')),
@@ -2482,6 +2494,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height:8),
       Text('${tr('Category:')} ${p.category}'),
       Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
+      Row(children:[const Icon(Icons.visibility_outlined,size:16,color:Colors.black54),const SizedBox(width:5),Text('${p.views} views in the last 7 days',style:const TextStyle(fontSize:12,color:Colors.black54,fontWeight:FontWeight.w600))]),
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
