@@ -360,18 +360,18 @@ class SafetyCenterPage extends StatelessWidget {
       const SizedBox(height: 10),
       OutlinedButton.icon(
         onPressed: () async {
-          final uri = Uri.parse('https://wa.me/201010441544?text=${Uri.encodeComponent('Hello SokoLink Support, I have an inquiry or complaint about the app.')}');
+          final uri = Uri(scheme: 'mailto', path: 'animalslife1707@gmail.com', queryParameters: {'subject': 'SokoLink Support'});
           final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
           if (!opened && context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open WhatsApp. Please check that WhatsApp is installed.')));
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No email app is available on this device. Please use in-app reports.')));
           }
         },
-        icon: const Icon(Icons.chat),
-        label: const Text('Contact SokoLink support on WhatsApp'),
+        icon: const Icon(Icons.email_outlined),
+        label: const Text('Contact SokoLink support by email'),
       ),
       const Padding(
         padding: EdgeInsets.only(top: 8),
-        child: Text('WhatsApp support: +20 101 044 1544', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
+        child: Text('animalslife1707@gmail.com', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
       ),
     ]),
   );
