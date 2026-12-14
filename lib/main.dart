@@ -2692,6 +2692,15 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SafetyCenterPage())),
+          icon: const Icon(Icons.health_and_safety_outlined),
+          label: const Text('Safety center & my reports'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<String>(
         future: _currentUserRole(),
         builder: (context, snapshot) => snapshot.data == 'seller'
