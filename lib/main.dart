@@ -827,6 +827,111 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  Future<bool> _ensureTermsAccepted(String userId) async {
+    const version = '2026-12-14-v1';
+    final client = Supabase.instance.client;
+    try {
+      final existing = await client.from('user_terms_acceptances')
+          .select('terms_version').eq('user_id', userId).maybeSingle();
+      if (existing != null && existing['terms_version'] == version) return true;
+    } catch (error) {
+      debugPrint('SokoLink terms acceptance lookup failed: $error');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please reconnect before accepting the marketplace terms.')),
+      );
+      return false;
+    }
+
+    final copy = switch (appLanguage) {
+      'sw' => (
+        title: 'Masharti ya Matumizi na Wajibu wa Taarifa',
+        body: 'Kwa kutumia SokoLink, unathibitisha kuwa taarifa zote unazoweka ni sahihi, za kweli na hazipotoshi. Unawajibika kikamilifu kwa jina, maelezo, picha, bei, eneo, hali ya bidhaa na mawasiliano unayochapisha. Hairuhusiwi kuchapisha bidhaa bandia, taarifa za udanganyifu, bidhaa zisizo halali au kutumia taarifa za mtu mwingine bila ruhusa. Ukiwasilisha taarifa za uongo au zinazokiuka sheria, akaunti yako inaweza kuzuiwa na unaweza kuwajibishwa kwa mujibu wa sheria zinazotumika. SokoLink ni jukwaa la kuunganisha watumiaji; kila mtumiaji anapaswa kuthibitisha bidhaa, muuzaji na masharti ya malipo kabla ya kufanya muamala.',
+        check: 'Nimesoma na kukubali Masharti ya Matumizi na ninawajibika kwa usahihi wa taarifa ninazowasilisha.',
+        agree: 'Kubali na endelea',
+        decline: 'Sitakubali',
+      ),
+      'ar' => (
+        title: 'شروط الاستخدام ومسؤولية البيانات',
+        body: 'باستخدام SokoLink، تؤكد أن جميع البيانات التي تقدمها صحيحة ودقيقة وغير مضللة. أنت المسؤول مسؤولية كاملة عن الاسم والوصف والصور والأسعار والموقع وحالة المنتج ووسائل الاتصال التي تنشرها. يُحظر نشر منتجات مزيفة أو معلومات احتيالية أو منتجات غير قانونية أو استخدام بيانات الغير دون إذن. إذا قدمت بيانات كاذبة أو مخالفة، فقد يتم تقييد حسابك وقد تتعرض للمساءلة وفق القوانين المعمول بها. SokoLink منصة لربط المستخدمين؛ وعلى كل مستخدم التحقق من المنتج والبائع وشروط الدفع قبل إتمام أي معاملة.',
+        check: 'قرأت شروط الاستخدام وأوافق عليها وأتحمل مسؤولية صحة البيانات التي أقدمها.',
+        agree: 'أوافق وأتابع',
+        decline: 'لا أوافق',
+      ),
+      'fr' => (
+        title: 'Conditions d’utilisation et exactitude des données',
+        body: 'En utilisant SokoLink, vous confirmez que toutes les informations fournies sont exactes, véridiques et non trompeuses. Vous êtes entièrement responsable du nom, de la description, des photos, des prix, du lieu, de l’état des produits et des coordonnées publiés. Il est interdit de publier des produits contrefaits, des informations frauduleuses ou des produits illégaux, ou d’utiliser les données d’autrui sans autorisation. Des informations fausses ou illicites peuvent entraîner la restriction du compte et engager votre responsabilité conformément aux lois applicables. SokoLink met les utilisateurs en relation ; chacun doit vérifier le produit, le vendeur et les modalités de paiement avant toute transaction.',
+        check: 'J’ai lu et j’accepte les conditions et j’assume la responsabilité de l’exactitude des informations fournies.',
+        agree: 'Accepter et continuer',
+        decline: 'Refuser',
+      ),
+      _ => (
+        title: 'Terms of Use & Responsibility for Information',
+        body: 'By using SokoLink, you confirm that all information you submit is accurate, truthful and not misleading. You are fully responsible for the names, descriptions, photos, prices, locations, item conditions and contact details you publish. Fake goods, fraudulent information, unlawful items and use of another person’s information without permission are prohibited. False or unlawful submissions may result in account restrictions and may expose you to liability under applicable laws. SokoLink connects users; each user must independently verify the item, seller and payment terms before completing a transaction.',
+        check: 'I have read and accept the Terms of Use and take responsibility for the accuracy of the information I submit.',
+        agree: 'Agree and continue',
+        decline: 'Do not agree',
+      ),
+    };
+
+    bool checked = false;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: Text(copy.title, style: const TextStyle(fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(copy.body, style: const TextStyle(height: 1.45)),
+                const SizedBox(height: 16),
+                CheckboxListTile(
+                  value: checked,
+                  onChanged: (value) => setDialog(() => checked = value ?? false),
+                  controlAffinity: ListTileControlAffinity.leading,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(copy.check, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            )),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(copy.decline)),
+            FilledButton(
+              onPressed: checked ? () => Navigator.pop(dialogContext, true) : null,
+              child: Text(copy.agree),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (accepted != true) {
+      await client.auth.signOut();
+      return false;
+    }
+    try {
+      await client.from('user_terms_acceptances').upsert({
+        'user_id': userId,
+        'terms_version': version,
+        'language_code': appLanguage,
+        'accepted': true,
+        'accepted_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'user_id');
+      return true;
+    } catch (error) {
+      debugPrint('SokoLink terms acceptance save failed: $error');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your acceptance could not be saved. Please try again.')),
+      );
+      await client.auth.signOut();
+      return false;
+    }
+  }
+
   Future<void> _configureNotificationListener() async {
     if (!supabaseReady) return;
     await _registerFcmToken();
@@ -841,6 +946,8 @@ class _HomePageState extends State<HomePage> {
       if (mounted) setState(() => _unreadNotifications = 0);
       return;
     }
+    final acceptedTerms = await _ensureTermsAccepted(user.id);
+    if (!acceptedTerms || !mounted || client.auth.currentUser?.id != user.id) return;
     try {
       final existing = await client.from('user_notifications')
           .select('id').eq('recipient_id', user.id).isFilter('read_at', null);
