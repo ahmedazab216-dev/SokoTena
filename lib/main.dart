@@ -1616,7 +1616,7 @@ class _HomePageState extends State<HomePage> {
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
       .toList();
     return myProducts.where((p) {
-      final searchable = '\${p.name} \${p.description} \${p.category} \${p.location} \${p.condition ?? ''}'.toLowerCase();
+      final searchable = '${p.name} ${p.description} ${p.category} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       return (category == 0 || p.category == cats[category]) &&
         tokens.every((token) => searchable.contains(token));
     }).toList();
@@ -1812,9 +1812,9 @@ class _HomePageState extends State<HomePage> {
     }
     final remote = p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? <String>[] : [p.imageUrl!]);
     final local = p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? <String>[] : [p.imagePath!]);
-    final link = 'sokolink://product/\${p.id}';
-    final imageLine = remote.isNotEmpty ? '\nPhoto: \${remote.first}' : '';
-    final text = '\${p.name}\nTZS \${money(priceOf(p))} • \${p.location}\n\${p.description}\nOpen in SokoLink: \$link\$imageLine';
+    final link = 'sokolink://product/${p.id}';
+    final imageLine = remote.isNotEmpty ? '\nPhoto: ${remote.first}' : '';
+    final text = '${p.name}\nTZS ${money(priceOf(p))} • ${p.location}\n${p.description}\nOpen in SokoLink: $link$imageLine';
     final files = <XFile>[];
     try {
       if (local.isNotEmpty && await File(local.first).exists()) {
@@ -1827,17 +1827,17 @@ class _HomePageState extends State<HomePage> {
           if (response.statusCode == 200) {
             final bytes = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
             final dir = await getTemporaryDirectory();
-            final file = File('\${dir.path}/sokolink-share-\${DateTime.now().microsecondsSinceEpoch}.jpg');
+            final file = File('${dir.path}/sokolink-share-${DateTime.now().microsecondsSinceEpoch}.jpg');
             await file.writeAsBytes(bytes, flush: true);
             files.add(XFile(file.path));
           }
         } finally { client.close(force: true); }
       }
     } catch (e) {
-      debugPrint('SokoLink share image unavailable: \$e');
+      debugPrint('SokoLink share image unavailable: $e');
     }
     await SharePlus.instance.share(ShareParams(
-      title: 'SokoLink • \${p.name}',
+      title: 'SokoLink • ${p.name}',
       text: text,
       files: files.isEmpty ? null : files,
     ));
