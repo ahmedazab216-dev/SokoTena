@@ -24,30 +24,50 @@ class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with Si
 class _BackdropPainter extends CustomPainter {
   final double t; final int style;
   const _BackdropPainter(this.t, this.style);
+  void _fish(Canvas canvas, Offset center, double scale, double phase, Color color) {
+    canvas.save();
+    canvas.translate(center.dx, center.dy + math.sin(phase) * 7 * scale);
+    canvas.rotate(math.sin(phase * .7) * .08);
+    canvas.scale(scale);
+    final body = Path()
+      ..moveTo(-30, 0)..quadraticBezierTo(-8, -21, 20, -4)
+      ..quadraticBezierTo(30, 0, 20, 4)..quadraticBezierTo(-8, 21, -30, 0)..close();
+    canvas.drawPath(body, Paint()..color = color.withOpacity(.30));
+    final tail = Path()..moveTo(-27,0)..lineTo(-43,-13)..lineTo(-41,0)..lineTo(-43,13)..close();
+    canvas.drawPath(tail, Paint()..color = color.withOpacity(.25));
+    canvas.drawCircle(const Offset(13,-3), 2.1, Paint()..color = Colors.white.withOpacity(.7));
+    canvas.restore();
+  }
   @override void paint(Canvas canvas, Size size) {
-    final r = Offset.zero & size;
-    canvas.drawRect(r, Paint()..shader = const LinearGradient(colors: [Color(0xFFEAF3FF), Color(0xFFF8FBFF), Color(0xFFE8F7F4)]).createShader(r));
-    final a = t * math.pi * 2;
-    final d = math.sin(a);
-    final e = math.cos(a * .72);
-    canvas.drawCircle(Offset(size.width * (.98 - .12 * d), size.height * (.13 + .035 * e)), size.width * .46,
-      Paint()..color = (style == 1 ? const Color(0xFF16A36A) : _blue).withOpacity(.12));
-    canvas.drawCircle(Offset(size.width * (.02 + .13 * e), size.height * (.83 - .045 * d)), size.width * .39,
-      Paint()..color = _sky.withOpacity(.13));
-    final x = .62 + .12 * d;
-    final ribbon = Path()..moveTo(size.width*x,0)..lineTo(size.width,0)..lineTo(size.width,size.height*(.24+.035*e))..lineTo(size.width*(x+.16),size.height*(.31+.035*e))..close();
-    canvas.drawPath(ribbon, Paint()..color = _blue.withOpacity(.12));
-    final stripe = Path()..moveTo(size.width*(x+.02),0)..lineTo(size.width*(x+.085),0)..lineTo(size.width*(x+.25),size.height*.27)..lineTo(size.width*(x+.19),size.height*.29)..close();
-    canvas.drawPath(stripe, Paint()..color = _gold.withOpacity(.24));
-    for (var i=0;i<8;i++) {
-      final px=size.width*(.08+.84*((i*.173+t*(.10+i*.006))%1));
-      final py=size.height*(.16+.72*((.13+i*.119+t*(.075+i*.004))%1));
-      final radius=5.0+(i%3)*4.0;
-      canvas.drawCircle(Offset(px,py),radius,Paint()..color=(i.isEven?_blue:const Color(0xFF16A36A)).withOpacity(.22));
-      canvas.drawCircle(Offset(px,py),radius+4,Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=_blue.withOpacity(.13));
+    final rect = Offset.zero & size;
+    canvas.drawRect(rect, Paint()..shader = const LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFFE6FAFF), Color(0xFFEAF8F6), Color(0xFFF5FCFF)]
+    ).createShader(rect));
+    final wave = t * math.pi * 2;
+    for (var layer=0; layer<3; layer++) {
+      final path=Path()..moveTo(0,size.height*(.20+layer*.24));
+      path.cubicTo(size.width*(.28+.04*math.sin(wave+layer)),size.height*(.10+layer*.24),
+        size.width*(.68+.05*math.cos(wave+layer)),size.height*(.32+layer*.24),
+        size.width,size.height*(.18+layer*.24));
+      path.lineTo(size.width,size.height);
+      path.lineTo(0,size.height); path.close();
+      canvas.drawPath(path,Paint()..color=[const Color(0xFF70D5E5),const Color(0xFF56BFD5),const Color(0xFF9CE5E6)][layer].withOpacity(.045));
     }
-    final wave=Path()..moveTo(0,size.height*(.36+.025*d))..cubicTo(size.width*.28,size.height*(.29-.04*e),size.width*.62,size.height*(.44+.04*d),size.width,size.height*(.34-.02*e));
-    canvas.drawPath(wave,Paint()..color=_blue.withOpacity(.10)..style=PaintingStyle.stroke..strokeWidth=2);
+    // Slow drifting fish silhouettes create a calm aquarium effect without obscuring listings.
+    _fish(canvas,Offset(size.width*(.18+.16*math.sin(wave*.35)),size.height*.23),.72,wave*.55, const Color(0xFF168DAA));
+    _fish(canvas,Offset(size.width*(.78+.12*math.cos(wave*.28)),size.height*.57),.54,wave*.42, const Color(0xFF087F8C));
+    _fish(canvas,Offset(size.width*(.48+.18*math.sin(wave*.22+2)),size.height*.84),.40,wave*.32, const Color(0xFF2A9DB0));
+    for (var i=0;i<22;i++) {
+      final x=size.width*((i*.173+t*(.035+(i%4)*.009))%1);
+      final y=size.height*(1-((i*.137+t*(.10+(i%3)*.018))%1));
+      final radius=2.2+(i%4)*1.35;
+      canvas.drawCircle(Offset(x,y),radius,Paint()..color=Colors.white.withOpacity(.52));
+      canvas.drawCircle(Offset(x,y),radius,Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=const Color(0xFF40AFC1).withOpacity(.22));
+      canvas.drawCircle(Offset(x-radius*.28,y-radius*.28),radius*.22,Paint()..color=Colors.white.withOpacity(.7));
+    }
+    final shimmer=Paint()..shader=LinearGradient(colors:[Colors.transparent,Colors.white.withOpacity(.16),Colors.transparent]).createShader(Rect.fromLTWH(size.width*(.2+.12*math.sin(wave)),0,size.width*.28,size.height));
+    canvas.drawRect(rect,shimmer);
   }
   @override bool shouldRepaint(covariant _BackdropPainter old)=>old.t!=t||old.style!=style;
 }
@@ -235,68 +255,53 @@ class AnimatedWelcomeMarketplaceHero extends StatefulWidget {
 }
 class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> with SingleTickerProviderStateMixin {
   late final AnimationController controller;
-  static const products = <IconData>[
-    Icons.phone_iphone_rounded, Icons.weekend_rounded, Icons.tv_rounded,
-    Icons.shopping_bag_rounded, Icons.directions_bike_rounded, Icons.blender_rounded,
-    Icons.watch_rounded, Icons.chair_rounded,
+  static const productPhotos = <String>[
+    'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=420&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=420&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=420&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=420&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1570222094114-d054a817e56b?w=420&auto=format&fit=crop',
+    'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=420&auto=format&fit=crop',
   ];
-  @override void initState() {
-    super.initState();
-    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
-  }
+  @override void initState() { super.initState(); controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat(); }
   @override void dispose() { controller.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 5, 16, 14),
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(22),
-        child: AnimatedBuilder(
-          animation: controller,
-          builder: (context, _) {
-            final t = controller.value;
-            return Container(
-              height: 174,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  colors: [Color(0xFF0D2B55), Color(0xFF1769E0), Color(0xFF079B91)]),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: _gold.withOpacity(.85), width: 1.2),
-                boxShadow: [BoxShadow(color: _ink.withOpacity(.16), blurRadius: 16, offset: const Offset(0, 6))],
+    child: Material(color: Colors.transparent, child: InkWell(
+      onTap: widget.onTap, borderRadius: BorderRadius.circular(24),
+      child: AnimatedBuilder(animation: controller, builder: (context, _) {
+        final t=controller.value;
+        return Container(height:190,decoration:BoxDecoration(
+          gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF082B50),Color(0xFF087D91),Color(0xFF13A89B)]),
+          borderRadius:BorderRadius.circular(24),border:Border.all(color:_gold.withOpacity(.9),width:1.3),
+          boxShadow:[BoxShadow(color:_ink.withOpacity(.22),blurRadius:22,offset:const Offset(0,9))]),
+          child:Stack(clipBehavior:Clip.hardEdge,children:[
+            Positioned(left:17,top:17,right:145,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('WELCOME TO SOKOLINK',style:TextStyle(color:Color(0xFFFFE5A3),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:.8)),
+              const SizedBox(height:9),
+              const Text('Real products. Real people. Great deals.',style:TextStyle(color:Colors.white,fontSize:18,height:1.14,fontWeight:FontWeight.w900)),
+              const SizedBox(height:8),
+              const Text('Shop local. Sell more. Discover Tanzania.',style:TextStyle(color:Colors.white70,fontSize:10.5)),
+              const SizedBox(height:12),
+              Container(padding:const EdgeInsets.symmetric(horizontal:11,vertical:7),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18)),
+                child:const Text('Explore marketplace  ›',style:TextStyle(color:_ink,fontSize:10,fontWeight:FontWeight.w900))),
+            ])),
+            for(var i=0;i<productPhotos.length;i++)
+              Positioned(
+                right:8+(i%2)*66,
+                top:12+(i~/2)*55+7*math.sin(t*math.pi*2+i*.8),
+                child:Transform.rotate(angle:.045*math.sin(t*math.pi*2+i),child:Container(
+                  width:58,height:48,clipBehavior:Clip.antiAlias,
+                  decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(11),
+                    border:Border.all(color:Colors.white.withOpacity(.8),width:1.5),
+                    boxShadow:[BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:10,offset:const Offset(0,4))]),
+                  child:Image.network(productPhotos[i],fit:BoxFit.cover,
+                    errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFE7F3F5),child:Icon(Icons.photo_outlined,color:_blue))),
+                )),
               ),
-              child: Stack(clipBehavior: Clip.hardEdge, children: [
-                Positioned(left: 18, top: 18, right: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('WELCOME TO SOKOLINK', style: TextStyle(color: Color(0xFFFFE5A3), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                  const SizedBox(height: 8),
-                  const Text('Everything you need,\\nin one marketplace.', style: TextStyle(color: Colors.white, fontSize: 19, height: 1.15, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 7),
-                  const Text('Shop local. Sell more. Discover great deals.', style: TextStyle(color: Colors.white70, fontSize: 11)),
-                  const SizedBox(height: 11),
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                    child: const Text('View seller packages  ›', style: TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900))),
-                ])),
-                for (var i=0;i<products.length;i++)
-                  Positioned(
-                    right: 10 + (i%3)*42,
-                    bottom: 13 + ((i%2)*44) + 7*math.sin((t*math.pi*2)+(i*.8)),
-                    child: Transform.rotate(
-                      angle: .10*math.sin(t*math.pi*2+i),
-                      child: Container(
-                        width: 37, height: 37,
-                        decoration: BoxDecoration(color: Colors.white.withOpacity(.94), borderRadius: BorderRadius.circular(11),
-                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 8, offset: const Offset(0,3))]),
-                        child: Icon(products[i], color: i.isEven ? _blue : const Color(0xFF13966D), size: 22),
-                      ),
-                    ),
-                  ),
-                Positioned(right: 12, top: 12, child: Text('🇹🇿', style: TextStyle(fontSize: 20, shadows: [Shadow(color: Colors.black.withOpacity(.18), blurRadius: 5)]))),
-              ]),
-            );
-          },
-        ),
-      ),
-    ),
+            Positioned(right:12,bottom:8,child:Text('🇹🇿',style:TextStyle(fontSize:18,shadows:[Shadow(color:Colors.black.withOpacity(.2),blurRadius:5)]))),
+          ]));
+      }),
+    )),
   );
 }
