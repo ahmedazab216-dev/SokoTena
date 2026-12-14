@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const _aiBlue = Color(0xFF1769E0);
+const _aiGreen = Color(0xFF1EB53A);
 const _aiInk = Color(0xFF102544);
 
 class AiAssistantPage extends StatefulWidget {
@@ -90,7 +90,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
         child: const Row(children: [
-          CircleAvatar(backgroundColor: Color(0xFFEAF2FF), child: Icon(Icons.auto_awesome, color: _aiBlue)),
+          CircleAvatar(backgroundColor: Color(0xFFE8F5E9), child: Icon(Icons.auto_awesome, color: _aiGreen)),
           SizedBox(width: 10),
           Expanded(child: Text('Ask about buying, selling, listings, orders or complaints. English, Kiswahili, Arabic and French are supported.',
             style: TextStyle(color: _aiInk, fontSize: 13, height: 1.35))),
@@ -119,7 +119,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   margin: const EdgeInsets.symmetric(vertical: 5),
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(
-                    color: mine ? const Color(0xFF1769E0) : Colors.white,
+                    color: mine ? const Color(0xFF1EB53A) : Colors.white,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(item['content'] ?? '',
@@ -148,7 +148,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           const SizedBox(width: 8),
           IconButton.filled(
             onPressed: _busy ? null : _send,
-            style: IconButton.styleFrom(backgroundColor: _aiBlue, foregroundColor: Colors.white),
+            style: IconButton.styleFrom(backgroundColor: _aiGreen, foregroundColor: Colors.white),
             icon: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
               : const Icon(Icons.send_rounded),
           ),
