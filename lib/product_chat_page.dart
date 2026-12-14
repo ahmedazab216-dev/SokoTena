@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'marketplace_growth_pages.dart';
 
 class ProductChatPage extends StatefulWidget {
   const ProductChatPage({super.key, required this.productId, required this.productName, this.conversationPartnerId});
@@ -94,7 +95,26 @@ class _ProductChatPageState extends State<ProductChatPage> {
     final user = _client.auth.currentUser;
     if (user == null) return const Scaffold(body: Center(child: Text('Sign in to chat.')));
     return Scaffold(
-      appBar: AppBar(title: Text('Chat • ${widget.productName}')),
+      appBar: AppBar(
+        title: Text('Chat • ${widget.productName}'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Safety and reporting',
+            onSelected: (value) {
+              final otherUser = user.id == _sellerId ? _partnerId : _sellerId;
+              if (value == 'listing') {
+                MarketplaceReportDialog.show(context, targetType: 'listing', productId: widget.productId);
+              } else if (value == 'account' && otherUser != null) {
+                MarketplaceReportDialog.show(context, targetType: 'account', reportedUserId: otherUser);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'listing', child: Text('Report this listing')),
+              PopupMenuItem(value: 'account', child: Text('Report this account')),
+            ],
+          ),
+        ],
+      ),
       body: Column(children: [
         Container(width: double.infinity, margin: const EdgeInsets.all(12), padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: const Color(0xFFFFF4D8), borderRadius: BorderRadius.circular(12)),
@@ -124,6 +144,23 @@ class _ProductChatPageState extends State<ProductChatPage> {
               });
             })),
         if (_blockedReason != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Text(_blockedReason!, style: const TextStyle(color: Colors.red, fontSize: 12))),
+        if (_partnerId != null) Padding(
+          padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(spacing: 6, runSpacing: 4, children: [
+              'Is this item still available?',
+              'Can you share more details?',
+              'Is the price negotiable?',
+            ].map((reply) => ActionChip(
+              label: Text(reply, style: const TextStyle(fontSize: 11)),
+              onPressed: _busy ? null : () => setState(() {
+                _message.text = reply;
+                _message.selection = TextSelection.collapsed(offset: reply.length);
+              }),
+            )).toList()),
+          ),
+        ),
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(10,4,10,8), child: Row(children: [
           Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 4, onChanged: (_) { if (_blockedReason != null) setState(() => _blockedReason = null); },
             decoration: const InputDecoration(hintText: 'Message (no phone, email or links)'))),
