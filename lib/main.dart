@@ -173,12 +173,12 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     final backgrounds = const [
       Color(0xFFFFFF00), // Bright vivid yellow
       Color(0xFFFFFFFF), // Pure white
-      Color(0xFFFF0000), // Red
+      Color(0xFF1EB53A), // Tanzania flag green
     ];
     final accents = const [
       Color(0xFFB58B00), // Golden contrast on yellow
       Color(0xFF64748B), // Neutral contrast on white
-      Color(0xFF8B0000), // Deep red contrast
+      Color(0xFF0B5D1E), // Deep Tanzania green contrast
     ];
     canvas.drawColor(backgrounds[style.clamp(0, 2).toInt()], BlendMode.src);
     final accent = accents[style.clamp(0, 2).toInt()];
@@ -752,6 +752,66 @@ class OrderDetailsPage extends StatelessWidget {
     ]));
   }
   Widget _row(IconData icon,String label,String value)=>ListTile(contentPadding:EdgeInsets.zero,leading:Icon(icon,color:green),title:Text(label,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(value,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
+}
+
+class ProductCardMedia extends StatefulWidget {
+  final Product product;
+  const ProductCardMedia({super.key,required this.product});
+  @override State<ProductCardMedia> createState()=>_ProductCardMediaState();
+}
+class _ProductCardMediaState extends State<ProductCardMedia> {
+  Timer? _timer;
+  int _index=0;
+  bool _showLogo=false;
+  List<String> get _photos {
+    final p=widget.product;
+    final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
+    final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
+    return [...local.where((v)=>v.isNotEmpty),...remote.where((v)=>v.isNotEmpty)];
+  }
+  @override void initState(){super.initState();_startSlideshow();}
+  @override void didUpdateWidget(covariant ProductCardMedia oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(oldWidget.product.id!=widget.product.id ||
+       oldWidget.product.imagePaths!=widget.product.imagePaths ||
+       oldWidget.product.imageUrls!=widget.product.imageUrls ||
+       oldWidget.product.imagePath!=widget.product.imagePath ||
+       oldWidget.product.imageUrl!=widget.product.imageUrl){
+      _index=0;_showLogo=false;_startSlideshow();
+    }
+  }
+  void _startSlideshow(){
+    _timer?.cancel();
+    if(_photos.isEmpty)return;
+    final interval=_photos.length>1?const Duration(milliseconds:1450):const Duration(milliseconds:2600);
+    _timer=Timer.periodic(interval,(_){
+      if(!mounted)return;
+      setState((){
+        if(_photos.length>1){_index=(_index+1)%_photos.length;}
+        else{_showLogo=!_showLogo;}
+      });
+    });
+  }
+  @override void dispose(){_timer?.cancel();super.dispose();}
+  Widget _photo(String path){
+    final file=File(path);
+    if(file.existsSync())return Image.file(file,width:double.infinity,height:double.infinity,fit:BoxFit.cover);
+    return Image.network(path,width:double.infinity,height:double.infinity,fit:BoxFit.cover,
+      errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:44)));
+  }
+  @override Widget build(BuildContext context){
+    final photos=_photos;
+    if(photos.isEmpty)return const Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Colors.black38));
+    return ClipRRect(borderRadius:BorderRadius.circular(14),child:AnimatedSwitcher(
+      duration:const Duration(milliseconds:320),
+      switchInCurve:Curves.easeOut,
+      switchOutCurve:Curves.easeIn,
+      child:_showLogo && photos.length==1
+        ? const ColoredBox(key:ValueKey('sokolink-card-logo-bg'),color:Color(0xFFF7FAF8),
+            child:Center(child:SokoLinkLogo(size:68)))
+        : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
+    ));
+  }
 }
 
 class HomePage extends StatefulWidget {
@@ -2152,13 +2212,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         label:Text(loadingMoreProducts?'Loading...':'Load more products')))))
   ]);
 
-  Widget _productVisual(Product p) {
-    final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
-    final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
-    if(local.isNotEmpty && File(local.first).existsSync()) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(local.first),width:double.infinity,height:double.infinity,fit:BoxFit.cover));
-    if(remote.isNotEmpty) return ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(remote.first,width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:44))));
-    return const Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Colors.black38));
-  }
+  Widget _productVisual(Product p) => ProductCardMedia(product:p);
 
   Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
@@ -3037,7 +3091,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
       ChoiceChip(label:Text(tr('Bright yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.circle,color:Color(0xFFFFFF00))),
       ChoiceChip(label:Text(tr('Pure white')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle,color:Colors.white)),
-      ChoiceChip(label:Text(tr('Red')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFFFF0000))),
+      ChoiceChip(label:Text(tr('Tanzania green')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFF1EB53A))),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
