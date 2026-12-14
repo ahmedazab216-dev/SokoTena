@@ -1341,6 +1341,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
   String tr(String key) {
     const words={
+      "Recently viewed": {'ar': "شاهدتها مؤخرًا", 'sw': "Ulizotazama hivi karibuni", 'fr': "Récemment consultés"},
+      "Picked for you": {'ar': "اختيرت لك", 'sw': "Zilizochaguliwa kwa ajili yako", 'fr': "Sélectionnés pour vous"},
+      "Filter by area (e.g. Kinyerezi, Kariakoo)": {'ar': "تصفية حسب المنطقة (مثل Kinyerezi أو Kariakoo)", 'sw': "Chuja kwa eneo (mf. Kinyerezi, Kariakoo)", 'fr': "Filtrer par quartier (ex. Kinyerezi, Kariakoo)"},
+      "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
+      "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
+      "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
+      "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
+      "Highest price first": {'ar': "الأعلى سعرًا أولًا", 'sw': "Bei ya juu kwanza", 'fr': "Prix décroissant"},
+      "Recently uploaded": {'ar': "أضيفت مؤخرًا", 'sw': "Zilizopakiwa hivi karibuni", 'fr': "Ajoutés récemment"},
+      "Most viewed": {'ar': "الأكثر مشاهدة", 'sw': "Zilizotazamwa zaidi", 'fr': "Les plus consultés"},
+      "views in the last 7 days": {'ar': "مشاهدة خلال آخر 7 أيام", 'sw': "mionekano ndani ya siku 7", 'fr': "vues au cours des 7 derniers jours"},
       "Seller commission ledger": {'ar': "سجل عمولات البائع", 'sw': "Daftari la kamisheni za wauzaji", 'fr': "Registre des commissions vendeurs"},
       "Support: customer complaints inbox": {'ar': "الدعم: صندوق شكاوى العملاء", 'sw': "Usaidizi: kikasha cha malalamiko", 'fr': "Assistance : boîte des réclamations clients"},
       "Admin: manage customer reports": {'ar': "الإدارة: إدارة بلاغات العملاء", 'sw': "Msimamizi: simamia taarifa za wateja", 'fr': "Admin : gérer les signalements clients"},
@@ -2210,7 +2221,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (value == 1) {
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductOffersPage()));
       } else {
-        setState(()=>discoveryMode=value);
+        setState(() { discoveryMode=value; sortMode='recommended'; });
       }
     },
     selectedColor: const Color(0xFFB3261E),
@@ -2235,22 +2246,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
       Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
-        decoration:InputDecoration(hintText:'Min budget (TZS)',prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+        decoration:InputDecoration(hintText:tr('Min budget (TZS)'),prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
       Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
-        decoration:InputDecoration(hintText:'Max budget (TZS)',prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+        decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),    ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
-        decoration:InputDecoration(hintText:'Filter by area (e.g. Kinyerezi, Kariakoo)',prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+        decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
       PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
         itemBuilder:(_)=>const [
-          PopupMenuItem(value:'recommended',child:Text('Recommended')),
-          PopupMenuItem(value:'price_low',child:Text('Lowest price first')),
-          PopupMenuItem(value:'price_high',child:Text('Highest price first')),
-          PopupMenuItem(value:'newest',child:Text('Recently uploaded')),
-          PopupMenuItem(value:'most_viewed',child:Text('Most viewed')),
+          PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),
+          PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),
+          PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),
+          PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),
+          PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
         ],child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.tune_rounded,color:green))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Wrap(spacing:8,runSpacing:8,children:[
@@ -2261,11 +2272,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]))),
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Padding(padding:EdgeInsets.only(left:4,bottom:9),child:Text('Recently viewed',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
+      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
       SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(recentlyViewedProducts[index])))),
     ]))),
     if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Padding(padding:EdgeInsets.only(left:4,bottom:9),child:Text('Picked for you',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
+      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Picked for you'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
       SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(personalizedProducts[index])))),
     ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
@@ -2306,7 +2317,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
         Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Expanded(child:Text(p.location,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:Colors.black54)))]),
-        Row(children:[const Icon(Icons.visibility_outlined,size:12,color:Colors.black45),const SizedBox(width:3),Text('${p.views} views • 7 days',style:const TextStyle(fontSize:10,color:Colors.black54))]),
+        Row(children:[const Icon(Icons.visibility_outlined,size:12,color:Colors.black45),const SizedBox(width:3),Text('${p.views} ${tr('views in the last 7 days')}',style:const TextStyle(fontSize:10,color:Colors.black54))]),
         const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${money(priceOf(p))}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
@@ -2505,7 +2516,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height:8),
       Text('${tr('Category:')} ${p.category}'),
       Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
-      Row(children:[const Icon(Icons.visibility_outlined,size:16,color:Colors.black54),const SizedBox(width:5),Text('${p.views} views in the last 7 days',style:const TextStyle(fontSize:12,color:Colors.black54,fontWeight:FontWeight.w600))]),
+      Row(children:[const Icon(Icons.visibility_outlined,size:16,color:Colors.black54),const SizedBox(width:5),Text('${p.views} ${tr('views in the last 7 days')}',style:const TextStyle(fontSize:12,color:Colors.black54,fontWeight:FontWeight.w600))]),
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
