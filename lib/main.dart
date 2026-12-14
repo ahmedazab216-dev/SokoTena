@@ -2839,7 +2839,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Widget _account() => SingleChildScrollView(child: Column(children:[
+  Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Theme.of(context).colorScheme.surface.withOpacity(.96),child:Column(children:[
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
@@ -3032,7 +3032,7 @@ class _HomePageState extends State<HomePage> {
             ])
           : const SizedBox.shrink(),
       )
-  ]));
+  ])));
 
   Future<String> _currentUserRole() async {
     if (!supabaseReady) return 'customer';
