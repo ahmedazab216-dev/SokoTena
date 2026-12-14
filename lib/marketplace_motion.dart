@@ -16,64 +16,37 @@ class AnimatedMarketBackdrop extends StatefulWidget {
 }
 class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with SingleTickerProviderStateMixin {
   late final AnimationController c;
-  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 11))..repeat(); }
+  static const String _reefPhoto = 'https://images.unsplash.com/photo-1582623838120-455da222cdc7?auto=format&fit=crop&w=1800&q=82';
+  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 34))..repeat(); }
   @override void dispose() { c.dispose(); super.dispose(); }
   @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
-    animation: c, builder: (_, __) => CustomPaint(painter: _BackdropPainter(c.value, widget.style), child: const SizedBox.expand())));
-}
-class _BackdropPainter extends CustomPainter {
-  final double t; final int style;
-  const _BackdropPainter(this.t, this.style);
-  void _fish(Canvas canvas, Offset center, double scale, double phase, Color color) {
-    canvas.save();
-    canvas.translate(center.dx, center.dy + math.sin(phase) * 7 * scale);
-    canvas.rotate(math.sin(phase * .7) * .08);
-    canvas.scale(scale);
-    final body = Path()
-      ..moveTo(-30, 0)..quadraticBezierTo(-8, -21, 20, -4)
-      ..quadraticBezierTo(30, 0, 20, 4)..quadraticBezierTo(-8, 21, -30, 0)..close();
-    canvas.drawPath(body, Paint()..color = color.withOpacity(.30));
-    final tail = Path()..moveTo(-27,0)..lineTo(-43,-13)..lineTo(-41,0)..lineTo(-43,13)..close();
-    canvas.drawPath(tail, Paint()..color = color.withOpacity(.25));
-    canvas.drawCircle(const Offset(13,-3), 2.1, Paint()..color = Colors.white.withOpacity(.7));
-    canvas.restore();
-  }
-  @override void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..shader = const LinearGradient(
-      begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFFE6FAFF), Color(0xFFEAF8F6), Color(0xFFF5FCFF)]
-    ).createShader(rect));
-    final wave = t * math.pi * 2;
-    for (var layer=0; layer<3; layer++) {
-      final path=Path()..moveTo(0,size.height*(.20+layer*.24));
-      path.cubicTo(size.width*(.28+.04*math.sin(wave+layer)),size.height*(.10+layer*.24),
-        size.width*(.68+.05*math.cos(wave+layer)),size.height*(.32+layer*.24),
-        size.width,size.height*(.18+layer*.24));
-      path.lineTo(size.width,size.height);
-      path.lineTo(0,size.height); path.close();
-      canvas.drawPath(path,Paint()..color=[const Color(0xFF70D5E5),const Color(0xFF56BFD5),const Color(0xFF9CE5E6)][layer].withOpacity(.045));
-    }
-    // Slow drifting fish silhouettes create a calm aquarium effect without obscuring listings.
-    _fish(canvas,Offset(size.width*(.18+.16*math.sin(wave*.35)),size.height*.23),.72,wave*.55, const Color(0xFF168DAA));
-    _fish(canvas,Offset(size.width*(.78+.12*math.cos(wave*.28)),size.height*.57),.54,wave*.42, const Color(0xFF087F8C));
-    _fish(canvas,Offset(size.width*(.48+.18*math.sin(wave*.22+2)),size.height*.84),.40,wave*.32, const Color(0xFF2A9DB0));
-    for (var i=0;i<22;i++) {
-      final x=size.width*((i*.173+t*(.035+(i%4)*.009))%1);
-      final y=size.height*(1-((i*.137+t*(.10+(i%3)*.018))%1));
-      final radius=2.2+(i%4)*1.35;
-      canvas.drawCircle(Offset(x,y),radius,Paint()..color=Colors.white.withOpacity(.52));
-      canvas.drawCircle(Offset(x,y),radius,Paint()..style=PaintingStyle.stroke..strokeWidth=1..color=const Color(0xFF40AFC1).withOpacity(.22));
-      canvas.drawCircle(Offset(x-radius*.28,y-radius*.28),radius*.22,Paint()..color=Colors.white.withOpacity(.7));
-    }
-    final shimmer=Paint()..shader=LinearGradient(colors:[Colors.transparent,Colors.white.withOpacity(.16),Colors.transparent]).createShader(Rect.fromLTWH(size.width*(.2+.12*math.sin(wave)),0,size.width*.28,size.height));
-    canvas.drawRect(rect,shimmer);
-  }
-  @override bool shouldRepaint(covariant _BackdropPainter old)=>old.t!=t||old.style!=style;
+    animation: c,
+    builder: (_, __) {
+      final t=c.value;
+      return ClipRect(child: Stack(fit:StackFit.expand,children:[
+        Transform.scale(
+          scale:1.015 + .035 * (0.5 + .5 * math.sin(t * math.pi * 2)),
+          child: Transform.translate(
+            offset:Offset(math.sin(t*math.pi*2)*7,math.cos(t*math.pi*2)*4),
+            child:Image.network(_reefPhoto,fit:BoxFit.cover,
+              filterQuality:FilterQuality.medium,
+              errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(
+                gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+                  colors:[Color(0xFFB9E6F1),Color(0xFFEAF7F7)]))),
+            ),
+          ),
+        ),
+        // A light veil keeps text and listing cards readable while the real reef remains visible.
+        const DecoratedBox(decoration:BoxDecoration(
+          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+            colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)]))),
+      ]));
+    },
+  ));
 }
 
 class MarketplacePromoBanner extends StatefulWidget {
-  final String language; final VoidCallback onTap;
+  final String language; final ValueChanged<int> onTap;
   const MarketplacePromoBanner({super.key,required this.language,required this.onTap});
   @override State<MarketplacePromoBanner> createState()=>_MarketplacePromoBannerState();
 }
@@ -111,7 +84,7 @@ class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> with Si
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: widget.onTap,
+          onTap: () => widget.onTap(index),
           borderRadius: BorderRadius.circular(22),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 550),
