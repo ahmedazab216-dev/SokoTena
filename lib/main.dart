@@ -1735,9 +1735,10 @@ class _HomePageState extends State<HomePage> {
 
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
+    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
       decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
-    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>setState(()=>tab=4))),
+    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
       selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
@@ -2279,6 +2280,33 @@ class _HomePageState extends State<HomePage> {
           ),
       ],
     );
+  }
+
+  Future<void> _handlePromoAction(int actionIndex) async {
+    if (!mounted) return;
+    setState(() => tab = 4);
+    var user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      await _emailSignIn();
+      user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+      if (user == null || !mounted) return;
+    }
+    if (actionIndex == 0) return;
+    final role = await _currentUserRole();
+    if (!mounted) return;
+    if (role == 'seller') {
+      if (actionIndex == 3) {
+        await _addProduct();
+      } else {
+        await _requestSuperSellerMembership();
+      }
+    } else if (role == 'customer') {
+      await _requestSellerAccess();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Open your account to manage seller access and promotional plans.')),
+      );
+    }
   }
 
   Future<void> _requestSuperSellerMembership() async {
