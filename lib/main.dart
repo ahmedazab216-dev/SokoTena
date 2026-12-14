@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'package:app_links/app_links.dart';
 import 'money_formatter.dart';
+import 'marketplace_motion.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -1670,7 +1671,7 @@ class _HomePageState extends State<HomePage> {
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         body:Stack(children:[
-          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          Positioned.fill(child:AnimatedMarketBackdrop(style:backgroundStyle)),
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
@@ -1736,13 +1737,7 @@ class _HomePageState extends State<HomePage> {
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
       decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Container(padding:const EdgeInsets.all(20),
-      decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF123B78),Color(0xFF1769E0),Color(0xFF0EA5E9)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.75),width:1.2),boxShadow:[BoxShadow(color:ink.withOpacity(.12),blurRadius:14,offset:const Offset(0,6))]),
-      child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('WELCOME TO SOKOLINK'),style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.bold,letterSpacing:1)), 
-        const SizedBox(height:12),const Text('Everything you need,\nin one marketplace.',style:TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w800,height:1.15)),
-        const SizedBox(height:8),const Text('Shop local. Live better.',style:TextStyle(color:Colors.white70,fontSize:12))
-      ])),const Text('🛍️',style:TextStyle(fontSize:65))])))),
+    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>setState(()=>tab=4))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
       selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
@@ -1859,6 +1854,77 @@ class _HomePageState extends State<HomePage> {
       ]);
     });
 
+  Product _productFromRelatedRow(Map<String,dynamic> row) => Product(
+    row['id'].toString(), (row['name']??'').toString(), (row['category']??'Other').toString(),
+    (row['emoji']??'🛍️').toString(), (row['price_tzs']??0).toString(),
+    (row['location']??'').toString(), (row['description']??'').toString(),
+    imageUrl:row['image_url'] as String?,
+    imageUrls:List<String>.from(row['image_urls']??(row['image_url']==null?[]:[row['image_url']])),
+    videoUrl:row['video_url'] as String?, condition:row['condition'] as String?,
+  );
+
+  Widget _relatedProductStrip(String title,List<Product> items) {
+    if(items.isEmpty)return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Padding(padding:const EdgeInsets.only(top:18,bottom:9),child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:ink))),
+      SizedBox(height:174,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:items.length,
+        separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index){
+          final item=items[index];
+          final url=item.imageUrls.isNotEmpty?item.imageUrls.first:item.imageUrl;
+          return SizedBox(width:132,child:InkWell(borderRadius:BorderRadius.circular(14),onTap:(){
+            Navigator.pop(context);
+            Future<void>.delayed(const Duration(milliseconds:180),()=>_details(item));
+          },child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFFE4EDF4)),boxShadow:[BoxShadow(color:ink.withOpacity(.06),blurRadius:9)]),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:Stack(fit:StackFit.expand,children:[
+                ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(14)),child:url==null||url.isEmpty
+                  ?const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo pending',style:TextStyle(fontSize:10,color:Colors.black45))))
+                  :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo unavailable',style:TextStyle(fontSize:9,color:Colors.black45))))),
+                if(item.videoUrl!=null&&item.videoUrl!.isNotEmpty)const Positioned(right:6,top:6,child:CircleAvatar(radius:13,backgroundColor:Colors.black54,child:Icon(Icons.play_arrow,color:Colors.white,size:18))),
+              ])),
+              Padding(padding:const EdgeInsets.fromLTRB(8,7,8,7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:ink)),
+                Text('TZS ${money(priceOf(item))}',maxLines:1,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:green)),
+              ]))
+            ]))));
+        })),
+    ]);
+  }
+
+  Widget _relatedProductsSection(Product product) => FutureBuilder<Map<String,dynamic>>(
+    future:() async {
+      if(!supabaseReady||product.id.isEmpty||product.id.startsWith('user-'))return <String,dynamic>{};
+      final client=Supabase.instance.client;
+      final current=await client.from('products').select('seller_id').eq('id',product.id).maybeSingle();
+      final similarRows=await client.from('products')
+        .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+        .eq('category',product.category).neq('id',product.id).limit(12);
+      List<dynamic> sellerRows=[];
+      final sellerId=current?['seller_id'];
+      if(sellerId!=null) {
+        sellerRows=await client.from('products')
+          .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+          .eq('seller_id',sellerId).neq('id',product.id).limit(8);
+      }
+      return <String,dynamic>{'similar':similarRows,'seller':sellerRows};
+    }(),
+    builder:(context,snapshot){
+      if(!supabaseReady||product.id.startsWith('user-'))return const SizedBox.shrink();
+      if(snapshot.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.symmetric(vertical:18),child:Center(child:SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))));
+      if(snapshot.hasError||!snapshot.hasData)return const SizedBox.shrink();
+      final data=snapshot.data!;
+      final similar=(data['similar'] as List? ?? const []).map((row)=>_productFromRelatedRow(Map<String,dynamic>.from(row as Map))).toList();
+      final seller=(data['seller'] as List? ?? const []).map((row)=>_productFromRelatedRow(Map<String,dynamic>.from(row as Map))).toList();
+      final videos=similar.where((item)=>item.videoUrl!=null&&item.videoUrl!.isNotEmpty).toList();
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        _relatedProductStrip('More from this seller',seller),
+        _relatedProductStrip('Similar products',similar),
+        _relatedProductStrip('Related product videos',videos),
+        if(seller.isEmpty&&similar.isEmpty)const Padding(padding:EdgeInsets.only(top:12),child:Text('More matching listings will appear as sellers add products.',style:TextStyle(fontSize:12,color:Colors.black54))),
+      ]);
+    },
+  );
+
   void _details(Product p) {
     final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
     final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
@@ -1893,6 +1959,7 @@ class _HomePageState extends State<HomePage> {
       if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
       const SizedBox(height:14),
       _sellerRatingSection(p),
+      _relatedProductsSection(p),
       const SizedBox(height:16),
       Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
