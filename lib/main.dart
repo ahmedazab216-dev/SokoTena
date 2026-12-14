@@ -147,8 +147,8 @@ Future<void> main() async {
 }
 
 const ink = Color(0xFF102544);
-const green = Color(0xFF1769E0); // SokoLink primary cobalt blue
-const flagBlue = Color(0xFF0EA5E9); // bright blue accent
+const green = Color(0xFF1EB53A); // Tanzania flag green
+const flagGreen = Color(0xFF0B5D1E); // deep Tanzania green contrast
 const flagYellow = Color(0xFFFFFF00); // vivid yellow requested for the classic SokoLink background
 const gold = Color(0xFFD6AD62);
 const cream = Color(0xFFFFFF00);
@@ -223,7 +223,7 @@ class SokoLinkApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.light,
         scaffoldBackgroundColor: cream,
-        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(primary: green, secondary: flagBlue, surface: Colors.white),
+        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(primary: green, secondary: flagGreen, surface: Colors.white),
         appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: ink, elevation: 0, centerTitle: false),
         cardTheme: CardThemeData(color: Colors.white, elevation: 2, shadowColor: Color(0x14102544), shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
         inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFE4EAF3))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5))),
@@ -2233,7 +2233,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1769E0),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:13)),
+      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:13)),
       onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
       icon:const Icon(Icons.auto_awesome_rounded),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontWeight:FontWeight.w800)),
     )))),
@@ -2390,7 +2390,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           const Padding(padding:EdgeInsets.only(top:6),child:Chip(
             avatar:Icon(Icons.verified,color:Colors.white,size:16),
             label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
-            backgroundColor:Color(0xFF1769E0),
+            backgroundColor:Color(0xFF1EB53A),
           )),
         if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
           Align(
@@ -3088,7 +3088,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     Padding(
       padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
       child: SizedBox(width:double.infinity,child:FilledButton.icon(
-        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1769E0), foregroundColor: Colors.white),
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1EB53A), foregroundColor: Colors.white),
         onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())),
         icon: const Icon(Icons.auto_awesome_rounded),
         label: const Text('SokoLink AI Assistant'),
