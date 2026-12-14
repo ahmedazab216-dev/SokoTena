@@ -25,6 +25,7 @@ import 'product_chat_page.dart';
 import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
 import 'marketplace_growth_pages.dart';
+import 'marketplace_report_dialog.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
