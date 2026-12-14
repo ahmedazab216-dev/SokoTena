@@ -41,7 +41,7 @@ class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with Si
     )),
     const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(
       gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)]))),
+        colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)])))),
   ]));
 }
 
