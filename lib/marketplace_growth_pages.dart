@@ -304,3 +304,104 @@ class _SharedProductPageState extends State<SharedProductPage> {
     );
   }
 }
+
+
+class SafetyCenterPage extends StatelessWidget {
+  const SafetyCenterPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('SokoLink Safety Center')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      const Text('Stay safe when buying and selling', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      const Text('Use these steps before meeting a buyer or seller:', style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 14),
+      _SafetyTip(icon: Icons.location_on_outlined, title: 'Meet in a public place', body: 'Choose a busy, well-lit public location. Avoid isolated places and tell someone where you are going.'),
+      _SafetyTip(icon: Icons.visibility_outlined, title: 'Inspect before paying', body: 'Check the item, test it where possible, and confirm that it matches the listing before handing over money.'),
+      _SafetyTip(icon: Icons.lock_outline, title: 'Protect your account', body: 'Never share passwords, one-time codes, PINs or banking details with another user.'),
+      _SafetyTip(icon: Icons.payments_outlined, title: 'Avoid advance-payment pressure', body: 'Be cautious if someone demands a deposit, asks you to pay outside the agreed arrangement, or pressures you to act quickly.'),
+      _SafetyTip(icon: Icons.chat_outlined, title: 'Keep communication in SokoLink', body: 'Use the in-app chat so you can refer to the conversation if you need help from support.'),
+      _SafetyTip(icon: Icons.flag_outlined, title: 'Report suspicious behaviour', body: 'Open the listing or chat menu and report the listing or account. Our support team can review the report and update its status.'),
+      const SizedBox(height: 10),
+      const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('SokoLink currently provides marketplace communication and safety guidance. It does not hold money in escrow or guarantee a private transaction. Inspect items and agree on payment safely.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyMarketplaceReportsPage())),
+        icon: const Icon(Icons.assignment_outlined),
+        label: const Text('Track my submitted reports'),
+      ),
+    ]),
+  );
+}
+
+class _SafetyTip extends StatelessWidget {
+  const _SafetyTip({required this.icon, required this.title, required this.body});
+  final IconData icon;
+  final String title;
+  final String body;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: const Color(0xFF1769E0), size: 24),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(body, style: const TextStyle(color: Colors.black54, height: 1.35)),
+      ])),
+    ])),
+  );
+}
+
+class MyMarketplaceReportsPage extends StatefulWidget {
+  const MyMarketplaceReportsPage({super.key});
+  @override
+  State<MyMarketplaceReportsPage> createState() => _MyMarketplaceReportsPageState();
+}
+class _MyMarketplaceReportsPageState extends State<MyMarketplaceReportsPage> {
+  bool _loading = true;
+  String? _error;
+  List<Map<String,dynamic>> _rows = [];
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to track your reports.');
+      final rows = await Supabase.instance.client.from('marketplace_reports')
+        .select('id,target_type,reason,details,status,admin_reply,created_at,reviewed_at')
+        .eq('reporter_id', user.id).order('created_at', ascending: false);
+      if (mounted) setState(() { _rows = List<Map<String,dynamic>>.from(rows); _loading = false; });
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+  Color _statusColor(String status) {
+    if (status == 'resolved') return Colors.green;
+    if (status == 'dismissed') return Colors.grey;
+    if (status == 'under_review') return Colors.orange;
+    return const Color(0xFF1769E0);
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My reports'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    body: _loading ? const Center(child: CircularProgressIndicator())
+      : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
+      : _rows.isEmpty ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('You have not submitted any marketplace reports yet. Open a listing or chat to report a concern.')))
+      : ListView.separated(padding: const EdgeInsets.all(14), itemCount: _rows.length, separatorBuilder: (_,__) => const SizedBox(height: 8),
+        itemBuilder: (context, i) {
+          final row = _rows[i];
+          final status = (row['status'] ?? 'received').toString();
+          final created = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(row['reason'].toString(), style: const TextStyle(fontWeight: FontWeight.w800))),
+              Chip(label: Text(status.replaceAll('_',' ').toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)), backgroundColor: _statusColor(status)),
+            ]),
+            Text('${row['target_type']} • ${created == null ? '' : created.toString().split('.').first}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            if ((row['details'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(row['details'].toString())),
+            if ((row['admin_reply'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Support reply: ${row['admin_reply']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+          ])));
+        }),
+  );
+}
