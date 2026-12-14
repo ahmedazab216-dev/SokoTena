@@ -873,6 +873,13 @@ class _HomePageState extends State<HomePage> {
         return;
       } catch (error) { debugPrint('SokoLink notification order target unavailable: $error'); }
     }
+    final reportId = data['report_id']?.toString();
+    if (reportId != null && reportId.isNotEmpty && mounted) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const MyMarketplaceReportsPage(),
+      ));
+      return;
+    }
     final productId = (data['product_id'] ?? data['productId'])?.toString();
     if (productId != null && productId.isNotEmpty && mounted) {
       final matches = myProducts.where((item) => item.id == productId);
