@@ -1783,7 +1783,7 @@ class _HomePageState extends State<HomePage> {
     final currentUser = Supabase.instance.client.auth.currentUser;
     if (currentUser == null) return;
     final rawQuery = search.trim();
-    final locationMatch = RegExp(r'(?:\b(?:in|at|near|katika)\b|في|karibu na)\s+(.+).firstMatch(rawQuery);
+    final locationMatch = RegExp(r'(?:\b(?:in|at|near|katika)\b|في|karibu na)\s+(.+)$', caseSensitive: false).firstMatch(rawQuery);
     final query = locationMatch == null ? rawQuery : rawQuery.substring(0, locationMatch.start).trim();
     final searchLocation = locationMatch?.group(1)?.trim();
     final selectedCategory = category > 0 && category < cats.length ? cats[category] : null;
