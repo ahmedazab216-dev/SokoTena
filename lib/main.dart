@@ -2007,7 +2007,7 @@ class _HomePageState extends State<HomePage> {
       _discoveryChip('Trending',2,Icons.trending_up_rounded),
       _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    SliverToBoxAdapter(child:WelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
       selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
@@ -2812,7 +2812,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Theme.of(context).colorScheme.surface.withOpacity(.96),child:Column(children:[
+  Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Colors.transparent,child:Column(children:[
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
