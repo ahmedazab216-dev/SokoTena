@@ -2000,6 +2000,11 @@ class _HomePageState extends State<HomePage> {
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1769E0),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:13)),
+      onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
+      icon:const Icon(Icons.auto_awesome_rounded),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontWeight:FontWeight.w800)),
+    )))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,12),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
