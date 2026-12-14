@@ -179,8 +179,8 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
       Color(0xFF24364B), // Navy
       Color(0xFF397451), // Deep green
     ];
-    canvas.drawColor(backgrounds[style.clamp(0, 2)], BlendMode.src);
-    final accent = accents[style.clamp(0, 2)];
+    canvas.drawColor(backgrounds[style.clamp(0, 2).toInt()], BlendMode.src);
+    final accent = accents[style.clamp(0, 2).toInt()];
     final linePaint = Paint()
       ..color = accent.withOpacity(style == 0 ? .16 : .10)
       ..style = PaintingStyle.stroke
