@@ -129,7 +129,7 @@ const green = Color(0xFF1769E0); // SokoLink primary cobalt blue
 const flagBlue = Color(0xFF0EA5E9); // bright blue accent
 const flagYellow = Color(0xFFF2C66D); // restrained champagne accent
 const gold = Color(0xFFD6AD62);
-const cream = Color(0xFFF4F7FC);
+const cream = Color(0xFFFFF5CC);
 
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
   @override
