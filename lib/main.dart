@@ -173,12 +173,12 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     final backgrounds = const [
       Color(0xFFFFFF00), // Bright vivid yellow
       Color(0xFFFFFFFF), // Pure white
-      Color(0xFF808000), // Olive green
+      Color(0xFFFF0000), // Red
     ];
     final accents = const [
       Color(0xFFB58B00), // Golden contrast on yellow
       Color(0xFF64748B), // Neutral contrast on white
-      Color(0xFF34420A), // Deep olive contrast
+      Color(0xFF8B0000), // Deep red contrast
     ];
     canvas.drawColor(backgrounds[style.clamp(0, 2).toInt()], BlendMode.src);
     final accent = accents[style.clamp(0, 2).toInt()];
@@ -2914,7 +2914,7 @@ class _HomePageState extends State<HomePage> {
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
       ChoiceChip(label:Text(tr('Bright yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.circle,color:Color(0xFFFFFF00))),
       ChoiceChip(label:Text(tr('Pure white')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle,color:Colors.white)),
-      ChoiceChip(label:Text(tr('Olive green')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFF808000))),
+      ChoiceChip(label:Text(tr('Red')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFFFF0000))),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
