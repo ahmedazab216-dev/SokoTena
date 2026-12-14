@@ -825,6 +825,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String appLanguage = 'en';
   String countryCode = 'TZ';
   String search = '';
+  String locationFilter = '';
+  String sortMode = 'recommended';
+  List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
   final List<LocalOrder> orders = [];
@@ -1516,6 +1519,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _loadProducts() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('sokotena_my_products');
+    final recent = prefs.getStringList('sokolink_recently_viewed') ?? <String>[];
+    if (mounted) setState(() => recentlyViewedIds = recent);
     if (raw != null) {
       final decoded = jsonDecode(raw) as List;
       if (mounted) setState(() { myProducts = decoded.map((e)=>Product.fromJson(Map<String,dynamic>.from(e))).toList(); productsLoaded = true; });
@@ -1878,11 +1883,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final searchable = '${p.name} ${p.description} ${p.category} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       final matchesMode = discoveryMode != 1 || p.isFeatured;
       return matchesMode && (category == 0 || p.category == cats[category]) &&
+        (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         tokens.every((token) => searchable.contains(token));
     }).toList();
-    if (discoveryMode == 2) items.sort((a,b) => b.views.compareTo(a.views));
-    if (discoveryMode == 3) items.sort((a,b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    if (sortMode == 'price_low') items.sort((a,b) => priceOf(a).compareTo(priceOf(b)));
+    if (sortMode == 'price_high') items.sort((a,b) => priceOf(b).compareTo(priceOf(a)));
+    if (sortMode == 'newest' || discoveryMode == 3) items.sort((a,b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    if (sortMode == 'most_viewed' || discoveryMode == 2) items.sort((a,b) => b.views.compareTo(a.views));
     return items;
+  }
+  List<Product> get recentlyViewedProducts => recentlyViewedIds
+    .map((id) => myProducts.where((p) => p.id == id).firstOrNull)
+    .whereType<Product>()
+    .toList();
+  List<Product> get personalizedProducts {
+    final viewed = recentlyViewedProducts;
+    if (viewed.isEmpty) return const [];
+    final categories = viewed.map((p) => p.category).toSet();
+    final ids = viewed.map((p) => p.id).toSet();
+    return myProducts.where((p) => !ids.contains(p.id) && categories.contains(p.category))
+      .take(12).toList();
+  }
+  Future<void> _recordRecentView(Product product) async {
+    if (product.id.isEmpty || product.id.startsWith('user-')) return;
+    final next = <String>[product.id, ...recentlyViewedIds.where((id) => id != product.id)].take(20).toList();
+    if (mounted) setState(() => recentlyViewedIds = next);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('sokolink_recently_viewed', next);
   }
   int priceOf(Product p) => int.parse(p.price.replaceAll(',',''));
   int get total => myProducts.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
@@ -2183,12 +2210,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
       icon:const Icon(Icons.auto_awesome_rounded),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontWeight:FontWeight.w800)),
     )))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,12),child:Row(children:[
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
+      Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
+        decoration:InputDecoration(hintText:'Filter by area (e.g. Kinyerezi, Kariakoo)',prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      const SizedBox(width:8),
+      PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(()=>sortMode=value),
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:'recommended',child:Text('Recommended')),
+          PopupMenuItem(value:'price_low',child:Text('Lowest price first')),
+          PopupMenuItem(value:'price_high',child:Text('Highest price first')),
+          PopupMenuItem(value:'newest',child:Text('Recently uploaded')),
+          PopupMenuItem(value:'most_viewed',child:Text('Most viewed')),
+        ],child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.tune_rounded,color:green))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Wrap(spacing:8,runSpacing:8,children:[
       _discoveryChip('All',0,Icons.storefront_outlined),
@@ -2197,6 +2237,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Padding(padding:EdgeInsets.only(left:4,bottom:9),child:Text('Recently viewed',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
+      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(recentlyViewedProducts[index])))),
+    ]))),
+    if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Padding(padding:EdgeInsets.only(left:4,bottom:9),child:Text('Picked for you',style:TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
+      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(personalizedProducts[index])))),
+    ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
@@ -2234,7 +2282,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ])),
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
-        Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Text(p.location,style:const TextStyle(fontSize:10,color:Colors.black54))]),
+        Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Expanded(child:Text(p.location,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:Colors.black54)))]),
+        Row(children:[const Icon(Icons.visibility_outlined,size:12,color:Colors.black45),const SizedBox(width:3),Text('${p.views} views • 7 days',style:const TextStyle(fontSize:10,color:Colors.black54))]),
         const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${money(priceOf(p))}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
@@ -2398,6 +2447,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   );
 
   void _details(Product p) {
+    _recordRecentView(p);
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-')) {
       Supabase.instance.client.rpc('record_product_view', params: {'p_product_id': p.id}).catchError((e) {
         debugPrint('SokoLink product view tracking unavailable: $e');
