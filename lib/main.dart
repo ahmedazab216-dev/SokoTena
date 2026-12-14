@@ -877,6 +877,10 @@ class _HomePageState extends State<HomePage> {
     if (productId != null && productId.isNotEmpty && mounted) {
       final matches = myProducts.where((item) => item.id == productId);
       if (matches.isNotEmpty) { _details(matches.first); return; }
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => SharedProductPage(productId: productId),
+      ));
+      return;
     }
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('No linked order or product is available for this notification.'))));
   }
