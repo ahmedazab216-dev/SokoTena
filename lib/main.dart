@@ -18,14 +18,19 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:cross_file/cross_file.dart';
 import 'order_chat_page.dart';
 import 'product_chat_page.dart';
 import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
+import 'marketplace_growth_pages.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
+final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
+String? pendingProductDeepLink;
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -79,11 +84,24 @@ Future<void> _showDeviceNotification(Map<String, dynamic> row) async {
 }
 
 Future<void> _handleAuthLink(Uri uri) async {
-  if (!supabaseReady || uri.scheme != 'sokolink' || uri.host != 'login-callback') return;
-  try {
-    await Supabase.instance.client.auth.getSessionFromUrl(uri);
-  } catch (error) {
-    debugPrint('SokoLink email confirmation callback failed: $error');
+  if (!supabaseReady || uri.scheme != 'sokolink') return;
+  if (uri.host == 'login-callback') {
+    try {
+      await Supabase.instance.client.auth.getSessionFromUrl(uri);
+    } catch (error) {
+      debugPrint('SokoLink email confirmation callback failed: $error');
+    }
+    return;
+  }
+  if (uri.host == 'product' && uri.pathSegments.isNotEmpty) {
+    final productId = uri.pathSegments.first.trim();
+    if (productId.isEmpty) return;
+    pendingProductDeepLink = productId;
+    final navigator = appNavigatorKey.currentState;
+    if (navigator != null) {
+      pendingProductDeepLink = null;
+      navigator.push(MaterialPageRoute<void>(builder: (_) => SharedProductPage(productId: productId)));
+    }
   }
 }
 
@@ -248,7 +266,8 @@ class SokoLinkApp extends StatelessWidget {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5)),
       ),
     ),
-    home: const SokoLinkSplashGate(),
+    navigatorKey: appNavigatorKey,
+    home: pendingProductDeepLink == null ? const SokoLinkSplashGate() : SharedProductPage(productId: pendingProductDeepLink!),
   );
 }
 
@@ -1629,7 +1648,13 @@ class _HomePageState extends State<HomePage> {
         FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:Text(tr('Manage administrators & support team'))),
         const SizedBox(height:10),
       ],
+      if(role=='owner'||role=='admin'||role=='support') ...[
+        FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const MarketplaceReportsPage())),icon:const Icon(Icons.flag_outlined),label:const Text('Marketplace safety reports')),
+        const SizedBox(height:10),
+      ],
       if(role=='owner'||role=='admin') ...[
+        FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const VerifiedSellersAdminPage())),icon:const Icon(Icons.verified_user_outlined),label:const Text('Verify sellers after identity review')),
+        const SizedBox(height:10),
         FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:Text(tr('Customer complaints & suggestions'))),
         const SizedBox(height:10),
         FilledButton.icon(onPressed:_showAdminSellerApplicationsPanel,icon:const Icon(Icons.verified_user_outlined),label:Text(tr('Approve seller applications'))),
@@ -1733,11 +1758,80 @@ class _HomePageState extends State<HomePage> {
     ]),
   );
 
+  Future<void> _saveCurrentSearch() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      await _emailSignIn();
+      if (!mounted || Supabase.instance.client.auth.currentUser == null) return;
+    }
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    if (currentUser == null) return;
+    final query = search.trim();
+    final selectedCategory = category > 0 && category < cats.length ? cats[category] : null;
+    if (query.isEmpty && selectedCategory == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a search term or choose a category before saving.')));
+      return;
+    }
+    try {
+      await Supabase.instance.client.from('saved_searches').insert({
+        'user_id': currentUser.id,
+        'query_text': query,
+        'category': selectedCategory,
+        'country_code': 'TZ',
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search saved. We will notify you when a matching listing is published.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save this search. It may already exist or the service is unavailable.')));
+    }
+  }
+
+  Future<void> _shareProduct(Product p) async {
+    if (p.id.isEmpty || p.id.startsWith('user-')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
+      return;
+    }
+    final remote = p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? <String>[] : [p.imageUrl!]);
+    final local = p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? <String>[] : [p.imagePath!]);
+    final link = 'sokolink://product/${p.id}';
+    final imageLine = remote.isNotEmpty ? '\nPhoto: ${remote.first}' : '';
+    final text = '${p.name}\nTZS ${money(priceOf(p))} • ${p.location}\n${p.description}\nOpen in SokoLink: $link$imageLine';
+    final files = <XFile>[];
+    try {
+      if (local.isNotEmpty && await File(local.first).exists()) {
+        files.add(XFile(local.first));
+      } else if (remote.isNotEmpty) {
+        final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+        try {
+          final request = await client.getUrl(Uri.parse(remote.first)).timeout(const Duration(seconds: 12));
+          final response = await request.close().timeout(const Duration(seconds: 15));
+          if (response.statusCode == 200) {
+            final bytes = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+            final dir = await getTemporaryDirectory();
+            final file = File('${dir.path}/sokolink-share-${DateTime.now().microsecondsSinceEpoch}.jpg');
+            await file.writeAsBytes(bytes, flush: true);
+            files.add(XFile(file.path));
+          }
+        } finally { client.close(force: true); }
+      }
+    } catch (e) {
+      debugPrint('SokoLink share image unavailable: $e');
+    }
+    await SharePlus.instance.share(ShareParams(
+      title: 'SokoLink • ${p.name}',
+      text: text,
+      files: files.isEmpty ? null : files,
+    ));
+  }
+
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:TextField(onChanged:(v)=>setState(()=>search=v),
-      decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:Row(children:[
+      Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
+        decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
+      const SizedBox(width:6),
+      IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+    ]))),
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
       separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
@@ -1818,10 +1912,12 @@ class _HomePageState extends State<HomePage> {
       final sellerId = product['seller_id'];
       final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
+      final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
       return <String,dynamic>{
         'seller_name': profile?['full_name'] ?? 'SokoLink seller',
         'average_stars': rating?['average_stars'],
         'rating_count': rating?['rating_count'] ?? 0,
+        'is_verified': badge != null,
       };
     }(),
     builder:(context,snapshot) {
@@ -1847,6 +1943,12 @@ class _HomePageState extends State<HomePage> {
           Text(count==0?'Not rated yet':'${average.toStringAsFixed(1)} / 5  •  $count buyer ratings',
             style:const TextStyle(fontWeight:FontWeight.w700)),
         ]),
+        if (rating?['is_verified'] == true)
+          const Padding(padding:EdgeInsets.only(top:6),child:Chip(
+            avatar:Icon(Icons.verified,color:Colors.white,size:16),
+            label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
+            backgroundColor:Color(0xFF1769E0),
+          )),
         if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
         if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
           Align(alignment:Alignment.centerLeft,child:TextButton.icon(
@@ -1927,6 +2029,12 @@ class _HomePageState extends State<HomePage> {
   );
 
   void _details(Product p) {
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-')) {
+      Supabase.instance.client.rpc('record_product_view', params: {'p_product_id': p.id}).catchError((e) {
+        debugPrint('SokoLink product view tracking unavailable: $e');
+        return false;
+      });
+    }
     final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
     final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
     final photoCount=local.length+remote.length;
@@ -1964,6 +2072,18 @@ class _HomePageState extends State<HomePage> {
       const SizedBox(height:16),
       Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
+      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:()=>_shareProduct(p),
+          icon:const Icon(Icons.share_outlined),
+          label:const Text('Share product • WhatsApp and more'),
+        )),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:TextButton.icon(
+          onPressed:()=>MarketplaceReportDialog.show(context,targetType:'listing',productId:p.id),
+          icon:const Icon(Icons.flag_outlined,color:Colors.deepOrange),
+          label:const Text('Report this listing'),
+        )),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           icon:const Icon(Icons.chat_bubble_outline),
@@ -2531,6 +2651,29 @@ class _HomePageState extends State<HomePage> {
           if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger')))));
           return const SizedBox.shrink();
         },
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SavedSearchesPage())),
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Manage saved searches'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => snapshot.data == 'seller'
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
+                icon: const Icon(Icons.analytics_outlined),
+                label: const Text('Seller performance dashboard'),
+              ),
+            )
+          : const SizedBox.shrink(),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(
