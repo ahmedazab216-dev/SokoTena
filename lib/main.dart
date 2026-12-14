@@ -22,6 +22,7 @@ import 'order_chat_page.dart';
 import 'product_chat_page.dart';
 import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
+import 'ai_assistant_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -149,9 +150,9 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
     final colors = switch (style) {
-      0 => const [Color(0xFFEAF2FF), Color(0xFFF7FAFF), Color(0xFFE8F4FF)],
-      1 => const [Color(0xFFE9F8F1), Color(0xFFEAF3FF), Color(0xFFF7FBFF)],
-      _ => const [Color(0xFFF5F8FF), Color(0xFFE5F0FF), Color(0xFFFDFEFF)],
+      0 => const [Color(0xFFFFE58A), Color(0xFFFFF4C2), Color(0xFFFFEAA8)],
+      1 => const [Color(0xFFFFF0A8), Color(0xFFFFF8D8), Color(0xFFFFE7A0)],
+      _ => const [Color(0xFFFFE7A0), Color(0xFFFFF7D6), Color(0xFFFFEBC0)],
     };
     canvas.drawRect(
       rect,
@@ -1675,6 +1676,14 @@ class _HomePageState extends State<HomePage> {
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'sokotena_ai_assistant',
+          backgroundColor: const Color(0xFF1769E0),
+          foregroundColor: Colors.white,
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
+          icon: const Icon(Icons.auto_awesome),
+          label: Text(tr('AI Help')),
+        ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:NavigationBar(
           selectedIndex:tab,backgroundColor:Colors.white,
           onDestinationSelected:(i)=>setState(()=>tab=i),
@@ -3677,9 +3686,9 @@ class _HomePageState extends State<HomePage> {
         try{
           if(supabaseReady){
             final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if(profile==null||!['seller','admin','owner'].contains(profile['role'])){
+            if(profile==null||!['customer','seller','admin','owner'].contains(profile['role'])){
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Your account cannot publish listings. Please contact support.')));
               return;
             }
             final urls=<String>[];
