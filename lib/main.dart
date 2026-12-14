@@ -269,6 +269,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   final AudioPlayer _coinPlayer = AudioPlayer();
   bool showHome = false;
   bool soundEnabled = true;
+  bool _introChecked = false;
 
   @override
   void initState() {
@@ -276,10 +277,24 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3400),
-    )..forward();
+    );
     _loadSoundPreference();
+    _prepareIntro();
+  }
+
+  Future<void> _prepareIntro() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (prefs.getBool('sokolink_intro_seen_v1') == true) {
+      setState(() { showHome = true; _introChecked = true; });
+      return;
+    }
+    setState(() => _introChecked = true);
+    _controller.forward();
     Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 3400), () {
+    Future.delayed(const Duration(milliseconds: 3400), () async {
+      if (!mounted) return;
+      await prefs.setBool('sokolink_intro_seen_v1', true);
       if (mounted) setState(() => showHome = true);
     });
   }
@@ -373,6 +388,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   @override
   Widget build(BuildContext context) {
     if (showHome) return const HomePage();
+    if (!_introChecked) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       body: Stack(
         fit: StackFit.expand,
@@ -743,7 +759,7 @@ class HomePage extends StatefulWidget {
   @override State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
   bool darkMode = false;
   String appLanguage = 'en';
@@ -760,6 +776,7 @@ class _HomePageState extends State<HomePage> {
   bool loadingMoreProducts = false;
   Future<String>? _roleFuture;
   bool _isSigningOut = false;
+  bool _exitDialogOpen = false;
   int _unreadNotifications = 0;
   RealtimeChannel? _notificationChannel;
   StreamSubscription<AuthState>? _notificationAuthSubscription;
@@ -1094,6 +1111,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initializeApp();
     if (supabaseReady) {
       _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
@@ -1150,12 +1168,22 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _initializeApp() async {
     await _loadPreferences();
+    await _loadShoppingState();
     await _loadProducts();
     await _configureNotificationListener();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      _saveShoppingState();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _saveShoppingState();
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
     _fcmOpenedSubscription?.cancel();
@@ -1164,6 +1192,55 @@ class _HomePageState extends State<HomePage> {
       Supabase.instance.client.removeChannel(channel);
     }
     super.dispose();
+  }
+
+  Future<void> _loadShoppingState() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawCart = prefs.getString('sokolink_cart_v1');
+    final rawSaved = prefs.getStringList('sokolink_saved_v1') ?? <String>[];
+    final rawTab = prefs.getInt('sokolink_last_tab_v1') ?? 0;
+    if (!mounted) return;
+    setState(() {
+      cart
+        ..clear()
+        ..addAll(rawCart == null ? <String, int>{} : Map<String, int>.from(jsonDecode(rawCart).map((key, value) => MapEntry(key.toString(), (value as num).toInt()))));
+      saved
+        ..clear()
+        ..addAll(rawSaved);
+      tab = rawTab.clamp(0, 4);
+    });
+  }
+
+  Future<void> _saveShoppingState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('sokolink_cart_v1', jsonEncode(cart));
+      await prefs.setStringList('sokolink_saved_v1', saved.toList());
+      await prefs.setInt('sokolink_last_tab_v1', tab);
+    } catch (error) {
+      debugPrint('SokoLink shopping state save failed: $error');
+    }
+  }
+
+  Future<void> _confirmExit() async {
+    if (_exitDialogOpen || !mounted) return;
+    _exitDialogOpen = true;
+    final shouldExit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Exit SokoLink?')),
+        content: Text(tr('Your cart and saved products will be kept. Do you want to exit the app?')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Stay in app'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Exit'))),
+        ],
+      ),
+    );
+    _exitDialogOpen = false;
+    if (shouldExit == true && mounted) {
+      await _saveShoppingState();
+      SystemNavigator.pop();
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -1363,6 +1440,10 @@ class _HomePageState extends State<HomePage> {
       "Chat with seller": {'ar': "محادثة البائع", 'sw': "Zungumza na muuzaji", 'fr': "Discuter avec le vendeur"},
       "Add to cart": {'ar': "أضف إلى السلة", 'sw': "Ongeza kwenye kikapu", 'fr': "Ajouter au panier"},
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
+      "Exit SokoLink?": {'ar': "هل تريد الخروج من SokoLink؟", 'sw': "Unataka kutoka SokoLink?", 'fr': "Quitter SokoLink ?"},
+      "Your cart and saved products will be kept. Do you want to exit the app?": {'ar': "ستظل سلتك والسلع المحفوظة كما هي. هل تريد الخروج من التطبيق؟", 'sw': "Kikapu chako na bidhaa ulizohifadhi vitaendelea kuhifadhiwa. Unataka kutoka kwenye programu?", 'fr': "Votre panier et vos produits enregistrés seront conservés. Voulez-vous quitter l’application ?"},
+      "Stay in app": {'ar': "البقاء في التطبيق", 'sw': "Endelea kutumia", 'fr': "Rester dans l’application"},
+      "Exit": {'ar': "خروج", 'sw': "Toka", 'fr': "Quitter"},
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
@@ -1749,6 +1830,7 @@ class _HomePageState extends State<HomePage> {
   void add(Product p) {
     final nextQuantity = (cart[p.id] ?? 0) + 1;
     setState(() => cart[p.id] = nextQuantity);
+    _saveShoppingState();
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
@@ -1775,10 +1857,13 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-  void changeQty(Product p,int delta) => setState(() {
-    final next=(cart[p.id]??0)+delta;
-    if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
-  });
+  void changeQty(Product p,int delta) {
+    setState(() {
+      final next=(cart[p.id]??0)+delta;
+      if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
+    });
+    _saveShoppingState();
+  }
 
   Widget _staffDashboard(String role) => Column(children:[
     _header(),
@@ -1853,7 +1938,10 @@ class _HomePageState extends State<HomePage> {
           roleSnapshot.connectionState==ConnectionState.waiting) {
         return const Scaffold(body:Center(child:CircularProgressIndicator()));
       }
-      return Directionality(
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) { if (!didPop) _confirmExit(); },
+        child: Directionality(
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         body:Stack(children:[
@@ -1873,7 +1961,7 @@ class _HomePageState extends State<HomePage> {
             _bottomNavItem(4,Icons.person_outline,Icons.person,tr('Account')),
           ]),
         )),
-      ));
+      )));
     },
   );
 
@@ -2086,7 +2174,7 @@ class _HomePageState extends State<HomePage> {
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
             decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
             child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text('Video',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
-        Positioned(right:5,top:5,child:IconButton(onPressed:()=>setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id)),
+        Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
       ])),
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
