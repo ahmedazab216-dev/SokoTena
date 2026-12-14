@@ -1363,6 +1363,7 @@ class _HomePageState extends State<HomePage> {
       "Chat with seller": {'ar': "محادثة البائع", 'sw': "Zungumza na muuzaji", 'fr': "Discuter avec le vendeur"},
       "Add to cart": {'ar': "أضف إلى السلة", 'sw': "Ongeza kwenye kikapu", 'fr': "Ajouter au panier"},
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
+      "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
@@ -1745,7 +1746,35 @@ class _HomePageState extends State<HomePage> {
   int get total => myProducts.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
   String money(int n) => formatMoney(n);
 
-  void add(Product p) => setState(()=>cart[p.id]=(cart[p.id]??0)+1);
+  void add(Product p) {
+    final nextQuantity = (cart[p.id] ?? 0) + 1;
+    setState(() => cart[p.id] = nextQuantity);
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF176B45),
+        duration: const Duration(seconds: 2),
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_rounded, color: Colors.white),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                nextQuantity == 1
+                    ? '${p.name} — ${tr('Added to cart')}'
+                    : '${p.name} — ${tr('Cart updated')} ($nextQuantity)',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const Icon(Icons.shopping_cart_rounded, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+  }
   void changeQty(Product p,int delta) => setState(() {
     final next=(cart[p.id]??0)+delta;
     if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
@@ -2292,7 +2321,7 @@ class _HomePageState extends State<HomePage> {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Added to cart'))));},child:Text(tr('Add to cart'))))
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},child:Text(tr('Add to cart'))))
     ])))));
 
   }
