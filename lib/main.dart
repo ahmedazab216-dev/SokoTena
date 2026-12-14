@@ -25,6 +25,7 @@ import 'product_chat_page.dart';
 import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
 import 'marketplace_growth_pages.dart';
+import 'voice_search_button.dart';
 import 'marketplace_report_dialog.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -682,9 +683,12 @@ class Product {
   final String id, name, category, emoji, price, location, description;
   final String? imagePath, imageUrl, videoUrl, condition;
   final List<String> imagePaths, imageUrls;
-  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath,this.imageUrl,this.videoUrl,this.condition,this.imagePaths=const [],this.imageUrls=const []});
-  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl,'videoUrl':videoUrl,'condition':condition,'imagePaths':imagePaths,'imageUrls':imageUrls};
-  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl'],videoUrl:j['videoUrl'],condition:j['condition'],imagePaths:List<String>.from(j['imagePaths'] ?? (j['imagePath']==null?[]:[j['imagePath']])),imageUrls:List<String>.from(j['imageUrls'] ?? (j['imageUrl']==null?[]:[j['imageUrl']])));
+  final bool isFeatured;
+  final int views;
+  final DateTime? createdAt;
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath,this.imageUrl,this.videoUrl,this.condition,this.imagePaths=const [],this.imageUrls=const [],this.isFeatured=false,this.views=0,this.createdAt});
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl,'videoUrl':videoUrl,'condition':condition,'imagePaths':imagePaths,'imageUrls':imageUrls,'isFeatured':isFeatured,'views':views,'createdAt':createdAt?.toIso8601String()};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl'],videoUrl:j['videoUrl'],condition:j['condition'],imagePaths:List<String>.from(j['imagePaths'] ?? (j['imagePath']==null?[]:[j['imagePath']])),imageUrls:List<String>.from(j['imageUrls'] ?? (j['imageUrl']==null?[]:[j['imageUrl']])),isFeatured:j['isFeatured']==true,views:(j['views'] as num?)?.toInt()??0,createdAt:DateTime.tryParse((j['createdAt']??'').toString()));
 }
 
 const products = [
@@ -770,13 +774,14 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  int tab = 0, category = 0, backgroundStyle = 0;
+  int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
   String appLanguage = 'en';
   String countryCode = 'TZ';
   String search = '';
   final Map<String,int> cart = {};
   final Set<String> saved = {};
   final List<LocalOrder> orders = [];
+  final Map<String,int> _trendingViews = {};
   List<Product> myProducts = [...products];
   bool productsLoaded = false;
   int productsOffset = 0;
@@ -1295,19 +1300,25 @@ class _HomePageState extends State<HomePage> {
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
           .from('marketplace_products')
-          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured')
+          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
           .eq('country_code', countryCode)
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
-      final online = rows.map<Product>((row) => Product(
-        row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
-        (row['price_amount'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
-        imageUrl: row['image_url'] as String?,
-        imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
-        videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
-      )).toList();
+      final online = rows.map<Product>((row) {
+        final featuredUntil = DateTime.tryParse((row['featured_until'] ?? '').toString());
+        return Product(
+          row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
+          (row['price_amount'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
+          imageUrl: row['image_url'] as String?,
+          imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
+          videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
+          isFeatured: row['is_super_seller_featured'] == true || (featuredUntil != null && featuredUntil.isAfter(DateTime.now().toUtc())),
+          views: _trendingViews[row['id'].toString()] ?? 0,
+          createdAt: DateTime.tryParse((row['created_at'] ?? '').toString()),
+        );
+      }).toList();
       if (mounted) setState(() {
         myProducts = loadMore ? [...myProducts, ...online] : online;
         productsOffset = start + online.length;
@@ -1324,7 +1335,7 @@ class _HomePageState extends State<HomePage> {
           final start = loadMore ? productsOffset : 0;
           final legacyRows = await Supabase.instance.client
               .from('products')
-              .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+              .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition,created_at')
               .eq('is_active', true)
               .order('created_at', ascending: false)
               .range(start, start + pageSize - 1);
@@ -1335,6 +1346,7 @@ class _HomePageState extends State<HomePage> {
             imageUrl: row['image_url'] as String?,
             imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
             videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
+            createdAt: DateTime.tryParse((row['created_at'] ?? '').toString()),
           )).toList();
           if (mounted) setState(() {
             myProducts = loadMore ? [...myProducts, ...legacyProducts] : legacyProducts;
@@ -1622,11 +1634,15 @@ class _HomePageState extends State<HomePage> {
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
       .toList();
-    return myProducts.where((p) {
+    final items = myProducts.where((p) {
       final searchable = '${p.name} ${p.description} ${p.category} ${p.location} ${p.condition ?? ''}'.toLowerCase();
-      return (category == 0 || p.category == cats[category]) &&
+      final matchesMode = discoveryMode != 1 || p.isFeatured;
+      return matchesMode && (category == 0 || p.category == cats[category]) &&
         tokens.every((token) => searchable.contains(token));
     }).toList();
+    if (discoveryMode == 2) items.sort((a,b) => b.views.compareTo(a.views));
+    if (discoveryMode == 3) items.sort((a,b) => (b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)).compareTo(a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    return items;
   }
   int priceOf(Product p) => int.parse(p.price.replaceAll(',',''));
   int get total => myProducts.fold(0,(sum,p)=>sum+priceOf(p)*(cart[p.id]??0));
@@ -1850,14 +1866,31 @@ class _HomePageState extends State<HomePage> {
     ));
   }
 
+  Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
+    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFFB3261E)),
+    label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
+    selected: discoveryMode==value,
+    onSelected: (_) => setState(()=>discoveryMode=value),
+    selectedColor: const Color(0xFFB3261E),
+    backgroundColor: Colors.white,
+    side: BorderSide(color:discoveryMode==value?const Color(0xFFB3261E):const Color(0xFFE7D9B2)),
+  );
+
   Widget _shop() => CustomScrollView(slivers:[
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,16),child:Row(children:[
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,12),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
-      const SizedBox(width:6),
+      const SizedBox(width:5),
+      VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Wrap(spacing:8,runSpacing:8,children:[
+      _discoveryChip('All',0,Icons.storefront_outlined),
+      _discoveryChip('Offers',1,Icons.local_offer_outlined),
+      _discoveryChip('Trending',2,Icons.trending_up_rounded),
+      _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
