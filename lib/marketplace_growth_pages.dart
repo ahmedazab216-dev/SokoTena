@@ -159,6 +159,29 @@ class _MarketplaceReportsPageState extends State<MarketplaceReportsPage> {
       if (mounted) setState(() { _rows = List<Map<String,dynamic>>.from(rows); _loading = false; });
     } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
   }
+  Future<void> _reply(Map<String,dynamic> row) async {
+    final controller = TextEditingController(text: (row['admin_reply'] ?? '').toString());
+    final reply = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Reply to report'),
+      content: TextField(controller: controller, maxLines: 4, maxLength: 1200, decoration: const InputDecoration(hintText: 'Write a clear update for the customer')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('Save reply')),
+      ],
+    ));
+    controller.dispose();
+    if (reply == null) return;
+    try {
+      await _db.from('marketplace_reports').update({
+        'admin_reply': reply,
+        'reviewed_by': _db.auth.currentUser!.id,
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', row['id'].toString());
+      await _load();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save the support reply.')));
+    }
+  }
   Future<void> _setStatus(String id, String status) async {
     try {
       await _db.from('marketplace_reports').update({'status': status, 'reviewed_by': _db.auth.currentUser!.id, 'reviewed_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id);
@@ -179,10 +202,13 @@ class _MarketplaceReportsPageState extends State<MarketplaceReportsPage> {
             title: Text('${row['reason']} • ${row['status']}'),
             subtitle: Text('${row['target_type']} • ${row['details'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
             onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text(row['reason'].toString()), content: Text('Report type: ${row['target_type']}\nDetails: ${row['details'] ?? 'None'}\nStatus: ${row['status']}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))])),
-            trailing: PopupMenuButton<String>(onSelected: (v) => _setStatus(row['id'].toString(), v), itemBuilder: (_) => const [
-              PopupMenuItem(value: 'under_review', child: Text('Under review')),
-              PopupMenuItem(value: 'resolved', child: Text('Resolved')),
-              PopupMenuItem(value: 'dismissed', child: Text('Dismissed')),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'Reply to customer', onPressed: () => _reply(row), icon: const Icon(Icons.reply_outlined)),
+              PopupMenuButton<String>(onSelected: (v) => _setStatus(row['id'].toString(), v), itemBuilder: (_) => const [
+                PopupMenuItem(value: 'under_review', child: Text('Under review')),
+                PopupMenuItem(value: 'resolved', child: Text('Resolved')),
+                PopupMenuItem(value: 'dismissed', child: Text('Dismissed')),
+              ]),
             ]),
           );
         }),
