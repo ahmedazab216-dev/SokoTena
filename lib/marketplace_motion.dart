@@ -16,33 +16,34 @@ class AnimatedMarketBackdrop extends StatefulWidget {
 }
 class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with SingleTickerProviderStateMixin {
   late final AnimationController c;
-  static const String _reefPhoto = 'https://images.unsplash.com/photo-1582623838120-455da222cdc7?auto=format&fit=crop&w=1800&q=82';
-  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 34))..repeat(); }
+  @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 22))..repeat(); }
   @override void dispose() { c.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => IgnorePointer(child: Stack(fit:StackFit.expand,children:[
-    Positioned.fill(child: AnimatedBuilder(
-      animation:c,
-      child:Image.network(_reefPhoto,fit:BoxFit.cover,
-        filterQuality:FilterQuality.medium,
-        errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(
-          gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-            colors:[Color(0xFFB9E6F1),Color(0xFFEAF7F7)]))),
-      ),
-      builder:(_,photo){
-        final t=c.value;
-        return ClipRect(child:Transform.scale(
-          scale:1.015 + .035 * (0.5 + .5 * math.sin(t * math.pi * 2)),
-          child:Transform.translate(
-            offset:Offset(math.sin(t*math.pi*2)*7,math.cos(t*math.pi*2)*4),
-            child:photo,
-          ),
-        ));
-      },
-    )),
-    const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(
-      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)])))),
-  ]));
+  @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
+    animation: c,
+    builder: (_, __) {
+      final t = c.value * math.pi * 2;
+      return Stack(fit: StackFit.expand, children: [
+        const DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF3B8), Color(0xFFFFF9DF), Color(0xFFFFE9A6)]))),
+        Positioned(
+          left: -70 + math.sin(t) * 18, top: -95 + math.cos(t) * 12,
+          child: Container(width: 250, height: 250, decoration: BoxDecoration(
+            shape: BoxShape.circle, color: const Color(0xFFFFC928).withOpacity(.19))),
+        ),
+        Positioned(
+          right: -90 + math.cos(t) * 22, bottom: -110 + math.sin(t) * 18,
+          child: Container(width: 300, height: 300, decoration: BoxDecoration(
+            shape: BoxShape.circle, color: const Color(0xFF1769E0).withOpacity(.055))),
+        ),
+        Positioned(
+          right: 22, top: 90 + math.sin(t * .65) * 10,
+          child: Container(width: 54, height: 54, decoration: BoxDecoration(
+            shape: BoxShape.circle, color: Colors.white.withOpacity(.23))),
+        ),
+      ]);
+    },
+  ));
 }
 
 class MarketplacePromoBanner extends StatefulWidget {
@@ -200,7 +201,25 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
       Row(children:[const Icon(Icons.play_circle_fill_rounded,color:_blue,size:21),const SizedBox(width:7),const Text('Live product showcase',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w900)),const Spacer(),const Text('Auto preview',style:TextStyle(color:Colors.black54,fontSize:10))]),
       const SizedBox(height:9),
       GestureDetector(onTap:widget.onTap,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:SizedBox(height:206,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:420),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 900),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(.16, 0), end: Offset.zero).animate(animation),
+              child: ScaleTransition(
+                scale: Tween<double>(begin: .92, end: 1).animate(animation),
+                child: child,
+              ),
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),
+            child: media(),
+          ),
+        ),
         DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withOpacity(.03),Colors.transparent,Colors.black.withOpacity(.72)]))),
         Positioned(left:14,right:14,bottom:13,child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
