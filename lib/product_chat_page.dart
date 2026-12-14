@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'marketplace_growth_pages.dart';
+import 'marketplace_report_dialog.dart';
 
 class ProductChatPage extends StatefulWidget {
   const ProductChatPage({super.key, required this.productId, required this.productName, this.conversationPartnerId});
