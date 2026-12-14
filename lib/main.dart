@@ -1306,6 +1306,14 @@ class _HomePageState extends State<HomePage> {
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
+      try {
+        final ranked = await Supabase.instance.client.rpc('get_trending_products', params: {'p_country_code': countryCode, 'p_limit': 100});
+        _trendingViews
+          ..clear()
+          ..addEntries((ranked as List).map((row) => MapEntry(row['product_id'].toString(), (row['view_count'] as num).toInt())));
+      } catch (error) {
+        debugPrint('SokoLink trending ranking unavailable: $error');
+      }
       final online = rows.map<Product>((row) {
         final featuredUntil = DateTime.tryParse((row['featured_until'] ?? '').toString());
         return Product(
@@ -2743,13 +2751,13 @@ class _HomePageState extends State<HomePage> {
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<String>(
         future: _currentUserRole(),
-        builder: (context, snapshot) => snapshot.data == 'seller'
+        builder: (context, snapshot) => (snapshot.data == 'seller' || snapshot.data == 'customer')
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.tonalIcon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
                 icon: const Icon(Icons.analytics_outlined),
-                label: const Text('Seller performance dashboard'),
+                label: const Text('Seller Studio • Performance dashboard'),
               ),
             )
           : const SizedBox.shrink(),
