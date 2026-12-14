@@ -2250,13 +2250,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(width:8),
       Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
-    ]))),    ]))),
+    ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
         decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
       PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
-        itemBuilder:(_)=>const [
+        itemBuilder:(_)=>[
           PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),
           PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),
           PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),
