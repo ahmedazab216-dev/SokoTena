@@ -81,8 +81,8 @@ class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> {
       ['BOOSTEZ VOS ANNONCES','Mettez vos meilleurs produits en avant auprès des acheteurs.','Promouvoir mes produits'],
       ['5 PREMIÈRES ANNONCES GRATUITES','Commencez à vendre sans frais pour vos cinq premières annonces.','Commencer à vendre']]
   };
-  @override void initState(){super.initState();timer=Timer.periodic(const Duration(seconds:4),(_){if(mounted)setState(()=>index=(index+1)%4);});}
-  @override void dispose(){timer.cancel();super.dispose();}
+  @override void initState(){super.initState();_bannerMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:1900))..repeat();timer=Timer.periodic(const Duration(seconds:4),(_){if(mounted)setState(()=>index=(index+1)%4);});}
+  @override void dispose(){timer.cancel();_bannerMotion.dispose();super.dispose();}
   @override
   Widget build(BuildContext context) {
     final item = (messages[widget.language] ?? messages['en']!)[index];
@@ -163,11 +163,11 @@ class MarketplaceMediaShowcase extends StatefulWidget {
   @override State<MarketplaceMediaShowcase> createState()=>_MarketplaceMediaShowcaseState();
 }
 class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
-  int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video;
+  int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video; late final AnimationController singlePhotoMotion;
   @override void initState(){
     super.initState();
-    itemTimer=Timer.periodic(const Duration(seconds:6),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
-    photoTimer=Timer.periodic(const Duration(milliseconds:2400),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
+    itemTimer=Timer.periodic(const Duration(milliseconds:4600),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
+    photoTimer=Timer.periodic(const Duration(milliseconds:1750),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
     prepareVideo();
   }
   List<String> get photos {if(widget.items.isEmpty)return const [];final p=widget.items[itemIndex];return [...p.imagePaths,...p.imageUrls];}
@@ -180,13 +180,24 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
     catch(_){if(identical(video,c))video=null;await c.dispose();if(mounted)setState((){});}
   }
   @override void didUpdateWidget(covariant MarketplaceMediaShowcase oldWidget){super.didUpdateWidget(oldWidget);if(widget.items.length!=oldWidget.items.length){itemIndex=0;photoIndex=0;prepareVideo();}}
-  @override void dispose(){itemTimer?.cancel();photoTimer?.cancel();video?.dispose();super.dispose();}
+  @override void dispose(){itemTimer?.cancel();photoTimer?.cancel();video?.dispose();singlePhotoMotion.dispose();super.dispose();}
   Widget media(){
     if(video!=null&&video!.value.isInitialized&&video!.value.isPlaying)return FittedBox(fit:BoxFit.cover,child:SizedBox(width:video!.value.size.width,height:video!.value.size.height,child:VideoPlayer(video!)));
     if(photos.isEmpty)return const Center(child:Icon(Icons.storefront_rounded,color:Colors.white70,size:66));
     final path=photos[photoIndex.clamp(0,photos.length-1).toInt()];
-    if(File(path).existsSync())return Image.file(File(path),fit:BoxFit.cover,width:double.infinity);
-    return Image.network(path,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.image_not_supported_outlined,color:Colors.white70,size:52)));
+    final image = File(path).existsSync()
+      ? Image.file(File(path),fit:BoxFit.cover,width:double.infinity)
+      : Image.network(path,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.image_not_supported_outlined,color:Colors.white70,size:52)));
+    if (photos.length == 1) {
+      return AnimatedBuilder(animation: singlePhotoMotion, builder: (_, child) {
+        final t = singlePhotoMotion.value;
+        return ClipRect(child: Transform.translate(
+          offset: Offset(math.sin(t*math.pi*2)*5, math.cos(t*math.pi*2)*3),
+          child: Transform.scale(scale: 1.02 + .055*t, child: child),
+        ));
+      }, child: image);
+    }
+    return image;
   }
   @override Widget build(BuildContext context){
     if(widget.items.isEmpty)return const SizedBox.shrink();
@@ -195,7 +206,7 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
       Row(children:[const Icon(Icons.play_circle_fill_rounded,color:_blue,size:21),const SizedBox(width:7),const Text('Live product showcase',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w900)),const Spacer(),const Text('Auto preview',style:TextStyle(color:Colors.black54,fontSize:10))]),
       const SizedBox(height:9),
       GestureDetector(onTap:widget.onTap,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:SizedBox(height:206,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:650),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
+        AnimatedSwitcher(duration:const Duration(milliseconds:420),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
         DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withOpacity(.03),Colors.transparent,Colors.black.withOpacity(.72)]))),
         Positioned(left:14,right:14,bottom:13,child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
@@ -213,4 +224,78 @@ class _VideoBadge extends StatelessWidget{
   const _VideoBadge();
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),decoration:BoxDecoration(color:_blue,borderRadius:BorderRadius.circular(16)),
     child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.volume_off_rounded,color:Colors.white,size:13),SizedBox(width:4),Text('VIDEO PREVIEW',style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900))]));
+}
+
+
+class AnimatedWelcomeMarketplaceHero extends StatefulWidget {
+  final VoidCallback onTap;
+  const AnimatedWelcomeMarketplaceHero({super.key, required this.onTap});
+  @override State<AnimatedWelcomeMarketplaceHero> createState() => _AnimatedWelcomeMarketplaceHeroState();
+}
+class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+  static const products = <IconData>[
+    Icons.phone_iphone_rounded, Icons.weekend_rounded, Icons.tv_rounded,
+    Icons.shopping_bag_rounded, Icons.directions_bike_rounded, Icons.blender_rounded,
+    Icons.watch_rounded, Icons.chair_rounded,
+  ];
+  @override void initState() {
+    super.initState();
+    controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200))..repeat();
+  }
+  @override void dispose() { controller.dispose(); super.dispose(); }
+  @override Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 5, 16, 14),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(22),
+        child: AnimatedBuilder(
+          animation: controller,
+          builder: (context, _) {
+            final t = controller.value;
+            return Container(
+              height: 174,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                  colors: [Color(0xFF0D2B55), Color(0xFF1769E0), Color(0xFF079B91)]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: _gold.withOpacity(.85), width: 1.2),
+                boxShadow: [BoxShadow(color: _ink.withOpacity(.16), blurRadius: 16, offset: const Offset(0, 6))],
+              ),
+              child: Stack(clipBehavior: Clip.hardEdge, children: [
+                Positioned(left: 18, top: 18, right: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('WELCOME TO SOKOLINK', style: TextStyle(color: Color(0xFFFFE5A3), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                  const SizedBox(height: 8),
+                  const Text('Everything you need,\\nin one marketplace.', style: TextStyle(color: Colors.white, fontSize: 19, height: 1.15, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 7),
+                  const Text('Shop local. Sell more. Discover great deals.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                  const SizedBox(height: 11),
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                    child: const Text('Explore marketplace  ›', style: TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900))),
+                ])),
+                for (var i=0;i<products.length;i++)
+                  Positioned(
+                    right: 10 + (i%3)*42,
+                    bottom: 13 + ((i%2)*44) + 7*math.sin((t*math.pi*2)+(i*.8)),
+                    child: Transform.rotate(
+                      angle: .10*math.sin(t*math.pi*2+i),
+                      child: Container(
+                        width: 37, height: 37,
+                        decoration: BoxDecoration(color: Colors.white.withOpacity(.94), borderRadius: BorderRadius.circular(11),
+                          boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 8, offset: const Offset(0,3))]),
+                        child: Icon(products[i], color: i.isEven ? _blue : const Color(0xFF13966D), size: 22),
+                      ),
+                    ),
+                  ),
+                Positioned(right: 12, top: 12, child: Text('🇹🇿', style: TextStyle(fontSize: 20, shadows: [Shadow(color: Colors.black.withOpacity(.18), blurRadius: 5)]))),
+              ]),
+            );
+          },
+        ),
+      ),
+    ),
+  );
 }
