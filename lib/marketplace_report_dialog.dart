@@ -9,7 +9,11 @@ class MarketplaceReportDialog {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in before submitting a report.')));
       return false;
     }
-    String reason = 'Suspicious or misleading listing';
+    if ((targetType == 'listing' && (productId == null || productId.isEmpty)) || (targetType == 'account' && (reportedUserId == null || reportedUserId.isEmpty))) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('The item or account to report could not be identified.')));
+      return false;
+    }
+    String reason = targetType == 'listing' ? 'Suspicious or misleading listing' : 'Suspected scam or fraud';
     final details = TextEditingController();
     final form = GlobalKey<FormState>();
     final reasons = targetType == 'listing'
