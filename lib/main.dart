@@ -26,6 +26,7 @@ import 'seller_inbox_page.dart';
 import 'seller_rating_page.dart';
 import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
+import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -1878,7 +1879,13 @@ class _HomePageState extends State<HomePage> {
     avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFFB3261E)),
     label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
     selected: discoveryMode==value,
-    onSelected: (_) => setState(()=>discoveryMode=value),
+    onSelected: (_) {
+      if (value == 1) {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductOffersPage()));
+      } else {
+        setState(()=>discoveryMode=value);
+      }
+    },
     selectedColor: const Color(0xFFB3261E),
     backgroundColor: Colors.white,
     side: BorderSide(color:discoveryMode==value?const Color(0xFFB3261E):const Color(0xFFE7D9B2)),
