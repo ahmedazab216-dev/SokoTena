@@ -2310,7 +2310,12 @@ class _HomePageState extends State<HomePage> {
         await _requestSuperSellerMembership();
       }
     } else if (role == 'customer') {
-      await _requestSellerAccess();
+      if (actionIndex == 3) {
+        // A customer may publish a one-time item without becoming a permanent seller.
+        await _addProduct();
+      } else {
+        await _requestSellerAccess();
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Open your account to manage seller access and promotional plans.')),
