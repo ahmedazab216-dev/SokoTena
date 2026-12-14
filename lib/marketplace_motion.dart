@@ -196,3 +196,95 @@ class WelcomeMarketplaceHero extends StatelessWidget {
     ),
   );
 }
+
+
+class AnimatedWelcomeMarketplaceHero extends StatefulWidget {
+  final VoidCallback onTap;
+  const AnimatedWelcomeMarketplaceHero({super.key, required this.onTap});
+  @override State<AnimatedWelcomeMarketplaceHero> createState() => _AnimatedWelcomeMarketplaceHeroState();
+}
+class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  int _index = 0;
+  static const _slides = <Map<String,String>>[
+    {'image':'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=1200&auto=format&fit=crop','title':'Buy and sell locally','subtitle':'Phones, tablets and electronics across Tanzania.'},
+    {'image':'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=1200&auto=format&fit=crop','title':'Discover home & furniture','subtitle':'Find sofas, TVs, appliances and useful home deals.'},
+    {'image':'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1200&auto=format&fit=crop','title':'Fashion, shoes & accessories','subtitle':'Explore great finds from sellers near you.'},
+    {'image':'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&auto=format&fit=crop','title':'More choices. One marketplace.','subtitle':'Join SokoLink and reach customers around Tanzania.'},
+  ];
+  @override void initState() {
+    super.initState();
+    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:5200))..repeat();
+    Future<void>.delayed(const Duration(milliseconds:4800),() {
+      if(!mounted)return;
+      setState(()=>_index=(_index+1)%_slides.length);
+      _scheduleNext();
+    });
+  }
+  void _scheduleNext() {
+    Future<void>.delayed(const Duration(milliseconds:4800),() {
+      if(!mounted)return;
+      setState(()=>_index=(_index+1)%_slides.length);
+      _scheduleNext();
+    });
+  }
+  @override void dispose(){_controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context) {
+    final slide=_slides[_index];
+    return Padding(
+      padding:const EdgeInsets.fromLTRB(16,5,16,14),
+      child:Material(color:Colors.transparent,child:InkWell(
+        onTap:widget.onTap,borderRadius:BorderRadius.circular(22),
+        child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
+          height:220,width:double.infinity,
+          child:Stack(fit:StackFit.expand,children:[
+            AnimatedSwitcher(duration:const Duration(milliseconds:850),child:Image.network(
+              slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
+              errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
+            )),
+            const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Color(0x00000000),Color(0xE8000000)]))),
+            Positioned(left:16,top:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(20)),child:const Text('SOKOLINK • TANZANIA',style:TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
+            Positioned(left:17,right:16,bottom:16,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              Text(slide['title']!,style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black87,blurRadius:8)])),
+              const SizedBox(height:4),
+              Text(slide['subtitle']!,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700,shadows:[Shadow(color:Colors.black87,blurRadius:6)])),
+              const SizedBox(height:10),
+              const Text('Explore the marketplace  →',style:TextStyle(color:Color(0xFFFFFF00),fontSize:12,fontWeight:FontWeight.w900)),
+            ])),
+            Positioned(right:13,top:16,child:Row(children:List.generate(_slides.length,(i)=>Container(width:i==_index?18:6,height:6,margin:const EdgeInsets.only(left:4),decoration:BoxDecoration(color:Colors.white.withOpacity(i==_index?1:.55),borderRadius:BorderRadius.circular(8))))),
+          ]),
+        )),
+      )),
+    );
+  }
+}
+
+class CategoryProductCarousel extends StatefulWidget {
+  const CategoryProductCarousel({super.key});
+  @override State<CategoryProductCarousel> createState()=>_CategoryProductCarouselState();
+}
+class _CategoryProductCarouselState extends State<CategoryProductCarousel> {
+  int _index=0;
+  static const _items=<Map<String,String>>[
+    {'title':'Smartphones & tablets','image':'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=900&auto=format&fit=crop'},
+    {'title':'Furniture & home','image':'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=900&auto=format&fit=crop'},
+    {'title':'Televisions & electronics','image':'https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=900&auto=format&fit=crop'},
+    {'title':'Shoes & fashion','image':'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900&auto=format&fit=crop'},
+    {'title':'Cars & vehicles','image':'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=900&auto=format&fit=crop'},
+    {'title':'Bags & accessories','image':'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900&auto=format&fit=crop'},
+  ];
+  @override void initState(){super.initState();Future<void>.delayed(const Duration(seconds:3),_advance);}
+  void _advance(){if(!mounted)return;setState(()=>_index=(_index+1)%_items.length);Future<void>.delayed(const Duration(seconds:3),_advance);}
+  @override Widget build(BuildContext context){
+    final item=_items[_index];
+    return Padding(padding:const EdgeInsets.fromLTRB(16,0,16,14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      const Padding(padding:EdgeInsets.only(bottom:9),child:Text('Explore products across every category',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900,color:Color(0xFF26320A)))),
+      ClipRRect(borderRadius:BorderRadius.circular(18),child:SizedBox(height:148,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
+        AnimatedSwitcher(duration:const Duration(milliseconds:700),child:Image.network(item['image']!,key:ValueKey(item['image']),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF808000),child:Icon(Icons.shopping_bag,color:Colors.white,size:48)))),
+        const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.center,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xCC000000)]))),
+        Positioned(left:14,bottom:13,child:Text(item['title']!,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
+        Positioned(right:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(15)),child:Text('${_index+1} / ${_items.length}',style:const TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
+      ]))),
+    ]));
+  }
+}
