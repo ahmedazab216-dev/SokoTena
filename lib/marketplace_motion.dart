@@ -57,8 +57,8 @@ class MarketplacePromoBanner extends StatefulWidget {
   const MarketplacePromoBanner({super.key,required this.language,required this.onTap});
   @override State<MarketplacePromoBanner> createState()=>_MarketplacePromoBannerState();
 }
-class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> {
-  int index=0; late final Timer timer;
+class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> with SingleTickerProviderStateMixin {
+  int index=0; late final Timer timer; late final AnimationController _bannerMotion;
   static const messages=<String,List<List<String>>>{
     'en':[
       ['WELCOME TO SOKOLINK','Buy and sell locally in Tanzania. Join free and discover great deals.','Create your account'],
@@ -81,7 +81,7 @@ class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> {
       ['BOOSTEZ VOS ANNONCES','Mettez vos meilleurs produits en avant auprès des acheteurs.','Promouvoir mes produits'],
       ['5 PREMIÈRES ANNONCES GRATUITES','Commencez à vendre sans frais pour vos cinq premières annonces.','Commencer à vendre']]
   };
-  @override void initState(){super.initState();_bannerMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:1900))..repeat();timer=Timer.periodic(const Duration(seconds:4),(_){if(mounted)setState(()=>index=(index+1)%4);});}
+  @override void initState(){super.initState();_bannerMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:1900))..repeat();timer=Timer.periodic(const Duration(milliseconds:3400),(_){if(mounted)setState(()=>index=(index+1)%4);});}
   @override void dispose(){timer.cancel();_bannerMotion.dispose();super.dispose();}
   @override
   Widget build(BuildContext context) {
@@ -162,10 +162,11 @@ class MarketplaceMediaShowcase extends StatefulWidget {
   const MarketplaceMediaShowcase({super.key,required this.items,required this.onTap});
   @override State<MarketplaceMediaShowcase> createState()=>_MarketplaceMediaShowcaseState();
 }
-class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase>{
+class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> with SingleTickerProviderStateMixin {
   int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video; late final AnimationController singlePhotoMotion;
   @override void initState(){
     super.initState();
+    singlePhotoMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:3600))..repeat(reverse:true);
     itemTimer=Timer.periodic(const Duration(milliseconds:4600),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
     photoTimer=Timer.periodic(const Duration(milliseconds:1750),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
     prepareVideo();
