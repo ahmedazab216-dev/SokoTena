@@ -234,43 +234,38 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) =>
       oldDelegate.style != style;
 }
+final ValueNotifier<ThemeMode> sokolinkThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
+
 class SokoLinkApp extends StatelessWidget {
   const SokoLinkApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'SokoLink',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: cream,
-      colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(
-        primary: green,
-        secondary: flagBlue,
-        surface: Colors.white,
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: sokolinkThemeMode,
+    builder: (context, mode, _) => MaterialApp(
+      title: 'SokoLink',
+      debugShowCheckedModeBanner: false,
+      themeMode: mode,
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: cream,
+        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.light).copyWith(primary: green, secondary: flagBlue, surface: Colors.white),
+        appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: ink, elevation: 0, centerTitle: false),
+        cardTheme: CardThemeData(color: Colors.white, elevation: 2, shadowColor: Color(0x14102544), shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
+        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: Colors.white, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFE4EAF3))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5))),
       ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: Colors.transparent,
-        foregroundColor: ink,
-        elevation: 0,
-        centerTitle: false,
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF101722),
+        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark).copyWith(primary: const Color(0xFF78AFFF), secondary: const Color(0xFF55C7D9), surface: const Color(0xFF1B2635)),
+        appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: Colors.white, elevation: 0),
+        cardTheme: CardThemeData(color: const Color(0xFF1B2635), elevation: 2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
+        inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF253246), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none)),
       ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 2,
-        shadowColor: Color(0x14102544),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20))),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: Color(0xFFE4EAF3))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: green, width: 1.5)),
-      ),
+      navigatorKey: appNavigatorKey,
+      home: pendingProductDeepLink == null ? const SokoLinkSplashGate() : SharedProductPage(productId: pendingProductDeepLink!),
     ),
-    navigatorKey: appNavigatorKey,
-    home: pendingProductDeepLink == null ? const SokoLinkSplashGate() : SharedProductPage(productId: pendingProductDeepLink!),
   );
 }
 
@@ -776,6 +771,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
+  bool darkMode = false;
   String appLanguage = 'en';
   String countryCode = 'TZ';
   String search = '';
@@ -1199,7 +1195,13 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
     if(!mounted)return;
-    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
+    setState(() { backgroundStyle=prefs.getInt('sokotena_background_style')??0; darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
+  }
+  Future<void> _setDarkMode(bool value) async {
+    setState(() => darkMode = value);
+    sokolinkThemeMode.value = value ? ThemeMode.dark : ThemeMode.light;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('sokolink_dark_mode', value);
   }
   Future<void> _setBackground(int value) async {
     setState(()=>backgroundStyle=value);
@@ -1851,20 +1853,38 @@ class _HomePageState extends State<HomePage> {
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
-        bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:NavigationBar(
-          selectedIndex:tab,backgroundColor:Colors.white,
-          onDestinationSelected:(i)=>setState(()=>tab=i),
-          destinations:[
-            NavigationDestination(icon:const Icon(Icons.storefront_outlined),selectedIcon:const Icon(Icons.storefront),label:tr('Shop')),
-            NavigationDestination(icon:const Icon(Icons.favorite_border),selectedIcon:const Icon(Icons.favorite),label:tr('Saved')),
-            NavigationDestination(icon:Badge(label:Text('$cartCount'),isLabelVisible:cartCount>0,child:const Icon(Icons.shopping_bag_outlined)),label:tr('Cart')),
-            NavigationDestination(icon:const Icon(Icons.receipt_long_outlined),label:tr('Orders')),
-            NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('Account')),
-          ],
+        bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
+          margin:const EdgeInsets.fromLTRB(12,4,12,8),
+          padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+          decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
+          child:Row(children:[
+            _bottomNavItem(0,Icons.storefront_outlined,Icons.storefront,tr('Shop')),
+            _bottomNavItem(1,Icons.favorite_border,Icons.favorite,tr('Saved')),
+            _bottomNavItem(2,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
+            _bottomNavItem(3,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
+            _bottomNavItem(4,Icons.person_outline,Icons.person,tr('Account')),
+          ]),
         )),
       ));
     },
   );
+
+  Widget _bottomNavItem(int index,IconData icon,IconData selectedIcon,String label,{int badge=0}) {
+    final selected=tab==index;
+    return Expanded(child:InkWell(
+      borderRadius:BorderRadius.circular(14),
+      onTap:()=>setState(()=>tab=index),
+      child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Stack(clipBehavior:Clip.none,children:[
+          Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:22),
+          if(badge>0)Positioned(right:-9,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Colors.red,shape:BoxShape.circle),child:Text('$badge',style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900)))),
+        ]),
+        const SizedBox(height:3),
+        Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:selected?FontWeight.w900:FontWeight.w600,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant)),
+        Icon(Icons.keyboard_arrow_up_rounded,size:13,color:selected?Theme.of(context).colorScheme.primary:Colors.transparent),
+      ])),
+    ));
+  }
 
   Widget _header() => Padding(
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
@@ -2894,6 +2914,13 @@ class _HomePageState extends State<HomePage> {
       items:const [DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'sw',child:Text('Kiswahili')),DropdownMenuItem(value:'fr',child:Text('Français')),DropdownMenuItem(value:'ar',child:Text('العربية'))],
       onChanged:(v){if(v!=null)_setLanguage(v);}
     )),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text('Appearance • المظهر',style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:Card(child:SwitchListTile(
+      secondary:Icon(darkMode?Icons.dark_mode_rounded:Icons.light_mode_rounded,color:green),
+      title:Text(darkMode?'Dark mode':'Light mode',style:const TextStyle(fontWeight:FontWeight.w800)),
+      subtitle:Text(darkMode?'Night colors are enabled across the app':'Day colors are enabled across the app'),
+      value:darkMode,onChanged:_setDarkMode,
+    ))),
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
       ChoiceChip(label:Text(tr('Classic Tanzania')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.flag,color:green)),
