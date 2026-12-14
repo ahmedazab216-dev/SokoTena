@@ -14,6 +14,7 @@ class _ProductChatPageState extends State<ProductChatPage> {
   final _client = Supabase.instance.client;
   final _message = TextEditingController();
   bool _busy = false;
+  bool _suggesting = false;
   String? _sellerId;
   String? _partnerId;
   String? _error;
@@ -63,6 +64,34 @@ class _ProductChatPageState extends State<ProductChatPage> {
     if (patterns[1].hasMatch(text)) return 'External links are not allowed. Keep communication inside SokoLink.';
     if (patterns[2].hasMatch(text)) return 'Phone numbers are not allowed. Use SokoLink chat.';
     return null;
+  }
+
+  Future<void> _suggestReply() async {
+    if (_suggesting || _busy || _partnerId == null) return;
+    setState(() => _suggesting = true);
+    try {
+      final user = _client.auth.currentUser!;
+      final rows = await _client.from('product_chat_messages')
+        .select('sender_id,message_text,created_at')
+        .eq('product_id', widget.productId)
+        .order('created_at', ascending: false)
+        .limit(10);
+      final relevant = List<Map<String,dynamic>>.from(rows).where((r) =>
+        (r['sender_id'] == user.id) || (r['sender_id'] == _partnerId)).toList().reversed.toList();
+      final transcript = relevant.map((r) =>
+        '${r['sender_id'] == user.id ? 'Me' : 'Customer'}: ${r['message_text'] ?? ''}').join('\n');
+      final result = await _client.functions.invoke('sokotena-ai-assistant', body: {
+        'messages': [{'role':'user','content':'Draft a short, polite reply for me to review and edit before sending. This is a product conversation about "${widget.productName}". Conversation:\n$transcript'}],
+      });
+      final data = result.data;
+      if (data is! Map || data['reply'] is! String) throw Exception(data is Map ? data['error'] ?? 'No suggestion returned' : 'No suggestion returned');
+      if (mounted) {
+        setState(() => _message.text = data['reply'].toString());
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI suggestion added. Review it before sending.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI suggestion unavailable: $error')));
+    } finally { if (mounted) setState(() => _suggesting = false); }
   }
 
   Future<void> _send() async {
@@ -127,6 +156,12 @@ class _ProductChatPageState extends State<ProductChatPage> {
         SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(10,4,10,8), child: Row(children: [
           Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 4, onChanged: (_) { if (_blockedReason != null) setState(() => _blockedReason = null); },
             decoration: const InputDecoration(hintText: 'Message (no phone, email or links)'))),
+          IconButton(
+            tooltip: 'Suggest an AI reply',
+            onPressed: _busy || _suggesting || _partnerId == null ? null : _suggestReply,
+            icon: _suggesting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+              : const Icon(Icons.auto_awesome, color: Color(0xFF1769E0)),
+          ),
           IconButton(onPressed: _busy || _partnerId == null ? null : _send,
             icon: _busy ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.send)),
         ]))),
