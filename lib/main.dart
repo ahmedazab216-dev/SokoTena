@@ -3233,6 +3233,7 @@ class _HomePageState extends State<HomePage> {
                                           final reply = TextEditingController(text: (row['admin_reply'] ?? '').toString());
                                           String nextStatus = status;
                                           final form = GlobalKey<FormState>();
+                                          bool aiDrafting = false;
                                           final saved = await showDialog<bool>(
                                             context: sheetContext,
                                             builder: (dialogContext) => StatefulBuilder(
@@ -3260,6 +3261,41 @@ class _HomePageState extends State<HomePage> {
                                                         controller: reply,
                                                         maxLines: 4,
                                                         decoration: InputDecoration(labelText: 'Reply to customer'),
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                      Align(
+                                                        alignment: Alignment.centerLeft,
+                                                        child: TextButton.icon(
+                                                          onPressed: aiDrafting ? null : () async {
+                                                            setDialog(() => aiDrafting = true);
+                                                            try {
+                                                              final result = await Supabase.instance.client.functions.invoke(
+                                                                'sokotena-ai-assistant',
+                                                                body: {'messages': [{
+                                                                  'role': 'user',
+                                                                  'content': 'Draft a respectful, empathetic support reply for this customer complaint. Do not claim the issue is resolved. Complaint type: $type. Subject: ${row['subject']}. Details: ${row['details']}. Existing reply, if any: ${row['admin_reply'] ?? 'none'}. Write a reply that I can review and edit before saving.',
+                                                                }]},
+                                                              );
+                                                              final data = result.data;
+                                                              if (data is! Map || data['reply'] is! String) {
+                                                                throw Exception(data is Map ? data['error'] ?? 'No draft returned' : 'No draft returned');
+                                                              }
+                                                              reply.text = data['reply'].toString();
+                                                            } catch (error) {
+                                                              if (dialogContext.mounted) {
+                                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                                  SnackBar(content: Text('AI draft unavailable: $error')),
+                                                                );
+                                                              }
+                                                            } finally {
+                                                              if (dialogContext.mounted) setDialog(() => aiDrafting = false);
+                                                            }
+                                                          },
+                                                          icon: aiDrafting
+                                                            ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                                            : const Icon(Icons.auto_awesome),
+                                                          label: Text(aiDrafting ? 'Drafting...' : 'Draft AI reply'),
+                                                        ),
                                                       ),
                                                     ],
                                                   ),
