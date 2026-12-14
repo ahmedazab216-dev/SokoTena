@@ -1678,11 +1678,13 @@ class _HomePageState extends State<HomePage> {
         ]),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant',
-          backgroundColor: const Color(0xFF1769E0),
+          tooltip: 'SokoTena AI assistant • Ask anything',
+          backgroundColor: const Color(0xFFE53935),
           foregroundColor: Colors.white,
+          elevation: 8,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
-          icon: const Icon(Icons.auto_awesome),
-          label: Text(tr('AI Help')),
+          icon: const Icon(Icons.auto_awesome_rounded, size: 24),
+          label: const Text('Soko AI • Help', style: TextStyle(fontWeight: FontWeight.w900)),
         ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:NavigationBar(
           selectedIndex:tab,backgroundColor:Colors.white,
@@ -2564,11 +2566,11 @@ class _HomePageState extends State<HomePage> {
       items:const [DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'sw',child:Text('Kiswahili')),DropdownMenuItem(value:'fr',child:Text('Français')),DropdownMenuItem(value:'ar',child:Text('العربية'))],
       onChanged:(v){if(v!=null)_setLanguage(v);}
     )),
-    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
-      ChoiceChip(label:Text(tr('Classic Tanzania')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.flag,color:green)),
-      ChoiceChip(label:Text(tr('Green & Blue')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.palette_outlined,color:flagBlue)),
-      ChoiceChip(label:Text(tr('Soft Gradient')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.gradient,color:gold)),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text('App appearance • choose a mode',style:const TextStyle(fontWeight:FontWeight.w900,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:9,runSpacing:9,children:[
+      ChoiceChip(label:const Text('Light • Yellow & Red'),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.wb_sunny_rounded,color:Color(0xFFE0A000))),
+      ChoiceChip(label:const Text('Dark mode'),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.dark_mode_rounded,color:Color(0xFF26364D))),
+      ChoiceChip(label:const Text('Tanzania flag'),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Text('🇹🇿')),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
