@@ -19,30 +19,30 @@ class _AnimatedMarketBackdropState extends State<AnimatedMarketBackdrop> with Si
   static const String _reefPhoto = 'https://images.unsplash.com/photo-1582623838120-455da222cdc7?auto=format&fit=crop&w=1800&q=82';
   @override void initState() { super.initState(); c = AnimationController(vsync: this, duration: const Duration(seconds: 34))..repeat(); }
   @override void dispose() { c.dispose(); super.dispose(); }
-  @override Widget build(BuildContext context) => IgnorePointer(child: AnimatedBuilder(
-    animation: c,
-    builder: (_, __) {
-      final t=c.value;
-      return ClipRect(child: Stack(fit:StackFit.expand,children:[
-        Transform.scale(
+  @override Widget build(BuildContext context) => IgnorePointer(child: Stack(fit:StackFit.expand,children:[
+    Positioned.fill(child: AnimatedBuilder(
+      animation:c,
+      child:Image.network(_reefPhoto,fit:BoxFit.cover,
+        filterQuality:FilterQuality.medium,
+        errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(
+          gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+            colors:[Color(0xFFB9E6F1),Color(0xFFEAF7F7)]))),
+      ),
+      builder:(_,photo){
+        final t=c.value;
+        return ClipRect(child:Transform.scale(
           scale:1.015 + .035 * (0.5 + .5 * math.sin(t * math.pi * 2)),
-          child: Transform.translate(
+          child:Transform.translate(
             offset:Offset(math.sin(t*math.pi*2)*7,math.cos(t*math.pi*2)*4),
-            child:Image.network(_reefPhoto,fit:BoxFit.cover,
-              filterQuality:FilterQuality.medium,
-              errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(
-                gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-                  colors:[Color(0xFFB9E6F1),Color(0xFFEAF7F7)]))),
-            ),
+            child:photo,
           ),
-        ),
-        // A light veil keeps text and listing cards readable while the real reef remains visible.
-        const DecoratedBox(decoration:BoxDecoration(
-          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-            colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)]))),
-      ]));
-    },
-  ));
+        ));
+      },
+    )),
+    const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(
+      gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+        colors:[Color(0x66F3FBFC),Color(0x55D8F1F4),Color(0x77F7FCFA)]))),
+  ]));
 }
 
 class MarketplacePromoBanner extends StatefulWidget {
