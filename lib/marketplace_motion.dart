@@ -275,7 +275,7 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
                   const SizedBox(height: 11),
                   Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                    child: const Text('Explore marketplace  ›', style: TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900))),
+                    child: const Text('View seller packages  ›', style: TextStyle(color: _ink, fontSize: 10, fontWeight: FontWeight.w900))),
                 ])),
                 for (var i=0;i<products.length;i++)
                   Positioned(
