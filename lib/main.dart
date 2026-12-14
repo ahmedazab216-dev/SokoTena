@@ -169,64 +169,37 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final colors = switch (style) {
-      0 => const [Color(0xFFEAF2FF), Color(0xFFF7FAFF), Color(0xFFE8F4FF)],
-      1 => const [Color(0xFFE9F8F1), Color(0xFFEAF3FF), Color(0xFFF7FBFF)],
-      _ => const [Color(0xFFF5F8FF), Color(0xFFE5F0FF), Color(0xFFFDFEFF)],
-    };
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ).createShader(rect),
-    );
+    final backgrounds = const [
+      Color(0xFFFFF2C6), // Classic warm yellow
+      Color(0xFFF7F4EC), // Ivory
+      Color(0xFFF0F5EE), // Soft sage
+    ];
+    final accents = const [
+      Color(0xFFC83D35), // Restrained red
+      Color(0xFF24364B), // Navy
+      Color(0xFF397451), // Deep green
+    ];
+    canvas.drawColor(backgrounds[style.clamp(0, 2)], BlendMode.src);
+    final accent = accents[style.clamp(0, 2)];
+    final linePaint = Paint()
+      ..color = accent.withOpacity(style == 0 ? .16 : .10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
 
+    // Quiet, refined linework; no illustrations, animation or moving objects.
     if (style == 0) {
-      // A subtle Tanzania-inspired diagonal ribbon, with blue kept dominant.
-      final ribbon = Path()
-        ..moveTo(size.width * .72, 0)
-        ..lineTo(size.width, 0)
-        ..lineTo(size.width, size.height * .17)
-        ..lineTo(size.width * .80, size.height * .25)
-        ..close();
-      canvas.drawPath(ribbon, Paint()..color = const Color(0xFF1769E0).withOpacity(.10));
-      final goldRibbon = Path()
-        ..moveTo(size.width * .78, 0)
-        ..lineTo(size.width * .84, 0)
-        ..lineTo(size.width * .91, size.height * .20)
-        ..lineTo(size.width * .86, size.height * .22)
-        ..close();
-      canvas.drawPath(goldRibbon, Paint()..color = const Color(0xFFF2C66D).withOpacity(.22));
+      canvas.drawLine(Offset(size.width * .72, 0), Offset(size.width, size.height * .18), linePaint);
+      canvas.drawLine(Offset(size.width * .80, 0), Offset(size.width, size.height * .13), linePaint);
+      canvas.drawLine(Offset(0, size.height * .78), Offset(size.width * .22, size.height), linePaint);
+      canvas.drawLine(Offset(0, size.height * .84), Offset(size.width * .16, size.height), linePaint);
     } else if (style == 1) {
-      canvas.drawCircle(
-        Offset(size.width * .96, size.height * .10),
-        size.width * .43,
-        Paint()..color = const Color(0xFF16A36A).withOpacity(.09),
-      );
-      canvas.drawCircle(
-        Offset(size.width * .04, size.height * .86),
-        size.width * .40,
-        Paint()..color = const Color(0xFF1769E0).withOpacity(.09),
-      );
+      canvas.drawLine(Offset(size.width * .82, 0), Offset(size.width, size.height * .12), linePaint);
+      canvas.drawLine(Offset(0, size.height * .88), Offset(size.width * .13, size.height), linePaint);
+      canvas.drawCircle(Offset(size.width * .96, size.height * .08), 34, linePaint);
     } else {
-      canvas.drawCircle(
-        Offset(size.width * .98, size.height * .08),
-        size.width * .46,
-        Paint()..color = const Color(0xFF1769E0).withOpacity(.08),
-      );
-      canvas.drawCircle(
-        Offset(size.width * .02, size.height * .90),
-        size.width * .38,
-        Paint()..color = const Color(0xFF0EA5E9).withOpacity(.07),
-      );
-      canvas.drawCircle(
-        Offset(size.width * .78, size.height * .58),
-        size.width * .16,
-        Paint()..color = Colors.white.withOpacity(.38),
-      );
+      canvas.drawLine(Offset(size.width * .78, 0), Offset(size.width, size.height * .16), linePaint);
+      canvas.drawLine(Offset(0, size.height * .82), Offset(size.width * .18, size.height), linePaint);
+      canvas.drawLine(Offset(size.width * .92, size.height * .52), Offset(size.width, size.height * .58), linePaint);
     }
   }
 
@@ -1386,7 +1359,7 @@ class _HomePageState extends State<HomePage> {
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Coral reef & fish':{'ar':'الشعاب المرجانية والأسماك','sw':'Matumbawe na samaki','fr':'Récif corallien et poissons'},'Sea turtle & bubbles':{'ar':'سلحفاة البحر والفقاعات','sw':'Kasa wa baharini na viputo','fr':'Tortue marine et bulles'},'Tropical lagoon':{'ar':'البحيرة الاستوائية','sw':'Ziwa la kitropiki','fr':'Lagune tropicale'}
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Test server connection':{'ar':'اختبار الاتصال بالخادم','sw':'Jaribu muunganisho','fr':'Tester la connexion'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -1849,7 +1822,7 @@ class _HomePageState extends State<HomePage> {
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         body:Stack(children:[
-          Positioned.fill(child:AnimatedMarketBackdrop(style:backgroundStyle)),
+          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
@@ -2923,9 +2896,9 @@ class _HomePageState extends State<HomePage> {
     ))),
     Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
     Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
-      ChoiceChip(label:Text(tr('Coral reef & fish')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.set_meal,color:green)),
-      ChoiceChip(label:Text(tr('Sea turtle & bubbles')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.water,color:flagBlue)),
-      ChoiceChip(label:Text(tr('Tropical lagoon')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.waves,color:gold)),
+      ChoiceChip(label:Text(tr('Classic yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.palette_outlined,color:Color(0xFFC83D35))),
+      ChoiceChip(label:Text(tr('Elegant ivory')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle_outlined,color:Color(0xFF24364B))),
+      ChoiceChip(label:Text(tr('Natural sage')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.eco_outlined,color:Color(0xFF397451))),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
