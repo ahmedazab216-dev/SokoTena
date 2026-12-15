@@ -3609,7 +3609,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             final items = (row['order_items'] as List? ?? [])
                                 .map((item) => '${item['product_name'] ?? 'Item'} × ${item['quantity'] ?? 1}')
                                 .join(', ');
-                            final paymentMethod = (row['payment_method'] ?? 'cash_on_delivery').toString();
+                            final paymentMethod = (row['payment_method'] ?? 'nmb_bank').toString();
                             final paymentStatus = (row['payment_status'] ?? 'unpaid').toString();
                             final reference = (row['payment_reference'] ?? '').toString();
                             return Card(
