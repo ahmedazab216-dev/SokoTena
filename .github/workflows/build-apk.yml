@@ -1,7 +1,7 @@
 name: Build SokoLink Android APK and AAB
-# Release verification: every main-branch source change produces a signed APK, AAB, and public APK release.
+# Android release artifacts are produced only after an explicit manual dispatch.
 on:
-  # APK/AAB release builds are manual-only. PRs use separate validation workflows.
+  # APK/AAB release builds are manual-only; pull requests do not start this release workflow.
   workflow_dispatch:
 
 permissions:
