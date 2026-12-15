@@ -4241,13 +4241,59 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _addProduct() async {
-    final name=TextEditingController(),price=TextEditingController(),description=TextEditingController();
-    String location=defaultCity;
-    String category='Phones & Tablets',condition='Used - Good condition';
-    final photos=<XFile>[]; XFile? video;
+    final prefs = await SharedPreferences.getInstance();
+    Map<String, dynamic>? draft;
+    final draftRaw = prefs.getString('sokolink_listing_draft_v1');
+    if (draftRaw != null) {
+      try { draft = Map<String, dynamic>.from(jsonDecode(draftRaw) as Map); }
+      catch (_) { await prefs.remove('sokolink_listing_draft_v1'); }
+    }
+    final restoreDraft = draft != null && await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Continue your saved listing?'),
+        content: const Text('A draft from this phone is available. Would you like to continue editing it?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Start new')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Restore draft')),
+        ],
+      ),
+    ) == true;
+    final name=TextEditingController(text: restoreDraft ? (draft?['name'] ?? '').toString() : '');
+    final price=TextEditingController(text: restoreDraft ? (draft?['price'] ?? '').toString() : '');
+    final description=TextEditingController(text: restoreDraft ? (draft?['description'] ?? '').toString() : '');
+    String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
+    String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
+    String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    final photos=<XFile>[];
+    if (restoreDraft && draft?['photoPaths'] is List) {
+      for (final path in (draft!['photoPaths'] as List)) {
+        final file = File(path.toString());
+        if (await file.exists()) photos.add(XFile(file.path));
+      }
+    }
+    XFile? video;
+    if (restoreDraft && draft?['videoPath'] is String) {
+      final file = File(draft!['videoPath'].toString());
+      if (await file.exists()) video = XFile(file.path);
+    }
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
     bool publishing=false;
     String publishStatus='Preparing your listing...';
+    Future<void> saveDraft() async {
+      final savedPhotos=<String>[];
+      for (final photo in photos) {
+        if (await File(photo.path).exists()) savedPhotos.add(await _persistPickedImage(photo));
+      }
+      String? savedVideo;
+      if (video != null && await File(video!.path).exists()) savedVideo = await _persistPickedImage(video!);
+      await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
+        'name': name.text, 'price': price.text, 'description': description.text,
+        'location': location, 'category': category, 'condition': condition,
+        'photoPaths': savedPhotos, 'videoPath': savedVideo,
+        'savedAt': DateTime.now().toIso8601String(),
+      }));
+    }
     await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -4263,7 +4309,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
         DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
       ]))),
-      actions:[TextButton(onPressed:publishing?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
+      actions:[TextButton(onPressed:publishing?null:() async {
+        final choice = await showDialog<String>(
+          context: ctx,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Save this listing?'),
+            content: const Text('Keep your details and selected media on this phone so you can finish later?'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, 'keep'), child: const Text('Keep editing')),
+              TextButton(onPressed: () => Navigator.pop(dialogContext, 'discard'), child: const Text('Discard')),
+              FilledButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Save draft')),
+            ],
+          ),
+        );
+        if (choice == 'save') {
+          try {
+            await saveDraft();
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved on this phone.')));
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save draft: $error')));
+          }
+        } else if (choice == 'discard') {
+          await prefs.remove('sokolink_listing_draft_v1');
+          if (ctx.mounted) Navigator.pop(ctx);
+        }
+      },child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
         final amount=int.parse(price.text.replaceAll(',','').trim());
@@ -4310,6 +4381,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));
           return;
         }
+        await prefs.remove('sokolink_listing_draft_v1');
         if(ctx.mounted)Navigator.pop(ctx);
         if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
