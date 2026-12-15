@@ -5,7 +5,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "release/**", "feature/fcm-background-push"]
+    branches: [main, "release/**", "feature/fcm-background-push", "feature/voice-shopping-offers-discovery"]
 
 permissions:
   contents: write
@@ -73,6 +73,22 @@ jobs:
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' android/app/src/main/AndroidManifest.xml
           grep -n 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO"/>' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          queries = """    <queries>
+              <intent>
+                  <action android:name="android.speech.RecognitionService" />
+              </intent>
+          </queries>
+          """
+          if "android.speech.RecognitionService" not in s:
+              s = s.replace("<application", queries + "    <application", 1)
+          p.write_text(s)
+          PY
       - name: Configure SokoLink email confirmation deep link
         run: |
           python3 - <<'PY'
@@ -95,6 +111,28 @@ jobs:
           PY
           grep -q 'android:scheme="sokolink"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:host="login-callback"' android/app/src/main/AndroidManifest.xml
+      - name: Configure SokoLink shared product deep links
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          product_filter = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="sokolink" android:host="product" />
+                      </intent-filter>
+          """
+          if 'android:host="product"' not in s:
+              marker = "        </activity>"
+              if marker not in s:
+                  raise SystemExit("Could not find MainActivity closing tag for product deep-link setup.")
+              s = s.replace(marker, product_filter + marker, 1)
+          p.write_text(s)
+          PY
+          grep -q 'android:scheme="sokolink"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:host="product"' android/app/src/main/AndroidManifest.xml
       - name: Generate SokoLink logo PNG for Android launcher
         run: |
           python3 -m pip install --quiet cairosvg
@@ -234,12 +272,15 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push')
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GITHUB_REF" = "refs/heads/feature/fcm-background-push" ]; then
             TAG="sokolink-android-fcm-preview-${GITHUB_RUN_NUMBER}"
+            RELEASE_ARGS=(--prerelease)
+          elif [ "$GITHUB_REF" = "refs/heads/feature/voice-shopping-offers-discovery" ]; then
+            TAG="sokolink-android-preview-${GITHUB_RUN_NUMBER}"
             RELEASE_ARGS=(--prerelease)
           else
             TAG="sokolink-android-${GITHUB_RUN_NUMBER}"
