@@ -180,7 +180,8 @@ class _OrderProtectionActionsState extends State<OrderProtectionActions> {
             onPressed: _busy ? null : _acknowledge,
             icon: const Icon(Icons.verified_user_outlined),
             label: Text(_copy('I understand this payment warning','Nimeelewa onyo hili la malipo','Je comprends cet avertissement','أقر بفهم تحذير الدفع')),
-          ) else Text(_copy('Warning acknowledgement saved','Uthibitisho wa onyo umehifadhiwa','Confirmation enregistrée','تم حفظ الإقرار')),
+          ),
+          if (!_loadingSavedState && _acknowledged) Text(_copy('Warning acknowledgement saved','Uthibitisho wa onyo umehifadhiwa','Confirmation enregistrée','تم حفظ الإقرار')),
           if (!_loadingSavedState && _canConfirm && !_receiptConfirmed) ...[
             const SizedBox(height: 8),
             FilledButton.icon(onPressed: _busy ? null : _confirmReceipt,
