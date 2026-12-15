@@ -2443,10 +2443,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (product == null) return null;
       final sellerId = product['seller_id'];
       final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
+      final business = await Supabase.instance.client.from('seller_business_profiles').select('business_name,business_category,city,area,avatar_icon').eq('id',sellerId).maybeSingle();
+      final contacts = await Supabase.instance.client.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id',sellerId).maybeSingle();
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
       final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
       return <String,dynamic>{
-        'seller_name': profile?['full_name'] ?? 'SokoLink seller',
+        'seller_name': (business?['business_name']?.toString().isNotEmpty == true ? business?['business_name'] : profile?['full_name']) ?? 'SokoLink seller',
+        'business_category': business?['business_category'],
+        'business_area': [business?['area'], business?['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
+        'business_icon': business?['avatar_icon'],
+        'phone': contacts?['phone'],
+        'whatsapp': contacts?['whatsapp'],
         'average_stars': rating?['average_stars'],
         'rating_count': rating?['rating_count'] ?? 0,
         'is_verified': badge != null,
@@ -2470,6 +2477,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           Expanded(child:Text('Seller: ${rating?['seller_name'] ?? 'SokoLink seller'}',
             style:const TextStyle(fontWeight:FontWeight.w700))),
         ]),
+        if ((rating?['business_category'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_category'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['business_area'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_area'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['phone'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('Phone: ${rating?['phone']}',style:const TextStyle(fontSize:12))),
+        if ((rating?['whatsapp'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('WhatsApp: ${rating?['whatsapp']}',style:const TextStyle(fontSize:12))),
         Row(children:[
           const Icon(Icons.verified_user_outlined,color:green),
           const SizedBox(width:8),
