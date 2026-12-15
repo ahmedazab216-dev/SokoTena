@@ -235,15 +235,11 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
   ];
   @override void initState() {
     super.initState();
-    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:3600))..repeat();
-    Future<void>.delayed(const Duration(milliseconds:3300),() {
-      if(!mounted)return;
-      setState(()=>_index=(_index+1)%_slides.length);
-      _scheduleNext();
-    });
+    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:5200))..repeat();
+    _scheduleNext();
   }
   void _scheduleNext() {
-    Future<void>.delayed(const Duration(milliseconds:3300),() {
+    Future<void>.delayed(const Duration(milliseconds:5200),() {
       if(!mounted)return;
       setState(()=>_index=(_index+1)%_slides.length);
       _scheduleNext();
@@ -253,47 +249,81 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
   @override Widget build(BuildContext context) {
     final slide=_slides[_index];
     return Padding(
-      padding:const EdgeInsets.fromLTRB(16,5,16,14),
+      padding:const EdgeInsets.fromLTRB(14,3,14,10),
       child:Material(color:Colors.transparent,child:InkWell(
-        onTap:widget.onTap,borderRadius:BorderRadius.circular(22),
-        child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
-          height:220,width:double.infinity,
+        onTap:widget.onTap,borderRadius:BorderRadius.circular(18),
+        child:ClipRRect(borderRadius:BorderRadius.circular(18),child:SizedBox(
+          height:194,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
-            AnimatedSwitcher(duration:const Duration(milliseconds:420),child:Image.network(
+            AnimatedSwitcher(duration:const Duration(milliseconds:850),switchInCurve:Curves.easeInOut,child:Image.network(
               slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
-              errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
+              errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF123D32),child:Center(child:Icon(Icons.storefront_rounded,size:58,color:Colors.white))),
             )),
-            const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Color(0x00000000),Color(0xE8000000)]))),
-            Positioned(left:16,top:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(20)),child:const Text('SOKOLINK • TANZANIA',style:TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
-            Positioned(left:17,right:16,bottom:16,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-              Text(slide['title']!,style:const TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black87,blurRadius:8)])),
-              const SizedBox(height:4),
-              Text(slide['subtitle']!,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.w700,shadows:[Shadow(color:Colors.black87,blurRadius:6)])),
-              const SizedBox(height:10),
-              const Text('Explore the marketplace  →',style:TextStyle(color:Color(0xFFFFFF00),fontSize:12,fontWeight:FontWeight.w900)),
-            ])),
-            Positioned(
-              right: 13,
-              top: 16,
-              child: Row(
-                children: List<Widget>.generate(_slides.length, (i) {
-                  return Container(
-                    width: i == _index ? 18 : 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(left: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(i == _index ? 1 : .55),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                  );
-                }),
-              ),
-            ),
+            const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xAA071B38),Color(0x220B5D1E),Color(0xCC071B38)]))),
+            Positioned.fill(child:IgnorePointer(child:AnimatedBuilder(
+              animation:_controller,
+              builder:(context,_)=>CustomPaint(painter:_AiNetworkPainter(_controller.value)),
+            ))),
+            Positioned(left:14,top:10,child:AnimatedBuilder(
+              animation:_controller,
+              builder:(context,_) {
+                final pulse=.48+(.52*((math.sin(_controller.value*math.pi*2)+1)/2));
+                return Opacity(opacity:pulse,child:Transform.translate(
+                  offset:Offset(0,math.sin(_controller.value*math.pi*2)*2),
+                  child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFFFFF00).withOpacity(.92),borderRadius:BorderRadius.circular(18)),
+                    child:const Text('WELCOME TO SOKOLINK',style:TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900,letterSpacing:.8))),
+                ));
+              },
+            )),
+            Positioned(left:15,right:14,bottom:14,child:AnimatedSwitcher(
+              duration:const Duration(milliseconds:650),
+              transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.12),end:Offset.zero).animate(animation),child:child)),
+              child:Column(key:ValueKey(_index),crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                Text(slide['title']!,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black87,blurRadius:8)])),
+                const SizedBox(height:3),
+                Text(slide['subtitle']!,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700,shadows:[Shadow(color:Colors.black87,blurRadius:6)])),
+                const SizedBox(height:7),
+                const Text('Explore the marketplace  →',style:TextStyle(color:Color(0xFFFFFF00),fontSize:11,fontWeight:FontWeight.w900)),
+              ]),
+            )),
+            Positioned(right:12,top:13,child:Row(children:List<Widget>.generate(_slides.length,(i)=>Container(
+              width:i==_index?16:5,height:5,margin:const EdgeInsets.only(left:4),
+              decoration:BoxDecoration(color:Colors.white.withOpacity(i==_index?1:.5),borderRadius:BorderRadius.circular(8)),
+            )))),
           ]),
         )),
       )),
     );
   }
+}
+
+class _AiNetworkPainter extends CustomPainter {
+  final double progress;
+  const _AiNetworkPainter(this.progress);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final points=<Offset>[];
+    for(var i=0;i<18;i++){
+      final x=((i*37)%101)/100*size.width;
+      final baseY=((i*53)%97)/100*size.height;
+      final y=baseY+math.sin(progress*math.pi*2+i*.8)*10;
+      points.add(Offset(x,y));
+    }
+    final line=Paint()..color=const Color(0xFF8CF4D0).withOpacity(.23)..strokeWidth=1;
+    for(var i=0;i<points.length;i++){
+      for(var j=i+1;j<points.length;j++){
+        if((points[i]-points[j]).distance<size.width*.24) canvas.drawLine(points[i],points[j],line);
+      }
+    }
+    for(var i=0;i<points.length;i++){
+      final radius=2.0+((math.sin(progress*math.pi*2+i)*.5+.5)*2.2);
+      final glow=Paint()..color=const Color(0xFFB9FFE5).withOpacity(.28)..maskFilter=const MaskFilter.blur(BlurStyle.normal,5);
+      final dot=Paint()..color=const Color(0xFFFFFF00).withOpacity(.8);
+      canvas.drawCircle(points[i],radius+3,glow);
+      canvas.drawCircle(points[i],radius,dot);
+    }
+  }
+  @override bool shouldRepaint(covariant _AiNetworkPainter oldDelegate)=>oldDelegate.progress!=progress;
 }
 
 class CategoryProductCarousel extends StatefulWidget {
