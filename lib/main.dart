@@ -29,6 +29,8 @@ import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
+import 'seller_account_page.dart';
+import 'order_protection_actions.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -809,7 +811,7 @@ class NotificationDetailsPage extends StatelessWidget {
   Widget _row(String a,String b)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(a,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(b,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
 }
 class OrderDetailsPage extends StatelessWidget {
-  final Map<String,dynamic> order; final String Function(String) translate; const OrderDetailsPage({super.key,required this.order,required this.translate});
+  final Map<String,dynamic> order; final String Function(String) translate; final String language; const OrderDetailsPage({super.key,required this.order,required this.translate,this.language='en'});
   @override Widget build(BuildContext context) {
     final items=order['order_items'] as List? ?? const [], created=DateTime.tryParse((order['created_at']??'').toString())?.toLocal();
     final status=(order['status']??'pending').toString();
@@ -839,6 +841,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
+      OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
   }
@@ -1125,7 +1128,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       try {
         final row = await Supabase.instance.client.from('orders').select('id,order_number,customer_id,customer_name,customer_phone,delivery_address,delivery_notes,payment_method,payment_status,payment_reference,subtotal_tzs,delivery_fee_tzs,total_tzs,status,created_at,order_items(id,product_id,seller_id,product_name,unit_price_tzs,quantity,line_total_tzs,products(name,category,description,condition,image_url,image_urls,location),seller:profiles!order_items_seller_id_fkey(full_name))').eq('id', orderId).single();
         if (!mounted) return;
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row), translate: tr)));
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: Map<String, dynamic>.from(row), translate: tr, language: appLanguage)));
         return;
       } catch (error) { debugPrint('SokoLink notification order target unavailable: $error'); }
     }
@@ -2968,7 +2971,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
       return Card(
         margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}, translate: tr))), child: Padding(
+        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}, translate: tr, language: appLanguage))), child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3303,10 +3306,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
               label:const Text('Become a seller • Request access'))));
           if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
           ]);
-          if(['admin','owner'].contains(role)) return Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger')))));
+          if(['admin','owner','support'].contains(role)) return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
+            if(role!='support') Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger'))))),
+          ]);
           return const SizedBox.shrink();
         },
       ),
