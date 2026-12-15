@@ -70,28 +70,18 @@ Deno.serve(async (request) => {
     let skipped = 0;
     const staleIds: string[] = [];
     for (const token of tokens) {
-      const { data: previous } = await admin
-        .from("push_delivery_attempts")
-        .select("id,status,attempts")
-        .eq("notification_id", row.id)
-        .eq("device_token_id", token.id)
-        .maybeSingle();
-      if (previous?.status === "sent") {
+      const { data: claimed, error: claimError } = await admin.rpc(
+        "claim_push_delivery_attempt",
+        {
+          p_notification_id: row.id,
+          p_device_token_id: token.id,
+        },
+      );
+      if (claimError) throw claimError;
+      if (claimed !== true) {
         skipped++;
         continue;
       }
-      const attemptPayload = {
-        notification_id: row.id,
-        device_token_id: token.id,
-        status: "pending",
-        attempts: Number(previous?.attempts ?? 0) + 1,
-        last_error: null,
-        updated_at: new Date().toISOString(),
-      };
-      const { error: attemptError } = await admin
-        .from("push_delivery_attempts")
-        .upsert(attemptPayload, { onConflict: "notification_id,device_token_id" });
-      if (attemptError) throw attemptError;
 
       const safeTitle = ["payment_update", "commission_pending", "commission_payable"].includes(row.notification_type)
         ? "SokoLink account update"
