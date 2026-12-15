@@ -285,4 +285,4 @@ jobs:
           fi
           APK="build/app/outputs/flutter-apk/app-release.apk"
           SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          gh release create "$TAG" "$APK#SokoLink-Android.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" "${RELEASE_ARGS[@]}"
+          gh release create "$TAG" "$APK#app-release.apk" --title "SokoLink Android ${GITHUB_RUN_NUMBER}" --notes "Public Android installer for SokoLink. SHA-256: ${SHA256}" "${RELEASE_ARGS[@]}"
