@@ -1335,15 +1335,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeApp() async {
-    await _loadPreferences();
-    await _loadShoppingState();
-    await _loadProducts();
-    await _configureNotificationListener();
-    final initialAuthLink = pendingInitialAuthLink;
-    pendingInitialAuthLink = null;
-    if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
-    if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
-    if (mounted) widget.onReady?.call();
+    try {
+      await _loadPreferences();
+      await _loadShoppingState();
+      await _loadProducts();
+      await _configureNotificationListener();
+      final initialAuthLink = pendingInitialAuthLink;
+      pendingInitialAuthLink = null;
+      if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
+      if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
+    } catch (error, stackTrace) {
+      // A secondary startup service must not leave the branded splash visible forever.
+      debugPrint('SokoLink startup initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (mounted) widget.onReady?.call();
+    }
   }
 
   @override
