@@ -2363,7 +2363,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(recentlyViewedProducts[index])))),
+      SizedBox(height:212,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:154,child:_card(recentlyViewedProducts[index])))),
     ]))),
     if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Picked for you'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
@@ -2376,7 +2376,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73))),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.82))),
     if (supabaseReady && hasMoreProducts)
       SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
         onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
