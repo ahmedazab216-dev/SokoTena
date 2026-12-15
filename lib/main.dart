@@ -36,6 +36,20 @@ bool supabaseReady = false;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
 bool pendingPasswordRecovery = false;
+bool passwordRecoveryScreenOpen = false;
+void _openPasswordRecoveryScreen() {
+  final navigator = appNavigatorKey.currentState;
+  if (navigator == null) {
+    pendingPasswordRecovery = true;
+    return;
+  }
+  if (passwordRecoveryScreenOpen) return;
+  pendingPasswordRecovery = false;
+  passwordRecoveryScreenOpen = true;
+  navigator.push(MaterialPageRoute<void>(
+    builder: (_) => const PasswordRecoveryPage(),
+  )).whenComplete(() => passwordRecoveryScreenOpen = false);
+}
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -97,14 +111,7 @@ Future<void> _handleAuthLink(Uri uri) async {
       // screen pending until the root navigator is ready (cold-start safe).
       if (uri.queryParameters['type'] == 'recovery' ||
           uri.fragment.contains('type=recovery')) {
-        pendingPasswordRecovery = true;
-        final navigator = appNavigatorKey.currentState;
-        if (navigator != null) {
-          pendingPasswordRecovery = false;
-          navigator.push(MaterialPageRoute<void>(
-            builder: (_) => const PasswordRecoveryPage(),
-          ));
-        }
+        _openPasswordRecoveryScreen();
       }
     } catch (error) {
       debugPrint('SokoLink email confirmation callback failed: $error');
@@ -1194,8 +1201,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _initializeApp();
     if (supabaseReady) {
-      _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
         _configureNotificationListener();
+        if (data.event == AuthChangeEvent.passwordRecovery) {
+          _openPasswordRecoveryScreen();
+        }
       });
       if (fcmEnabled && Platform.isAndroid) {
         try {
@@ -1251,12 +1261,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _loadShoppingState();
     await _loadProducts();
     await _configureNotificationListener();
-    if (pendingPasswordRecovery && mounted) {
-      pendingPasswordRecovery = false;
-      appNavigatorKey.currentState?.push(MaterialPageRoute<void>(
-        builder: (_) => const PasswordRecoveryPage(),
-      ));
-    }
+    if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
   }
 
   @override
