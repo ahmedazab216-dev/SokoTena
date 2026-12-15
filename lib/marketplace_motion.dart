@@ -264,19 +264,22 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
               animation:_controller,
               builder:(context,_)=>CustomPaint(painter:_AiNetworkPainter(_controller.value)),
             ))),
-            Positioned(right:12,bottom:25,child:IgnorePointer(child:AnimatedBuilder(
+            Positioned(right:9,top:31,bottom:9,width:112,child:IgnorePointer(child:AnimatedBuilder(
               animation:_controller,
-              builder:(context,_)=>Transform.translate(
-                offset:Offset(0,math.sin(_controller.value*math.pi*2)*5),
-                child:Row(mainAxisSize:MainAxisSize.min,children:[
-                  _FloatingProductIcon(icon:Icons.phone_iphone_rounded,delay:0),
-                  const SizedBox(width:7),
-                  _FloatingProductIcon(icon:Icons.chair_alt_rounded,delay:1),
-                  const SizedBox(width:7),
-                  _FloatingProductIcon(icon:Icons.directions_car_filled_rounded,delay:2),
-                ]),
-              ),
+              builder:(context,_) {
+                final t=_controller.value*math.pi*2;
+                return Stack(clipBehavior:Clip.none,children:[
+                  Positioned(right:4,top:12,child:Transform.rotate(angle:.13+math.sin(t)*.025,child:_MiniProductLayer(image:'https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=320&auto=format&fit=crop',width:67,height:82))),
+                  Positioned(left:1,top:27,child:Transform.translate(offset:Offset(0,math.sin(t+1)*4),child:Transform.rotate(angle:-.12,child:_MiniProductLayer(image:'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=320&auto=format&fit=crop',width:61,height:76)))),
+                  Positioned(right:0,bottom:0,child:Transform.translate(offset:Offset(0,math.sin(t+2)*5),child:Transform.rotate(angle:.07,child:_MiniProductLayer(image:'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=320&auto=format&fit=crop',width:59,height:66)))),
+                ]);
+              },
             ))),
+            Positioned(right:12,top:10,child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+              decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(14),boxShadow:[BoxShadow(color:const Color(0xFFFFFF00).withOpacity(.4),blurRadius:12)]),
+              child:const Text('✦ NEW DEALS',style:TextStyle(color:Color(0xFF183D25),fontSize:9,fontWeight:FontWeight.w900,letterSpacing:.5)),
+            )),
             Positioned(left:14,top:10,child:AnimatedBuilder(
               animation:_controller,
               builder:(context,_) {
@@ -288,7 +291,7 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
                 ));
               },
             )),
-            Positioned(left:15,right:14,bottom:14,child:AnimatedSwitcher(
+            Positioned(left:15,right:108,bottom:12,child:AnimatedSwitcher(
               duration:const Duration(milliseconds:650),
               transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.12),end:Offset.zero).animate(animation),child:child)),
               child:Column(key:ValueKey(_index),crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -308,6 +311,19 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
       )),
     );
   }
+}
+
+class _MiniProductLayer extends StatelessWidget {
+  final String image;
+  final double width;
+  final double height;
+  const _MiniProductLayer({required this.image,required this.width,required this.height});
+  @override Widget build(BuildContext context)=>Container(
+    width:width,height:height,
+    decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(12),border:Border.all(color:const Color(0xFFFFFF00),width:2),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.35),blurRadius:12,offset:const Offset(0,5))]),
+    padding:const EdgeInsets.all(3),
+    child:ClipRRect(borderRadius:BorderRadius.circular(8),child:Image.network(image,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF1EB53A),child:Icon(Icons.shopping_bag_rounded,color:Colors.white,size:24)))),
+  );
 }
 
 class _FloatingProductIcon extends StatelessWidget {
