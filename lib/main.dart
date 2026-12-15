@@ -3337,13 +3337,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       FutureBuilder<String>(
         future: _currentUserRole(),
-        builder: (context, snapshot) => snapshot.data == 'seller'
+        builder: (context, snapshot) => ['seller', 'owner', 'admin', 'support'].contains(snapshot.data)
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.icon(
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAccountPage())),
                 icon: const Icon(Icons.account_balance_wallet_outlined),
-                label: const Text('Seller account & points'),
+                label: const Text('Seller account & protection review'),
               ),
             )
           : const SizedBox.shrink(),
