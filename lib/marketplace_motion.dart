@@ -253,7 +253,7 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
       child:Material(color:Colors.transparent,child:InkWell(
         onTap:widget.onTap,borderRadius:BorderRadius.circular(18),
         child:ClipRRect(borderRadius:BorderRadius.circular(18),child:SizedBox(
-          height:194,width:double.infinity,
+          height:142,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
             AnimatedSwitcher(duration:const Duration(milliseconds:850),switchInCurve:Curves.easeInOut,child:Image.network(
               slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
@@ -263,6 +263,19 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
             Positioned.fill(child:IgnorePointer(child:AnimatedBuilder(
               animation:_controller,
               builder:(context,_)=>CustomPaint(painter:_AiNetworkPainter(_controller.value)),
+            ))),
+            Positioned(right:12,bottom:25,child:IgnorePointer(child:AnimatedBuilder(
+              animation:_controller,
+              builder:(context,_)=>Transform.translate(
+                offset:Offset(0,math.sin(_controller.value*math.pi*2)*5),
+                child:Row(mainAxisSize:MainAxisSize.min,children:[
+                  _FloatingProductIcon(icon:Icons.phone_iphone_rounded,delay:0),
+                  const SizedBox(width:7),
+                  _FloatingProductIcon(icon:Icons.chair_alt_rounded,delay:1),
+                  const SizedBox(width:7),
+                  _FloatingProductIcon(icon:Icons.directions_car_filled_rounded,delay:2),
+                ]),
+              ),
             ))),
             Positioned(left:14,top:10,child:AnimatedBuilder(
               animation:_controller,
@@ -279,10 +292,10 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
               duration:const Duration(milliseconds:650),
               transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.12),end:Offset.zero).animate(animation),child:child)),
               child:Column(key:ValueKey(_index),crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-                Text(slide['title']!,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black87,blurRadius:8)])),
+                Text(slide['title']!,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black87,blurRadius:8)])),
                 const SizedBox(height:3),
-                Text(slide['subtitle']!,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w700,shadows:[Shadow(color:Colors.black87,blurRadius:6)])),
-                const SizedBox(height:7),
+                Text(slide['subtitle']!,maxLines:2,style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700,shadows:[Shadow(color:Colors.black87,blurRadius:6)])),
+                const SizedBox(height:4),
                 const Text('Explore the marketplace  →',style:TextStyle(color:Color(0xFFFFFF00),fontSize:11,fontWeight:FontWeight.w900)),
               ]),
             )),
@@ -295,6 +308,15 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
       )),
     );
   }
+}
+
+class _FloatingProductIcon extends StatelessWidget {
+  final IconData icon; final int delay;
+  const _FloatingProductIcon({required this.icon,required this.delay});
+  @override Widget build(BuildContext context)=>Container(
+    width:29,height:29,decoration:BoxDecoration(color:Colors.white.withOpacity(.88),borderRadius:BorderRadius.circular(9),border:Border.all(color:const Color(0xFFFFFF00),width:1.2)),
+    child:Icon(icon,size:16,color:const Color(0xFF0B5D1E)),
+  );
 }
 
 class _AiNetworkPainter extends CustomPainter {
