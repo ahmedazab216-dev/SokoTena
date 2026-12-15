@@ -4294,7 +4294,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
-    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+    bool handlingClose = false;
+    Future<void> handleCancel(BuildContext dialogContext) async {
+      if (handlingClose || publishing) return;
+      handlingClose = true;
+      final choice = await showDialog<String>(
+        context: dialogContext,
+        builder: (choiceContext) => AlertDialog(
+          title: const Text('Save this listing?'),
+          content: const Text('Keep your details and selected media on this phone so you can finish later?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(choiceContext, 'keep'), child: const Text('Keep editing')),
+            TextButton(onPressed: () => Navigator.pop(choiceContext, 'discard'), child: const Text('Discard')),
+            FilledButton(onPressed: () => Navigator.pop(choiceContext, 'save'), child: const Text('Save draft')),
+          ],
+        ),
+      );
+      if (choice == 'save') {
+        try {
+          await saveDraft();
+          if (dialogContext.mounted) Navigator.pop(dialogContext);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved on this phone.')));
+        } catch (error) {
+          handlingClose = false;
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save draft: $error')));
+        }
+      } else if (choice == 'discard') {
+        await prefs.remove('sokolink_listing_draft_v1');
+        if (dialogContext.mounted) Navigator.pop(dialogContext);
+      } else {
+        handlingClose = false;
+      }
+    }
+    await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
+      child: AlertDialog(
       title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
@@ -4309,32 +4344,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
         DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
       ]))),
-      actions:[TextButton(onPressed:publishing?null:() async {
-        final choice = await showDialog<String>(
-          context: ctx,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Save this listing?'),
-            content: const Text('Keep your details and selected media on this phone so you can finish later?'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext, 'keep'), child: const Text('Keep editing')),
-              TextButton(onPressed: () => Navigator.pop(dialogContext, 'discard'), child: const Text('Discard')),
-              FilledButton(onPressed: () => Navigator.pop(dialogContext, 'save'), child: const Text('Save draft')),
-            ],
-          ),
-        );
-        if (choice == 'save') {
-          try {
-            await saveDraft();
-            if (ctx.mounted) Navigator.pop(ctx);
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved on this phone.')));
-          } catch (error) {
-            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save draft: $error')));
-          }
-        } else if (choice == 'discard') {
-          await prefs.remove('sokolink_listing_draft_v1');
-          if (ctx.mounted) Navigator.pop(ctx);
-        }
-      },child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
+      actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
         final amount=int.parse(price.text.replaceAll(',','').trim());
@@ -4385,5 +4395,5 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(ctx.mounted)Navigator.pop(ctx);
         if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
-    )));
+    )))));
   }}
