@@ -232,7 +232,7 @@ class SokoLinkApp extends StatelessWidget {
         useMaterial3: true,
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF101722),
-        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark).copyWith(primary: const Color(0xFF78AFFF), secondary: const Color(0xFF55C7D9), surface: const Color(0xFF1B2635)),
+        colorScheme: ColorScheme.fromSeed(seedColor: green, brightness: Brightness.dark).copyWith(primary: const Color(0xFF1EB53A), secondary: const Color(0xFFFFFF00), surface: const Color(0xFF1B2635)),
         appBarTheme: const AppBarTheme(backgroundColor: Colors.transparent, foregroundColor: Colors.white, elevation: 0),
         cardTheme: CardThemeData(color: const Color(0xFF1B2635), elevation: 2, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
         inputDecorationTheme: InputDecorationTheme(filled: true, fillColor: const Color(0xFF253246), contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15), border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide.none)),
@@ -745,7 +745,7 @@ class OrderDetailsPage extends StatelessWidget {
         ])));
       }),
       const Divider(height:28),_row(Icons.shopping_basket_outlined,translate('Subtotal'),amount(order['subtotal_tzs'])),_row(Icons.local_shipping_outlined,translate('Delivery fee'),amount(order['delivery_fee_tzs'])),
-      _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'cash_on_delivery').toString().replaceAll('_',' ')),
+      _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
@@ -1488,8 +1488,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "House number, street or nearby landmark": {'ar': "رقم المنزل أو الشارع أو علامة قريبة", 'sw': "Namba ya nyumba, mtaa au alama ya karibu", 'fr': "Numéro, rue ou repère à proximité"},
       "No delivery address is needed for pickup.": {'ar': "لا يلزم عنوان توصيل عند الاستلام.", 'sw': "Anwani ya usafirishaji haihitajiki kwa kuchukua mwenyewe.", 'fr': "Aucune adresse de livraison n’est nécessaire pour le retrait."},
       "Payment method": {'ar': "طريقة الدفع", 'sw': "Njia ya malipo", 'fr': "Mode de paiement"},
-      "Cash on delivery": {'ar': "الدفع عند الاستلام", 'sw': "Lipa unapopokea", 'fr': "Paiement à la livraison"},
-      "Pay when you receive or collect your order.": {'ar': "ادفع عند استلام طلبك أو جمعه.", 'sw': "Lipa unapopokea au kuchukua agizo lako.", 'fr': "Payez à la réception ou au retrait de votre commande."},
       "NMB Bank transfer": {'ar': "تحويل بنكي عبر NMB", 'sw': "Uhamisho wa benki ya NMB", 'fr': "Virement bancaire NMB"},
       "Vodacom Lipa": {'ar': "Vodacom Lipa", 'sw': "Vodacom Lipa", 'fr': "Vodacom Lipa"},
       "Mixx by Yas": {'ar': "Mixx by Yas", 'sw': "Mixx by Yas", 'fr': "Mixx by Yas"},
@@ -2594,7 +2592,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
     var fulfillmentMethod='delivery';
-    var paymentMethod='cash_on_delivery';
+    var paymentMethod='nmb_bank';
     var selectedRegion='Dar es Salaam';
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
     var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
@@ -2627,13 +2625,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
-        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'cash_on_delivery',groupValue:paymentMethod,title:Text(tr('Cash on delivery')),subtitle:Text(tr('Pay when you receive or collect your order.')),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:Text(tr('NMB Bank transfer')),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:Text(tr('Vodacom Lipa')),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:Text(tr('Mixx by Yas')),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
-        if(paymentMethod!='cash_on_delivery') ...[
+        ...[ 
           const SizedBox(height:8),
-          TextFormField(controller:paymentReference,decoration:InputDecoration(labelText:tr('Payment transaction reference (after payment)'),hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>paymentMethod!='cash_on_delivery'&&(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          TextFormField(controller:paymentReference,decoration:InputDecoration(labelText:tr('Payment transaction reference (after payment)'),hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
           const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
         ],
         const SizedBox(height:12),
@@ -2645,7 +2642,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
-          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text(paymentMethod=='cash_on_delivery'?'Place order • Cash on delivery':'Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
+          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text('Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
@@ -2792,7 +2789,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
               Text(order.items),
               const SizedBox(height: 6),
-              Text('${formatTzs(order.total)} • Cash on delivery'),
+              Text('Order total: ${formatTzs(order.total)}'),
               Text('Delivery: ${order.address}'),
               Text('Contact: ${order.phone}'),
               if (photoWidgets.isNotEmpty)
@@ -2806,7 +2803,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 ),
               const SizedBox(height: 8),
               Text(
-                order.online ? 'COD order — payment due on delivery.' : 'Local draft — not submitted.',
+                order.online ? 'Order submitted — payment status is shown in order details.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
               if (order.online && order.id != null &&
