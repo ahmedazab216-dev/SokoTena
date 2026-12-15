@@ -2779,15 +2779,36 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height:12),
         SizedBox(width:double.infinity,child:FilledButton(
           style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
-          onPressed:submittingOrder?null:(){
+          onPressed:submittingOrder?null:() async {
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
+            if (supabaseReady) {
+              final accepted = await _showPaymentProtectionWarning();
+              if (!accepted || !ctx.mounted) return;
+            }
             _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),selectedRegion,selectedDistrict,selectedWard,countryCode,(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
           child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text('Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
+  }
+
+  Future<bool> _showPaymentProtectionWarning() async {
+    final copy = switch (appLanguage) {
+      'sw' => ('Kwa usalama wako', 'Tunapendekeza mawasiliano na malipo yafanyike kupitia njia zinazoungwa mkono rasmi na SokoLink. Epuka kutuma pesa nje ya programu. Ukiamua kufanya malipo nje ya SokoLink, huo ni uamuzi wako; hata hivyo, SokoLink huenda isiweze kuthibitisha malipo, kurejesha pesa au kutoa ulinzi wa muamala huo.', 'Nimeelewa na ninaendelea', 'Rudi'),
+      'fr' => ('Pour votre protection', 'Nous recommandons de communiquer et de payer via les moyens officiellement pris en charge par SokoLink. Évitez les paiements hors application. Si vous choisissez cette option, SokoLink pourrait ne pas pouvoir vérifier le paiement, récupérer l’argent ou protéger cette transaction.', 'J’ai compris, continuer', 'Retour'),
+      'ar' => ('لحمايتك', 'ننصحك بإتمام التواصل والدفع عبر الطرق المعتمدة رسميًا داخل SokoLink، وتجنب تحويل الأموال خارج التطبيق. إذا اخترت أنت والطرف الآخر الدفع خارجه، فهذا قراركما؛ لكن قد لا يتمكن SokoLink من التحقق من الدفع أو استرداد الأموال أو توفير حماية لهذه المعاملة.', 'فهمت وأريد المتابعة', 'رجوع'),
+      _ => ('For your protection', 'We recommend keeping communication and payment within the payment methods officially supported in SokoLink. Avoid sending money outside the app. If you and the other party choose to complete payment outside SokoLink, that is your decision; however, SokoLink may not be able to verify the payment, recover the money, or provide transaction protection for an off-platform payment.', 'I understand and want to continue', 'Go back'),
+    };
+    return await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+      title: Text(copy.$1),
+      content: SingleChildScrollView(child: Text(copy.$2)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(copy.$4)),
+        FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(copy.$3)),
+      ],
+    )) ?? false;
   }
 
   Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, String buyerRegion, String buyerDistrict, String buyerWard, String buyerCountryCode, void Function(bool,String) setOrderBusy) async {
@@ -2837,6 +2858,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'p_payment_reference':paymentReference,
         'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
       });
+      try {
+        await Supabase.instance.client.from('payment_warning_acknowledgements').insert({
+          'order_id': orderId.toString(), 'user_id': user.id,
+          'warning_version': '2026-12-16-v1',
+        });
+      } catch (ackError) {
+        debugPrint('SokoLink payment-warning acknowledgement could not be saved: $ackError');
+      }
       setOrderBusy(true,'Generating your order reference...');
       // Read the persisted order number directly first. This uses the
       // customer's existing "read own orders" RLS policy and avoids making
