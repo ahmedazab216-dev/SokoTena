@@ -1347,6 +1347,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
       "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
       "Any budget": {'ar': "أي ميزانية", 'sw': "Bajeti yoyote", 'fr': "Tout budget"},
+      "All Tanzania": {'ar': "كل تنزانيا", 'sw': "Tanzania yote", 'fr': "Toute la Tanzanie"},
       "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
       "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
       "Highest price first": {'ar': "الأعلى سعرًا أولًا", 'sw': "Bei ya juu kwanza", 'fr': "Prix décroissant"},
@@ -2267,6 +2268,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ChoiceChip(label:const Text('500k–1m TZS'),selected:minPriceFilter=='500000'&&maxPriceFilter=='1000000',onSelected:(_)=>setState(()=>{minPriceFilter='500000';maxPriceFilter='1000000';})),
       ChoiceChip(label:const Text('1m+ TZS'),selected:minPriceFilter=='1000000'&&maxPriceFilter.isEmpty,onSelected:(_)=>setState(()=>{minPriceFilter='1000000';maxPriceFilter='';})),
     ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,4),child:Align(alignment:Alignment.centerLeft,child:ChoiceChip(label:Text(tr('All Tanzania')),selected:locationFilter.isEmpty,onSelected:(_)=>setState(()=>locationFilter=''))))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
         decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
