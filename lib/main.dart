@@ -1236,6 +1236,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if (data.event == AuthChangeEvent.passwordRecovery) {
           _openPasswordRecoveryScreen();
         }
+        if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.signedOut ||
+            data.event == AuthChangeEvent.userUpdated) {
+          // Rebuild role-gated account/seller screens after email-link auth,
+          // not only after the in-app password form returns.
+          _roleFuture = null;
+          if (mounted) setState(() {});
+          if (data.event == AuthChangeEvent.signedIn) {
+            _loadOnlineOrders();
+          }
+        }
       });
       if (fcmEnabled && Platform.isAndroid) {
         try {
