@@ -2005,9 +2005,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<String> _persistPickedImage(XFile image) async {
     final directory=await getApplicationDocumentsDirectory();
+    final source=File(image.path);
+    if(await source.exists() && source.parent.path==directory.path) return source.path;
     final extension=image.path.contains('.') ? image.path.split('.').last : 'jpg';
-    final filename='sokotena_\u0024{DateTime.now().microsecondsSinceEpoch}.$extension';
-    return (await File(image.path).copy('\u0024{directory.path}/$filename')).path;
+    final filename='sokolink_${DateTime.now().microsecondsSinceEpoch}.$extension';
+    return (await source.copy('${directory.path}/$filename')).path;
+  }
+
+  Future<String> _uploadListingMediaWithRetry({
+    required XFile file,
+    required String userId,
+    required bool isVideo,
+    required void Function(String) onProgress,
+  }) async {
+    final storage=Supabase.instance.client.storage.from('sokotena-products');
+    final bytes=await File(file.path).readAsBytes();
+    final extension=file.path.contains('.')?file.path.split('.').last.toLowerCase():'jpg';
+    Object? lastError;
+    for(var attempt=1;attempt<=3;attempt++){
+      final suffix='${DateTime.now().microsecondsSinceEpoch}_$attempt';
+      final path=isVideo?'${userId}/videos/$suffix.$extension':'${userId}/$suffix.$extension';
+      onProgress(isVideo?'Uploading video (attempt $attempt of 3)...':'Uploading media (attempt $attempt of 3)...');
+      try{
+        await storage.uploadBinary(path,bytes,fileOptions:FileOptions(
+          contentType:isVideo?_videoMimeTypeForExtension(extension):_imageMimeTypeForExtension(extension),
+          upsert:false,
+        ));
+        return storage.getPublicUrl(path);
+      }catch(error){
+        lastError=error;
+        if(attempt<3) await Future<void>.delayed(Duration(seconds:attempt*2));
+      }
+    }
+    throw Exception('Media upload failed after 3 attempts: $lastError');
   }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
@@ -4668,20 +4698,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             }
             final urls=<String>[];
             for(var i=0;i<photos.length;i++){
-              setDialog(()=>publishStatus='Uploading photo ${i+1} of ${photos.length}...');
-              final photo=photos[i];
-              final ext=photo.path.split('.').last.toLowerCase();
-              final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
-              urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
+              urls.add(await _uploadListingMediaWithRetry(
+                file:photos[i],userId:user.id,isVideo:false,
+                onProgress:(status)=>setDialog(()=>publishStatus='Photo ${i+1} of ${photos.length}: $status'),
+              ));
             }
             String? videoUrl;
             if(video!=null){
-              setDialog(()=>publishStatus='Uploading your video...');
-              final ext=video!.path.split('.').last.toLowerCase();
-              final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:_videoMimeTypeForExtension(ext),upsert:false));
-              videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
+              videoUrl=await _uploadListingMediaWithRetry(
+                file:video!,userId:user.id,isVideo:true,
+                onProgress:(status)=>setDialog(()=>publishStatus=status),
+              );
             }
             setDialog(()=>publishStatus='Publishing your listing...');
             final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
