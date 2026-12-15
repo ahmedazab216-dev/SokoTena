@@ -207,7 +207,7 @@ class _ProtectionCaseReviewPageState extends State<ProtectionCaseReviewPage> {
         title: const Text('Review protection case'),
         content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           DropdownButtonFormField<String>(value: status, isExpanded: true,
-            items: statuses.map((v) => DropdownMenuItem(value: v, child: Text(v.replaceAll('_', ' '))).toList(),
+            items: statuses.map((v) => DropdownMenuItem(value: v, child: Text(v.replaceAll('_', ' ')))).toList(),
             onChanged: (v) { if (v != null) setDialog(() => status = v); },
             decoration: const InputDecoration(labelText: 'Case status')),
           const SizedBox(height: 10),
