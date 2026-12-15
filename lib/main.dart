@@ -2062,6 +2062,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'sokotena_ai_assistant',
+          tooltip: 'SokoLink AI assistant • Ask anything',
+          backgroundColor: green,
+          foregroundColor: Colors.white,
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
+          icon: const Icon(Icons.auto_awesome_rounded, size: 24),
+          label: Text(tr('AI Help')),
+        ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
           margin:const EdgeInsets.fromLTRB(12,4,12,8),
           padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
@@ -2872,7 +2881,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         await _requestSuperSellerMembership();
       }
     } else if (role == 'customer') {
-      await _requestSellerAccess();
+      if (actionIndex == 3) {
+        // A customer may publish a one-time item without becoming a permanent seller.
+        await _addProduct();
+      } else {
+        await _requestSellerAccess();
+      }
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Open your account to manage seller access and promotional plans.')),
@@ -4259,7 +4273,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         try{
           if(supabaseReady){
             final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if(profile==null||!['seller','admin','owner'].contains(profile['role'])){
+            if(profile==null||!['customer','seller','admin','owner'].contains(profile['role'])){
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
               return;
