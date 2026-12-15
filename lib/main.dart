@@ -4395,5 +4395,5 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(ctx.mounted)Navigator.pop(ctx);
         if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
-    )))));
+    ))));
   }}
