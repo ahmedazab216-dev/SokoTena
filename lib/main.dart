@@ -1636,7 +1636,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -2478,12 +2478,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
           decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
-          child:Text(photoCount == 0 ? 'No photo' : '$photoCount ${photoCount == 1 ? 'photo' : 'photos'}',
+          child:Text(photoCount == 0 ? tr('No photo') : '$photoCount ${tr(photoCount == 1 ? 'photo' : 'photos')}',
             style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)))),
         if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
             decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
-            child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text('Video',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
+            child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text(tr('Video'),style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
         Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
       ])),
