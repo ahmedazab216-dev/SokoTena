@@ -21,9 +21,17 @@ class MarketplacePromoBanner extends StatelessWidget {
     'fr': ['BIENVENUE SUR SOKOLINK', 'Achetez et vendez près de chez vous en Tanzanie. Inscription gratuite.', 'Créer un compte'],
   };
 
+  static const offerLabels = <String, List<String>>{
+    'en': ['5 listings FREE', 'Featured ads', 'Seller plans'],
+    'sw': ['Matangazo 5 BURE', 'Matangazo maalum', 'Mipango ya wauzaji'],
+    'ar': ['أول 5 إعلانات مجاناً', 'إعلانات مميزة', 'باقات البائعين'],
+    'fr': ['5 annonces GRATUITES', 'Annonces vedettes', 'Offres vendeurs'],
+  };
+
   @override
   Widget build(BuildContext context) {
     final item = (messages[language] ?? messages['en']!);
+    final offers = offerLabels[language] ?? offerLabels['en']!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Material(
@@ -54,6 +62,19 @@ class MarketplacePromoBanner extends StatelessWidget {
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
                   child: Text(item[2], style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
                 ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (var i = 0; i < offers.length; i++)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => onTap(const [3, 1, 2][i]),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                        decoration: BoxDecoration(color: Colors.white.withOpacity(.96), borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)),
+                        child: Text(offers[i], style: const TextStyle(color: _ink, fontSize: 9, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                ]),
               ])),
               const SizedBox(width: 8),
               const Icon(Icons.storefront_rounded, color: Color(0xFFFFE5A3), size: 48),

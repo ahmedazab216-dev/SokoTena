@@ -224,7 +224,7 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     final backgrounds = const [
       Color(0xFFFFFF00), // Bright vivid yellow
       Color(0xFFFFFFFF), // Pure white
-      Color(0xFF1EB53A), // Tanzania flag green
+      Color(0xFFE4F3E7), // Light Tanzania green keeps text readable
     ];
     final accents = const [
       Color(0xFFB58B00), // Golden contrast on yellow
@@ -1966,6 +1966,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
+  List<String> get _locationSuggestions {
+    final values = <String>{
+      ...regionDistricts.values.expand((areas) => areas),
+      ...myProducts.map((product) => product.location.trim()),
+      'Kinyerezi', 'Kariakoo', 'Mikocheni', 'Sinza', 'Mbezi', 'Tegeta', 'Gongolamboto', 'Ukonga', 'Pugu', 'Tabata', 'Kinondoni', 'Temeke', 'Ilala', 'Ubungo', 'Kimara', 'Masaki', 'Oysterbay', 'Mwenge', 'Posta', 'Kibaha', 'Arusha', 'Mwanza', 'Dodoma', 'Zanzibar',
+    };
+    values.removeWhere((value) => value.isEmpty);
+    return values.toList()..sort();
+  }
+
   List<Product> get shown {
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
@@ -2177,7 +2187,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
     child: Row(children: [
       Container(
-        width: 64, height: 52,
+        width: 76, height: 62,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -2186,7 +2196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         clipBehavior: Clip.antiAlias,
         child: const Center(
-          child: SokoLinkLogo(size: 62),
+          child: SokoLinkLogo(size: 74),
         ),
       ),
       const SizedBox(width: 11),
@@ -2309,9 +2319,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:13)),
+      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:12,vertical:9)),
       onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
-      icon:const Icon(Icons.auto_awesome_rounded),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontWeight:FontWeight.w800)),
+      icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
     )))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
@@ -2328,8 +2338,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
-      Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
-        decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      Expanded(child:Autocomplete<String>(
+        optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
+        onSelected:(value)=>setState(()=>locationFilter=value),
+        fieldViewBuilder:(context,controller,focusNode,onSubmit)=>TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
+      )),
       const SizedBox(width:8),
       PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
         itemBuilder:(_)=>[
@@ -2349,7 +2363,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(recentlyViewedProducts[index])))),
+      SizedBox(height:212,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:154,child:_card(recentlyViewedProducts[index])))),
     ]))),
     if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Picked for you'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
@@ -2362,7 +2376,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.73))),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.82))),
     if (supabaseReady && hasMoreProducts)
       SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
         onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
@@ -2429,12 +2443,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (product == null) return null;
       final sellerId = product['seller_id'];
       final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
+      final business = await Supabase.instance.client.from('seller_business_profiles').select('business_name,business_category,city,area,avatar_icon').eq('id',sellerId).maybeSingle();
+      final contacts = await Supabase.instance.client.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id',sellerId).maybeSingle();
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
       final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
+      final businessName = business == null ? '' : (business['business_name'] ?? '').toString();
+      final profileName = profile == null ? '' : (profile['full_name'] ?? '').toString();
       return <String,dynamic>{
-        'seller_name': profile?['full_name'] ?? 'SokoLink seller',
-        'average_stars': rating?['average_stars'],
-        'rating_count': rating?['rating_count'] ?? 0,
+        'seller_name': businessName.isNotEmpty ? businessName : (profileName.isNotEmpty ? profileName : 'SokoLink seller'),
+        'business_category': business == null ? null : business['business_category'],
+        'business_area': [business == null ? null : business['area'], business == null ? null : business['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
+        'business_icon': business == null ? null : business['avatar_icon'],
+        'phone': contacts == null ? null : contacts['phone'],
+        'whatsapp': contacts == null ? null : contacts['whatsapp'],
+        'average_stars': rating == null ? null : rating['average_stars'],
+        'rating_count': rating == null ? 0 : (rating['rating_count'] ?? 0),
         'is_verified': badge != null,
         'seller_id': sellerId,
       };
@@ -2456,6 +2479,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           Expanded(child:Text('Seller: ${rating?['seller_name'] ?? 'SokoLink seller'}',
             style:const TextStyle(fontWeight:FontWeight.w700))),
         ]),
+        if ((rating?['business_category'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_category'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['business_area'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_area'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['phone'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('Phone: ${rating?['phone']}',style:const TextStyle(fontSize:12))),
+        if ((rating?['whatsapp'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('WhatsApp: ${rating?['whatsapp']}',style:const TextStyle(fontSize:12))),
         Row(children:[
           const Icon(Icons.verified_user_outlined,color:green),
           const SizedBox(width:8),
@@ -2657,7 +2688,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]))
   ]);
 
-  void _checkout() {
+  Future<void> _checkout() async {
     if (countryCode=='KE') {
       showDialog(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('Kenya checkout is coming soon'),
@@ -2675,6 +2706,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
     var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
     final picker=ImagePicker();
+    // Restore the signed-in buyer's saved details before showing checkout.
+    final currentBuyer = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (currentBuyer != null) {
+      try {
+        final saved = await Supabase.instance.client
+            .from('buyer_profiles')
+            .select('full_name,phone,country_code,region,district,ward,street_address')
+            .eq('id', currentBuyer.id)
+            .maybeSingle();
+        if (saved != null) {
+          name.text = (saved['full_name'] ?? '').toString();
+          phone.text = (saved['phone'] ?? '').toString();
+          final savedCountry = (saved['country_code'] ?? countryCode).toString();
+          if (savedCountry == countryCode) {
+            final savedRegion = (saved['region'] ?? '').toString();
+            if (regions.contains(savedRegion)) {
+              selectedRegion = savedRegion;
+              final districts = regionDistricts[selectedRegion] ?? <String>[];
+              final savedDistrict = (saved['district'] ?? '').toString();
+              if (districts.contains(savedDistrict)) selectedDistrict = savedDistrict;
+              final wards = regionDistrictWards['$selectedRegion|$selectedDistrict'] ?? <String>[];
+              final savedWard = (saved['ward'] ?? '').toString();
+              if (wards.contains(savedWard)) selectedWard = savedWard;
+            }
+            address.text = (saved['street_address'] ?? '').toString();
+          }
+        }
+      } catch (error) {
+        debugPrint('SokoLink buyer profile preload failed: $error');
+      }
+    }
     var submittingOrder=false;
     var submitStatus='Submitting your order...';
     showModalBottomSheet(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Colors.white,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
@@ -2718,14 +2780,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
-            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),selectedRegion,selectedDistrict,selectedWard,countryCode,(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
           child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text('Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
 
-  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, void Function(bool,String) setOrderBusy) async {
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, String buyerRegion, String buyerDistrict, String buyerWard, String buyerCountryCode, void Function(bool,String) setOrderBusy) async {
     if (!form.currentState!.validate()) return;
     setOrderBusy(true,'Submitting your order...');
     if (!supabaseReady) {
@@ -2748,6 +2810,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     try {
+      // Keep the buyer's checkout details in their private, account-linked profile.
+      // The next purchase will restore these fields automatically.
+      await Supabase.instance.client.from('buyer_profiles').upsert({
+        'id': user.id,
+        'full_name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'country_code': buyerCountryCode,
+        'region': buyerRegion,
+        'district': buyerDistrict,
+        'ward': buyerWard,
+        'street_address': address.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
       // The database creates the order and its items atomically.
       // A later photo-upload problem must not make the customer retry
       // and accidentally create a duplicate order.
@@ -3223,6 +3298,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
                 icon: const Icon(Icons.analytics_outlined),
                 label: const Text('Seller Studio • Performance dashboard'),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => snapshot.data == 'seller'
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage())),
+                icon: const Icon(Icons.store_mall_directory_outlined),
+                label: const Text('My public seller profile'),
               ),
             )
           : const SizedBox.shrink(),
@@ -4673,3 +4762,173 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
   );
 }
 
+
+
+// Optional public storefront for approved SokoLink sellers.
+// Contact details are stored separately and only readable when the seller opts in.
+class SellerBusinessProfilePage extends StatefulWidget {
+  const SellerBusinessProfilePage({super.key});
+  @override
+  State<SellerBusinessProfilePage> createState() => _SellerBusinessProfilePageState();
+}
+
+class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _business = TextEditingController();
+  final _category = TextEditingController();
+  final _description = TextEditingController();
+  final _city = TextEditingController();
+  final _area = TextEditingController();
+  final _phone = TextEditingController();
+  final _whatsapp = TextEditingController();
+  bool _public = false;
+  bool _contactsPublic = false;
+  bool _loading = true;
+  bool _saving = false;
+  String _country = 'TZ';
+  String _icon = 'storefront';
+
+  static const _icons = <String, IconData>{
+    'storefront': Icons.storefront_rounded,
+    'shopping_bag': Icons.shopping_bag_rounded,
+    'restaurant': Icons.restaurant_rounded,
+    'phone': Icons.phone_android_rounded,
+    'home': Icons.home_work_rounded,
+    'car': Icons.directions_car_rounded,
+    'fashion': Icons.checkroom_rounded,
+    'tools': Icons.handyman_rounded,
+    'computer': Icons.computer_rounded,
+    'agriculture': Icons.agriculture_rounded,
+    'beauty': Icons.spa_rounded,
+    'business': Icons.business_center_rounded,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_business,_category,_description,_city,_area,_phone,_whatsapp]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) { if (mounted) setState(() => _loading = false); return; }
+    try {
+      final client = Supabase.instance.client;
+      final profile = await client.from('seller_business_profiles').select().eq('id',user.id).maybeSingle();
+      final contacts = await client.from('seller_public_contacts').select().eq('seller_id',user.id).maybeSingle();
+      if (!mounted) return;
+      if (profile != null) {
+        _business.text = (profile['business_name'] ?? '').toString();
+        _category.text = (profile['business_category'] ?? '').toString();
+        _description.text = (profile['description'] ?? '').toString();
+        _city.text = (profile['city'] ?? '').toString();
+        _area.text = (profile['area'] ?? '').toString();
+        _country = (profile['country_code'] ?? 'TZ').toString();
+        _icon = (profile['avatar_icon'] ?? 'storefront').toString();
+        _public = profile['is_public'] == true;
+      }
+      if (contacts != null) {
+        _phone.text = (contacts['phone'] ?? '').toString();
+        _whatsapp.text = (contacts['whatsapp'] ?? '').toString();
+        _contactsPublic = contacts['contact_visible'] == true;
+      }
+      setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load seller profile: $e')));
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    setState(() => _saving = true);
+    try {
+      final client = Supabase.instance.client;
+      await client.from('seller_business_profiles').upsert({
+        'id': user.id,
+        'business_name': _business.text.trim(),
+        'business_category': _category.text.trim(),
+        'description': _description.text.trim(),
+        'country_code': _country,
+        'city': _city.text.trim(),
+        'area': _area.text.trim(),
+        'avatar_icon': _icon,
+        'is_public': _public,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await client.from('seller_public_contacts').upsert({
+        'seller_id': user.id,
+        'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'whatsapp': _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        'contact_visible': _contactsPublic,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save seller profile: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My seller profile')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+                CircleAvatar(radius: 38, backgroundColor: const Color(0xFFFFF4B8),
+                  child: Icon(_icons[_icon] ?? Icons.storefront_rounded, size: 40, color: ink)),
+                const SizedBox(height: 8),
+                const Text('Your storefront identity', style: TextStyle(fontSize: 18,fontWeight: FontWeight.w800)),
+                const Text('Use a business logo later, or choose an icon now.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12,color: Colors.black54)),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8,runSpacing: 8,children: _icons.entries.map((entry) => ChoiceChip(
+                  avatar: Icon(entry.value,size:18),
+                  label: Text(entry.key.replaceAll('_',' ')),
+                  selected: _icon == entry.key,
+                  onSelected: (_) => setState(() => _icon = entry.key),
+                )).toList()),
+              ]))),
+              const SizedBox(height: 12),
+              TextFormField(controller: _business,decoration: const InputDecoration(labelText:'Business / seller name',prefixIcon:Icon(Icons.storefront_outlined)),validator:(v)=>v==null||v.trim().isEmpty?'Enter your business name':v.trim().length>160?'Maximum 160 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _category,decoration: const InputDecoration(labelText:'Business category (e.g. Electronics, Fashion, Food)'),validator:(v)=>v!=null&&v.length>100?'Maximum 100 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _description,maxLines:3,decoration: const InputDecoration(labelText:'Short business description'),validator:(v)=>v!=null&&v.length>1200?'Maximum 1200 characters':null),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(value:_country,decoration:const InputDecoration(labelText:'Country'),items:const [DropdownMenuItem(value:'TZ',child:Text('Tanzania')),DropdownMenuItem(value:'KE',child:Text('Kenya'))],onChanged:(v){if(v!=null)setState(()=>_country=v);}),
+              const SizedBox(height: 10),
+              TextFormField(controller:_city,decoration:const InputDecoration(labelText:'City / region')),
+              const SizedBox(height: 10),
+              TextFormField(controller:_area,decoration:const InputDecoration(labelText:'Area / neighbourhood (e.g. Kinyerezi)')),
+              const SizedBox(height: 12),
+              SwitchListTile(value:_public,onChanged:(v)=>setState(()=>_public=v),title:const Text('Show my seller profile publicly'),subtitle:const Text('When off, only you can see and edit this profile.')),
+              const Divider(),
+              TextFormField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Business phone (optional)',prefixIcon:Icon(Icons.phone_outlined))),
+              const SizedBox(height: 10),
+              TextFormField(controller:_whatsapp,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp number (optional)',prefixIcon:Icon(Icons.chat_outlined))),
+              SwitchListTile(value:_contactsPublic,onChanged:(v)=>setState(()=>_contactsPublic=v),title:const Text('Allow customers to see my phone and WhatsApp'),subtitle:const Text('Contact numbers stay private unless you switch this on.')),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_outlined),label:Text(_saving?'Saving...':'Save seller profile')),
+            ],
+          ),
+        ),
+  );
+}
