@@ -35,7 +35,7 @@ Supabase SQL migrations are stored in `supabase/migrations/`. Apply only the mig
 
 ## Build and signing
 
-The GitHub Actions workflow builds both a signed Android APK and AAB, runs `flutter test`, verifies the package identity and validates both signatures. It builds on pushes to `main` and `release/**` branches, or by manual dispatch.
+The GitHub Actions workflow builds both a signed Android APK and AAB, runs `flutter test`, verifies the package identity and validates both signatures. It runs only when manually dispatched from GitHub Actions. The release workflow does not start on ordinary pushes or pull requests.
 
 Required repository secrets:
 
