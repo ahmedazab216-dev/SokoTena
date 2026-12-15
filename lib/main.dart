@@ -36,6 +36,7 @@ bool supabaseReady = false;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
 bool pendingPasswordRecovery = false;
+Uri? pendingInitialAuthLink;
 bool passwordRecoveryScreenOpen = false;
 void _openPasswordRecoveryScreen() {
   final navigator = appNavigatorKey.currentState;
@@ -154,7 +155,7 @@ Future<void> main() async {
     final appLinks = AppLinks();
     _authLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
     final initialLink = await appLinks.getInitialLink();
-    if (initialLink != null) await _handleAuthLink(initialLink);
+    if (initialLink != null) pendingInitialAuthLink = initialLink;
   }
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -1261,6 +1262,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _loadShoppingState();
     await _loadProducts();
     await _configureNotificationListener();
+    final initialAuthLink = pendingInitialAuthLink;
+    pendingInitialAuthLink = null;
+    if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
     if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
   }
 
