@@ -67,7 +67,7 @@ class MarketplacePromoBanner extends StatelessWidget {
                   for (var i = 0; i < offers.length; i++)
                     InkWell(
                       borderRadius: BorderRadius.circular(16),
-                      onTap: () => onTap(i + 1),
+                      onTap: () => onTap(const [3, 1, 2][i]),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                         decoration: BoxDecoration(color: Colors.white.withOpacity(.96), borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)),
