@@ -4667,6 +4667,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save draft: $error')));
         }
       } else if (choice == 'discard') {
+        draftSaveTimer?.cancel();
         await prefs.remove('sokolink_listing_draft_v1');
         if (dialogContext.mounted) Navigator.pop(dialogContext);
       } else {
@@ -4697,6 +4698,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final amount=int.parse(price.text.replaceAll(',','').trim());
         final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
         if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
+        draftSaveTimer?.cancel();
         setDialog(() { publishing=true; publishStatus='Checking seller access...'; });
         try{
           if(supabaseReady){
