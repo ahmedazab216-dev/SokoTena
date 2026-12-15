@@ -51,6 +51,35 @@ void _openPasswordRecoveryScreen() {
     builder: (_) => const PasswordRecoveryPage(),
   )).whenComplete(() => passwordRecoveryScreenOpen = false);
 }
+String _imageMimeTypeForExtension(String extension) {
+  switch (extension.toLowerCase()) {
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    case 'heic':
+      return 'image/heic';
+    default:
+      throw FormatException('Unsupported image format: .$extension');
+  }
+}
+
+String _videoMimeTypeForExtension(String extension) {
+  switch (extension.toLowerCase()) {
+    case 'mp4':
+      return 'video/mp4';
+    case 'mov':
+      return 'video/quicktime';
+    case 'webm':
+      return 'video/webm';
+    default:
+      throw FormatException('Unsupported video format: .$extension');
+  }
+}
+
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -2756,7 +2785,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         try {
           final ext = photo.path.split('.').last.toLowerCase();
           final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
-          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
+          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
         } catch (photoError) {
           photosUploaded = false;
           debugPrint('SokoLink order photo upload failed: $photoError');
@@ -4494,7 +4523,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final photo=photos[i];
               final ext=photo.path.split('.').last.toLowerCase();
               final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes());
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
               urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
             }
             String? videoUrl;
@@ -4502,7 +4531,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(()=>publishStatus='Uploading your video...');
               final ext=video!.path.split('.').last.toLowerCase();
               final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:_videoMimeTypeForExtension(ext),upsert:false));
               videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
