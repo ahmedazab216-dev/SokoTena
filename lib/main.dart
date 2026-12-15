@@ -2221,7 +2221,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
-    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFFB3261E)),
+    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
     label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
     selected: discoveryMode==value,
     onSelected: (_) {
@@ -2231,9 +2231,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         setState(() { discoveryMode=value; sortMode='recommended'; });
       }
     },
-    selectedColor: const Color(0xFFB3261E),
+    selectedColor: const Color(0xFF1EB53A),
     backgroundColor: Colors.white,
-    side: BorderSide(color:discoveryMode==value?const Color(0xFFB3261E):const Color(0xFFE7D9B2)),
+    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
   );
 
   Widget _shop() => CustomScrollView(slivers:[
