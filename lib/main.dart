@@ -92,8 +92,8 @@ Future<String> _uploadListingMediaWithRetry({
   }
   final fileSize = await localFile.length();
   if (fileSize == 0) throw FormatException('The selected media file is empty.');
-  if (fileSize > 50 * 1024 * 1024) {
-    throw FormatException('Each listing photo or video must be 50 MB or smaller.');
+  if (fileSize > 15 * 1024 * 1024) {
+    throw FormatException('Each listing photo or video must be 15 MB or smaller.');
   }
 
   final extension = file.path.split('.').last.toLowerCase();
