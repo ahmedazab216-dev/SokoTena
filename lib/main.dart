@@ -2465,7 +2465,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _productVisual(Product p) => ProductCardMedia(product:p);
 
-  Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
+  Widget _card(Product p) {
+    final hasPhotoList = p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty;
+    final hasSinglePhoto = (p.imagePath?.isNotEmpty ?? false) || (p.imageUrl?.isNotEmpty ?? false);
+    final photoCount = hasPhotoList ? p.imagePaths.length + p.imageUrls.length : (hasSinglePhoto ? 1 : 0);
+    return InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
@@ -2474,7 +2478,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
           decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
-          child:Text('${p.imagePaths.length+p.imageUrls.length==0?1:p.imagePaths.length+p.imageUrls.length} ${p.imagePaths.length+p.imageUrls.length==1?'photo':'photos'}',
+          child:Text(photoCount == 0 ? 'No photo' : '$photoCount ${photoCount == 1 ? 'photo' : 'photos'}',
             style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)))),
         if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
@@ -2491,6 +2495,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
     ])));
+  }
 
   Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
     future: () async {
