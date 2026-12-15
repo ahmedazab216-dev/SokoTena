@@ -2345,8 +2345,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
-    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
-    label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
+    visualDensity:const VisualDensity(horizontal:-3,vertical:-3),
+    materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+    padding:const EdgeInsets.symmetric(horizontal:4,vertical:0),
+    avatar: Icon(icon,size:13,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
+    label: Text(label,style:TextStyle(fontSize:10,fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
     selected: discoveryMode==value,
     onSelected: (_) {
       if (value == 1) {
@@ -2408,7 +2411,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.82))),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:8,crossAxisSpacing:8,childAspectRatio:.92))),
 
     if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
