@@ -29,6 +29,7 @@ import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
+import 'seller_account_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -3298,6 +3299,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
                 icon: const Icon(Icons.analytics_outlined),
                 label: const Text('Seller Studio • Performance dashboard'),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => snapshot.data == 'seller'
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAccountPage())),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                label: const Text('Seller account & points'),
               ),
             )
           : const SizedBox.shrink(),
