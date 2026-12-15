@@ -1346,6 +1346,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Filter by area (e.g. Kinyerezi, Kariakoo)": {'ar': "تصفية حسب المنطقة (مثل Kinyerezi أو Kariakoo)", 'sw': "Chuja kwa eneo (mf. Kinyerezi, Kariakoo)", 'fr': "Filtrer par quartier (ex. Kinyerezi, Kariakoo)"},
       "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
       "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
+      "Any budget": {'ar': "أي ميزانية", 'sw': "Bajeti yoyote", 'fr': "Tout budget"},
       "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
       "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
       "Highest price first": {'ar': "الأعلى سعرًا أولًا", 'sw': "Bei ya juu kwanza", 'fr': "Prix décroissant"},
@@ -2257,6 +2258,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(width:8),
       Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Wrap(spacing:7,runSpacing:7,children:[
+      ChoiceChip(label:Text(tr('Any budget')),selected:minPriceFilter.isEmpty&&maxPriceFilter.isEmpty,onSelected:(_)=>setState(()=>{minPriceFilter='';maxPriceFilter='';})),
+      ChoiceChip(label:const Text('0–100k TZS'),selected:minPriceFilter=='0'&&maxPriceFilter=='100000',onSelected:(_)=>setState(()=>{minPriceFilter='0';maxPriceFilter='100000';})),
+      ChoiceChip(label:const Text('100k–200k TZS'),selected:minPriceFilter=='100000'&&maxPriceFilter=='200000',onSelected:(_)=>setState(()=>{minPriceFilter='100000';maxPriceFilter='200000';})),
+      ChoiceChip(label:const Text('200k–500k TZS'),selected:minPriceFilter=='200000'&&maxPriceFilter=='500000',onSelected:(_)=>setState(()=>{minPriceFilter='200000';maxPriceFilter='500000';})),
+      ChoiceChip(label:const Text('500k–1m TZS'),selected:minPriceFilter=='500000'&&maxPriceFilter=='1000000',onSelected:(_)=>setState(()=>{minPriceFilter='500000';maxPriceFilter='1000000';})),
+      ChoiceChip(label:const Text('1m+ TZS'),selected:minPriceFilter=='1000000'&&maxPriceFilter.isEmpty,onSelected:(_)=>setState(()=>{minPriceFilter='1000000';maxPriceFilter='';})),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
