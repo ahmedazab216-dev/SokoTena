@@ -35,6 +35,7 @@ const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
+bool pendingPasswordRecovery = false;
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -92,6 +93,19 @@ Future<void> _handleAuthLink(Uri uri) async {
   if (uri.host == 'login-callback') {
     try {
       await Supabase.instance.client.auth.getSessionFromUrl(uri);
+      // Password recovery links also use this callback. Keep the recovery
+      // screen pending until the root navigator is ready (cold-start safe).
+      if (uri.queryParameters['type'] == 'recovery' ||
+          uri.fragment.contains('type=recovery')) {
+        pendingPasswordRecovery = true;
+        final navigator = appNavigatorKey.currentState;
+        if (navigator != null) {
+          pendingPasswordRecovery = false;
+          navigator.push(MaterialPageRoute<void>(
+            builder: (_) => const PasswordRecoveryPage(),
+          ));
+        }
+      }
     } catch (error) {
       debugPrint('SokoLink email confirmation callback failed: $error');
     }
@@ -1237,6 +1251,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _loadShoppingState();
     await _loadProducts();
     await _configureNotificationListener();
+    if (pendingPasswordRecovery && mounted) {
+      pendingPasswordRecovery = false;
+      appNavigatorKey.currentState?.push(MaterialPageRoute<void>(
+        builder: (_) => const PasswordRecoveryPage(),
+      ));
+    }
   }
 
   @override
@@ -4497,3 +4517,110 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
     ))));
   }}
+
+// Supabase recovery links open this page after the recovery session is exchanged.
+class PasswordRecoveryPage extends StatefulWidget {
+  const PasswordRecoveryPage({super.key});
+
+  @override
+  State<PasswordRecoveryPage> createState() => _PasswordRecoveryPageState();
+}
+
+class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  bool _showPassword = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: _password.text),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your password has been updated. You can now use it to sign in.')),
+      );
+      Navigator.of(context).pop();
+    } catch (error) {
+      debugPrint('SokoLink password recovery update failed: $error');
+      if (mounted) setState(() {
+        _busy = false;
+        _error = error is AuthException
+          ? error.message
+          : 'Could not update your password. Request a new reset email and try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Set a new password')),
+    body: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Form(key: _formKey, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.lock_reset_rounded, size: 58, color: green),
+            const SizedBox(height: 16),
+            const Text('Create a new SokoLink password',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 8),
+            const Text('Choose a password you have not used before.',
+              textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _password,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: InputDecoration(
+                labelText: 'New password',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (value) => value == null || value.length < 8
+                ? 'Use at least 8 characters'
+                : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirm,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: 'Confirm new password'),
+              validator: (value) => value != _password.text
+                ? 'The passwords do not match'
+                : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _busy ? null : _savePassword,
+              child: Text(_busy ? 'Saving...' : 'Update password'),
+            ),
+          ],
+        )),
+      ),
+    )),
+  );
+}
+
