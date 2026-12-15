@@ -2686,7 +2686,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]))
   ]);
 
-  void _checkout() {
+  Future<void> _checkout() async {
     if (countryCode=='KE') {
       showDialog(context:context,builder:(ctx)=>AlertDialog(
         title:const Text('Kenya checkout is coming soon'),
@@ -2704,6 +2704,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     var selectedDistrict=regionDistricts[selectedRegion]!.first;
     var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
     final picker=ImagePicker();
+    // Restore the signed-in buyer's saved details before showing checkout.
+    final currentBuyer = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (currentBuyer != null) {
+      try {
+        final saved = await Supabase.instance.client
+            .from('buyer_profiles')
+            .select('full_name,phone,country_code,region,district,ward,street_address')
+            .eq('id', currentBuyer.id)
+            .maybeSingle();
+        if (saved != null) {
+          name.text = (saved['full_name'] ?? '').toString();
+          phone.text = (saved['phone'] ?? '').toString();
+          final savedCountry = (saved['country_code'] ?? countryCode).toString();
+          if (savedCountry == countryCode) {
+            final savedRegion = (saved['region'] ?? '').toString();
+            if (regions.contains(savedRegion)) {
+              selectedRegion = savedRegion;
+              final districts = regionDistricts[selectedRegion] ?? <String>[];
+              final savedDistrict = (saved['district'] ?? '').toString();
+              if (districts.contains(savedDistrict)) selectedDistrict = savedDistrict;
+              final wards = regionDistrictWards['$selectedRegion|$selectedDistrict'] ?? <String>[];
+              final savedWard = (saved['ward'] ?? '').toString();
+              if (wards.contains(savedWard)) selectedWard = savedWard;
+            }
+            address.text = (saved['street_address'] ?? '').toString();
+          }
+        }
+      } catch (error) {
+        debugPrint('SokoLink buyer profile preload failed: $error');
+      }
+    }
     var submittingOrder=false;
     var submitStatus='Submitting your order...';
     showModalBottomSheet(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Colors.white,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
@@ -2747,14 +2778,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if(!form.currentState!.validate())return;
             if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
             final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
-            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),selectedRegion,selectedDistrict,selectedWard,countryCode,(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
           },
           child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text('Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
         ))
       ]))))));
   }
 
-  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, void Function(bool,String) setOrderBusy) async {
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, String buyerRegion, String buyerDistrict, String buyerWard, String buyerCountryCode, void Function(bool,String) setOrderBusy) async {
     if (!form.currentState!.validate()) return;
     setOrderBusy(true,'Submitting your order...');
     if (!supabaseReady) {
@@ -2777,6 +2808,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
     try {
+      // Keep the buyer's checkout details in their private, account-linked profile.
+      // The next purchase will restore these fields automatically.
+      await Supabase.instance.client.from('buyer_profiles').upsert({
+        'id': user.id,
+        'full_name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'country_code': buyerCountryCode,
+        'region': buyerRegion,
+        'district': buyerDistrict,
+        'ward': buyerWard,
+        'street_address': address.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
       // The database creates the order and its items atomically.
       // A later photo-upload problem must not make the customer retry
       // and accidentally create a duplicate order.
