@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'money_formatter.dart';
+
+/// Seller-facing activity summary. Monetary figures are records only:
+/// SokoLink does not hold, freeze, release, or transfer these funds.
+class SellerAccountPage extends StatefulWidget {
+  const SellerAccountPage({super.key});
+  @override
+  State<SellerAccountPage> createState() => _SellerAccountPageState();
+}
+
+class _SellerAccountPageState extends State<SellerAccountPage> {
+  late Future<_SellerAccountSnapshot> _snapshot;
+  @override
+  void initState() { super.initState(); _snapshot = _load(); }
+
+  Future<_SellerAccountSnapshot> _load() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) throw StateError('Please sign in to view your seller account.');
+    var isStaff = false;
+    try {
+      final profile = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      isStaff = ['owner', 'admin', 'support'].contains(profile?['role']);
+    } catch (_) {}
+
+    final items = await client.from('order_items')
+        .select('line_total_tzs,order_id,orders!inner(status,created_at)')
+        .eq('seller_id', user.id).order('order_id', ascending: false);
+    final sellerOrderIds = items
+        .map((raw) => '${(raw as Map)['order_id']}')
+        .toSet()
+        .toList();
+    final confirmedOrderIds = <String>{};
+    var receiptRecordsAvailable = false;
+    if (sellerOrderIds.isNotEmpty) {
+      try {
+        final receipts = await client.from('order_receipt_confirmations')
+            .select('order_id')
+            .inFilter('order_id', sellerOrderIds);
+        confirmedOrderIds.addAll(
+          receipts.map((raw) => '${(raw as Map)['order_id']}'),
+        );
+        receiptRecordsAvailable = true;
+      } catch (_) {
+        // The receipt-confirmation migration may not be deployed yet.
+      }
+    }
+    var pending = 0, completed = 0, completedCount = 0;
+    for (final raw in items) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final amount = int.tryParse('${row['line_total_tzs']}') ?? 0;
+      final order = Map<String, dynamic>.from(row['orders'] as Map);
+      final orderId = '${row['order_id']}';
+      final status = '${order['status']}';
+      final isReceiptConfirmed = receiptRecordsAvailable
+          ? confirmedOrderIds.contains(orderId)
+          : status == 'completed';
+      if (isReceiptConfirmed) { completed += amount; completedCount++; }
+      else if (!['cancelled', 'returned', 'refunded'].contains(status)) { pending += amount; }
+    }
+    var points = 0;
+    var pointsAvailable = false;
+    try {
+      final ledger = await client.from('seller_points_ledger').select('points_delta').eq('seller_id', user.id);
+      points = ledger.fold<int>(0, (sum, raw) {
+        final row = Map<String, dynamic>.from(raw as Map);
+        return sum + (int.tryParse('${row['points_delta']}') ?? 0);
+      });
+      pointsAvailable = ledger.isNotEmpty;
+    } catch (_) {}
+    var openCases = 0;
+    var casesAvailable = false;
+    try {
+      // Include cases opened by either party on this seller's orders.
+      // RLS still limits rows to actual order participants and authorized staff.
+      if (sellerOrderIds.isNotEmpty) {
+        final cases = await client.from('order_protection_cases').select('id,status')
+            .inFilter('order_id', sellerOrderIds)
+            .inFilter('status', ['open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller']);
+        openCases = cases.length;
+      }
+      casesAvailable = true;
+    } catch (_) {}
+    return _SellerAccountSnapshot(
+      pendingOrderValue: pending, completedSalesValue: completed,
+      completedSalesCount: completedCount,
+      points: points, pointsAvailable: pointsAvailable,
+      openCases: openCases, casesAvailable: casesAvailable, isStaff: isStaff,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Seller account'), actions: [
+      IconButton(tooltip: 'Refresh', onPressed: () => setState(() => _snapshot = _load()), icon: const Icon(Icons.refresh)),
+    ]),
+    body: FutureBuilder<_SellerAccountSnapshot>(
+      future: _snapshot,
+      builder: (context, state) {
+        if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (state.hasError) return Center(child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.info_outline, size: 42), const SizedBox(height: 12),
+            Text('${state.error}', textAlign: TextAlign.center), const SizedBox(height: 12),
+            FilledButton(onPressed: () => setState(() => _snapshot = _load()), child: const Text('Try again')),
+          ]),
+        ));
+        final data = state.data!;
+        return ListView(padding: const EdgeInsets.all(16), children: [
+          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a stored-money account. SokoLink does not hold, freeze, release, or transfer money sent directly between users.'),
+          const SizedBox(height: 14),
+          _MetricCard(title: 'Pending order value', value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
+          _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
+                    _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
+          _MetricCard(title: 'Your open protection cases', value: data.casesAvailable ? '${data.openCases}' : 'Not active yet', icon: Icons.support_agent),
+          if (data.isStaff) ...[
+            const SizedBox(height: 14),
+            Card(child: ListTile(
+              leading: const Icon(Icons.support_agent),
+              title: const Text('Protection case review'),
+              subtitle: const Text('Review and resolve buyer-protection reports'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ProtectionCaseReviewPage(),
+              )),
+            )),
+          ],
+          const SizedBox(height: 12),
+          const _NoticeCard(icon: Icons.info_outline, text: 'A buyer receipt confirmation updates the order record only. Payment verification and any external transfer are handled separately.'),
+        ]);
+      },
+    ),
+  );
+}
+
+class _SellerAccountSnapshot {
+  final int pendingOrderValue, completedSalesValue, completedSalesCount, points, openCases;
+  final bool pointsAvailable, casesAvailable, isStaff;
+  const _SellerAccountSnapshot({
+    required this.pendingOrderValue, required this.completedSalesValue,
+    required this.completedSalesCount,
+    required this.points, required this.pointsAvailable,
+    required this.openCases, required this.casesAvailable, required this.isStaff,
+  });
+}
+
+class _MetricCard extends StatelessWidget {
+  final String title, value;
+  final IconData icon;
+  final String? subtitle;
+  const _MetricCard({required this.title, required this.value, required this.icon, this.subtitle});
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 10),
+    child: ListTile(
+      leading: CircleAvatar(child: Icon(icon)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: subtitle == null ? null : Text(subtitle!),
+      trailing: Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+    ),
+  );
+}
+
+class _NoticeCard extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _NoticeCard({required this.icon, required this.text});
+  @override
+  Widget build(BuildContext context) => Card(
+    color: Theme.of(context).colorScheme.primaryContainer,
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Text(text))],
+    )),
+  );
+}
+
+
+/// Staff-only review interface. RLS and the review RPC enforce authorization.
+class ProtectionCaseReviewPage extends StatefulWidget {
+  const ProtectionCaseReviewPage({super.key});
+  @override State<ProtectionCaseReviewPage> createState() => _ProtectionCaseReviewPageState();
+}
+
+class _ProtectionCaseReviewPageState extends State<ProtectionCaseReviewPage> {
+  late Future<List<Map<String, dynamic>>> _cases;
+  static const _active = ['open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller'];
+  @override void initState() { super.initState(); _cases = _loadCases(); }
+
+  Future<List<Map<String, dynamic>>> _loadCases() async {
+    final rows = await Supabase.instance.client.from('order_protection_cases')
+      .select('id,order_id,reporter_id,category,description,status,created_at,decision,resolution_notes')
+      .inFilter('status', _active).order('created_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _review(Map<String, dynamic> item) async {
+    var status = 'under_review';
+    final decision = TextEditingController(text: '${item['decision'] ?? ''}');
+    final notes = TextEditingController(text: '${item['resolution_notes'] ?? ''}');
+    const statuses = ['under_review','waiting_for_buyer','waiting_for_seller','resolved_buyer','resolved_seller','closed_no_action'];
+    final chosen = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialog) => AlertDialog(
+        title: const Text('Review protection case'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(value: status, isExpanded: true,
+            items: statuses.map((v) => DropdownMenuItem(value: v, child: Text(v.replaceAll('_', ' ')))).toList(),
+            onChanged: (v) { if (v != null) setDialog(() => status = v); },
+            decoration: const InputDecoration(labelText: 'Case status')),
+          const SizedBox(height: 10),
+          TextField(controller: decision, decoration: const InputDecoration(labelText: 'Decision (optional)')),
+          const SizedBox(height: 10),
+          TextField(controller: notes, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Review notes (10+ characters to resolve)')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save review')),
+        ],
+      )));
+    if (chosen != true || !mounted) { decision.dispose(); notes.dispose(); return; }
+    try {
+      await Supabase.instance.client.rpc('review_order_protection_case', params: {
+        'p_case_id': item['id'], 'p_status': status,
+        'p_decision': decision.text.trim().isEmpty ? null : decision.text.trim(),
+        'p_resolution_notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Case review saved.')));
+      setState(() => _cases = _loadCases());
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save review: $error')));
+    } finally { decision.dispose(); notes.dispose(); }
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Protection case review'), actions: [
+      IconButton(onPressed: () => setState(() => _cases = _loadCases()), icon: const Icon(Icons.refresh)),
+    ]),
+    body: FutureBuilder<List<Map<String, dynamic>>>(future: _cases, builder: (context, state) {
+      if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (state.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Unable to load cases. Confirm your support role and database migration.\n${state.error}', textAlign: TextAlign.center)));
+      final rows = state.data ?? const [];
+      if (rows.isEmpty) return const Center(child: Text('No open protection cases.'));
+      return ListView.builder(padding: const EdgeInsets.all(12), itemCount: rows.length, itemBuilder: (context, index) {
+        final item = rows[index];
+        return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${item['category']}'.replaceAll('_', ' '), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4), Text('Order: ${item['order_id']}'), Text('Reporter: ${item['reporter_id']}'), Text('Status: ${item['status']}'),
+          const SizedBox(height: 8), Text('${item['description']}'),
+          const SizedBox(height: 8), Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _review(item), child: const Text('Review case'))),
+        ])));
+      });
+    }),
+  );
+}
