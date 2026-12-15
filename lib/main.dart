@@ -224,7 +224,7 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     final backgrounds = const [
       Color(0xFFFFFF00), // Bright vivid yellow
       Color(0xFFFFFFFF), // Pure white
-      Color(0xFF1EB53A), // Tanzania flag green
+      Color(0xFFE4F3E7), // Light Tanzania green keeps text readable
     ];
     final accents = const [
       Color(0xFFB58B00), // Golden contrast on yellow
@@ -1966,6 +1966,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
+  List<String> get _locationSuggestions {
+    final values = <String>{
+      ...regionDistricts.values.expand((areas) => areas),
+      ...myProducts.map((product) => product.location.trim()),
+      'Kinyerezi', 'Kariakoo', 'Mikocheni', 'Sinza', 'Mbezi', 'Tegeta', 'Gongolamboto', 'Ukonga', 'Pugu', 'Tabata', 'Kinondoni', 'Temeke', 'Ilala', 'Ubungo', 'Kimara', 'Masaki', 'Oysterbay', 'Mwenge', 'Posta', 'Kibaha', 'Arusha', 'Mwanza', 'Dodoma', 'Zanzibar',
+    };
+    values.removeWhere((value) => value.isEmpty);
+    return values.toList()..sort();
+  }
+
   List<Product> get shown {
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
@@ -2177,7 +2187,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
     child: Row(children: [
       Container(
-        width: 64, height: 52,
+        width: 76, height: 62,
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(14),
@@ -2186,7 +2196,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         clipBehavior: Clip.antiAlias,
         child: const Center(
-          child: SokoLinkLogo(size: 62),
+          child: SokoLinkLogo(size: 74),
         ),
       ),
       const SizedBox(width: 11),
@@ -2309,9 +2319,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:13)),
+      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:12,vertical:9)),
       onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
-      icon:const Icon(Icons.auto_awesome_rounded),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontWeight:FontWeight.w800)),
+      icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
     )))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
       Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
@@ -2328,8 +2338,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
-      Expanded(child:TextField(onChanged:(v)=>setState(()=>locationFilter=v),
-        decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(()=>locationFilter='')),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
+      Expanded(child:Autocomplete<String>(
+        optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
+        onSelected:(value)=>setState(()=>locationFilter=value),
+        fieldViewBuilder:(context,controller,focusNode,onSubmit)=>TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
+      )),
       const SizedBox(width:8),
       PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
         itemBuilder:(_)=>[
