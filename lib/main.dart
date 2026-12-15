@@ -2447,15 +2447,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final contacts = await Supabase.instance.client.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id',sellerId).maybeSingle();
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
       final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
+      final businessName = business == null ? '' : (business['business_name'] ?? '').toString();
+      final profileName = profile == null ? '' : (profile['full_name'] ?? '').toString();
       return <String,dynamic>{
-        'seller_name': (business?['business_name']?.toString().isNotEmpty == true ? business?['business_name'] : profile?['full_name']) ?? 'SokoLink seller',
-        'business_category': business?['business_category'],
-        'business_area': [business?['area'], business?['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
-        'business_icon': business?['avatar_icon'],
-        'phone': contacts?['phone'],
-        'whatsapp': contacts?['whatsapp'],
-        'average_stars': rating?['average_stars'],
-        'rating_count': rating?['rating_count'] ?? 0,
+        'seller_name': businessName.isNotEmpty ? businessName : (profileName.isNotEmpty ? profileName : 'SokoLink seller'),
+        'business_category': business == null ? null : business['business_category'],
+        'business_area': [business == null ? null : business['area'], business == null ? null : business['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
+        'business_icon': business == null ? null : business['avatar_icon'],
+        'phone': contacts == null ? null : contacts['phone'],
+        'whatsapp': contacts == null ? null : contacts['whatsapp'],
+        'average_stars': rating == null ? null : rating['average_stars'],
+        'rating_count': rating == null ? 0 : (rating['rating_count'] ?? 0),
         'is_verified': badge != null,
         'seller_id': sellerId,
       };
