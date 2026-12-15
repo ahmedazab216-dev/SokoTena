@@ -302,7 +302,9 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
                 const Text('Explore the marketplace  →',style:TextStyle(color:Color(0xFFFFFF00),fontSize:11,fontWeight:FontWeight.w900)),
               ]),
             )),
-            Positioned(right:12,top:13,child:Row(children:List<Widget>.generate(_slides.length,(i)=>Container(
+            // Keep the slide indicator in the lower-right corner. The top-right
+            // corner is reserved for the NEW DEALS badge so the two never overlap.
+            Positioned(right:12,bottom:14,child:Row(mainAxisSize:MainAxisSize.min,children:List<Widget>.generate(_slides.length,(i)=>Container(
               width:i==_index?16:5,height:5,margin:const EdgeInsets.only(left:4),
               decoration:BoxDecoration(color:Colors.white.withOpacity(i==_index?1:.5),borderRadius:BorderRadius.circular(8)),
             )))),
