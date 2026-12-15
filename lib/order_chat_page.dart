@@ -184,7 +184,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
                 tooltip: 'Suggest an AI reply',
                 onPressed: _sending || _suggesting ? null : _suggestReply,
                 icon: _suggesting ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.auto_awesome, color: Color(0xFF1769E0)),
+                  : const Icon(Icons.auto_awesome, color: Color(0xFF1EB53A)),
               ),
               IconButton(onPressed: _sending ? null : _send,
                 icon: _sending ? const SizedBox(width: 20,height: 20,child: CircularProgressIndicator(strokeWidth: 2))
