@@ -11,9 +11,9 @@ SokoLink is a Tanzania-focused Flutter marketplace owned by **AUTOMAN BEY COMPAN
 - Shared product listings, seller profiles, orders and Supabase Storage media.
 - Notification inbox and realtime Android alerts for new customer registrations, orders, seller sales, order/payment status changes, seller applications, commission events and customer support updates (requires the notification SQL migration).
 - Listing form supports up to 10 photos and an optional video (the app picker targets a maximum of 60 seconds).
-- Publishing requires an authenticated account whose profile role is `seller`, `admin` or `owner`.
+- Customers can publish a one-time listing without becoming permanent sellers; ongoing seller tools remain subject to the app's seller-role and approval rules.
 - Tanzania-only listings and TZS prices.
-- Checkout methods: cash on delivery, NMB transfer, Vodacom Lipa and Mixx by Yas. Manual-transfer references are submitted for review; they are **not** automatically verified by a payment gateway.
+- Cash on delivery is **not offered**. Checkout displays only the manual payment methods configured in the app. Payment references, where requested, are reviewed manually and are **not** automatically verified by a payment gateway; SokoLink does not hold customer funds.
 
 ## Public Android download
 
@@ -27,7 +27,7 @@ The approved seller commission is **5% of the product subtotal**, excluding deli
 
 ## Notifications setup
 
-Apply `supabase/migrations/202612120003_notifications_inbox_realtime.sql` in the Supabase SQL Editor after the existing migrations. It creates a private per-user notification inbox and database triggers for orders, seller applications and customer reports. The app shows saved notifications in its inbox and posts Android notifications while it is running and connected to Supabase Realtime. Android 13+ notification permission is requested by the app. **Background push while the app is force-closed is not yet enabled**: it requires the company Firebase project, Android Firebase configuration, and a server-side FCM service credential. Never place an FCM service-account key in the mobile app or repository.
+Apply `supabase/migrations/202612120003_notifications_inbox_realtime.sql` in the Supabase SQL Editor after the existing migrations. It creates a private per-user notification inbox and database triggers for orders, seller applications and customer reports. The app shows saved notifications in its inbox and posts Android notifications while it is running and connected to Supabase Realtime. Android 13+ notification permission is requested by the app. **Background push while the app is force-closed is not confirmed as operational** until the Firebase service-account secret, webhook secret and Database Webhook are configured and delivery is tested. Never place an FCM service-account key in the mobile app or repository.
 
 ## Database setup
 
