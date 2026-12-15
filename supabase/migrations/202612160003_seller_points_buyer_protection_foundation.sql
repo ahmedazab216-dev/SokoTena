@@ -77,7 +77,7 @@ create policy "Participants read receipt confirmations" on public.order_receipt_
 create policy "Participants read protection cases" on public.order_protection_cases
   for select to authenticated using (
     reporter_id = (select auth.uid()) or public.user_owns_order(order_id) or public.seller_has_order(order_id)
-    or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('owner','admin','support'))
+    or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
   );
 create policy "Order participants open protection cases" on public.order_protection_cases
   for insert to authenticated with check (
@@ -86,7 +86,7 @@ create policy "Order participants open protection cases" on public.order_protect
 create policy "Sellers read own points ledger" on public.seller_points_ledger
   for select to authenticated using (
     seller_id = (select auth.uid())
-    or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role in ('owner','admin'))
+    or exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.role = 'admin')
   );
 
 create or replace function public.confirm_marketplace_order_receipt(p_order_id uuid)
