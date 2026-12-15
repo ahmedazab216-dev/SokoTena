@@ -104,7 +104,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         ));
         final data = state.data!;
         return ListView(padding: const EdgeInsets.all(16), children: [
-          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a cash wallet. SokoLink does not hold, freeze, release, or transfer money sent directly between users.'),
+          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a stored-money account. SokoLink does not hold, freeze, release, or transfer money sent directly between users.'),
           const SizedBox(height: 14),
           _MetricCard(title: 'Pending order value', value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
           _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
