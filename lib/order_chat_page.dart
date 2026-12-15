@@ -21,6 +21,33 @@ class _OrderChatPageState extends State<OrderChatPage> {
   final _picker = ImagePicker();
   XFile? _attachment;
   bool _sending = false;
+  bool _suggesting = false;
+
+  Future<void> _suggestReply() async {
+    if (_suggesting || _sending) return;
+    setState(() => _suggesting = true);
+    try {
+      final user = _client.auth.currentUser!;
+      final rows = await _client.from('order_chat_messages')
+        .select('sender_id,message_text,created_at')
+        .eq('order_id', widget.orderId)
+        .order('created_at', ascending: false)
+        .limit(10);
+      final transcript = List<Map<String,dynamic>>.from(rows).reversed.map((r) =>
+        '${r['sender_id'] == user.id ? 'Me' : 'Other participant'}: ${r['message_text'] ?? '[attachment]'}').join('\n');
+      final result = await _client.functions.invoke('sokotena-ai-assistant', body: {
+        'messages': [{'role':'user','content':'Draft a short, polite reply for me to review and edit before sending in order ${widget.orderNumber}. Conversation:\n$transcript'}],
+      });
+      final data = result.data;
+      if (data is! Map || data['reply'] is! String) throw Exception(data is Map ? data['error'] ?? 'No suggestion returned' : 'No suggestion returned');
+      if (mounted) {
+        setState(() => _text.text = data['reply'].toString());
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI suggestion added. Review it before sending.')));
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI suggestion unavailable: $error')));
+    } finally { if (mounted) setState(() => _suggesting = false); }
+  }
 
   Future<void> _send() async {
     final user = _client.auth.currentUser;
@@ -153,6 +180,12 @@ class _OrderChatPageState extends State<OrderChatPage> {
                 icon: const Icon(Icons.video_library_outlined)),
               Expanded(child: TextField(controller: _text, minLines: 1, maxLines: 4,
                 decoration: const InputDecoration(hintText: 'Message about this order'))),
+              IconButton(
+                tooltip: 'Suggest an AI reply',
+                onPressed: _sending || _suggesting ? null : _suggestReply,
+                icon: _suggesting ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.auto_awesome, color: Color(0xFF1769E0)),
+              ),
               IconButton(onPressed: _sending ? null : _send,
                 icon: _sending ? const SizedBox(width: 20,height: 20,child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.send)),
