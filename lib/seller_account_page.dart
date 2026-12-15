@@ -22,13 +22,36 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     final items = await client.from('order_items')
         .select('line_total_tzs,order_id,orders!inner(status,created_at)')
         .eq('seller_id', user.id).order('order_id', ascending: false);
+    final sellerOrderIds = items
+        .map((raw) => '${(raw as Map)['order_id']}')
+        .toSet()
+        .toList();
+    final confirmedOrderIds = <String>{};
+    var receiptRecordsAvailable = false;
+    if (sellerOrderIds.isNotEmpty) {
+      try {
+        final receipts = await client.from('order_receipt_confirmations')
+            .select('order_id')
+            .inFilter('order_id', sellerOrderIds);
+        confirmedOrderIds.addAll(
+          receipts.map((raw) => '${(raw as Map)['order_id']}'),
+        );
+        receiptRecordsAvailable = true;
+      } catch (_) {
+        // The receipt-confirmation migration may not be deployed yet.
+      }
+    }
     var pending = 0, completed = 0, completedCount = 0;
     for (final raw in items) {
       final row = Map<String, dynamic>.from(raw as Map);
       final amount = int.tryParse('${row['line_total_tzs']}') ?? 0;
       final order = Map<String, dynamic>.from(row['orders'] as Map);
+      final orderId = '${row['order_id']}';
       final status = '${order['status']}';
-      if (status == 'completed') { completed += amount; completedCount++; }
+      final isReceiptConfirmed = receiptRecordsAvailable
+          ? confirmedOrderIds.contains(orderId)
+          : status == 'completed';
+      if (isReceiptConfirmed) { completed += amount; completedCount++; }
       else if (!['cancelled', 'returned', 'refunded'].contains(status)) { pending += amount; }
     }
     var points = 0;
@@ -46,10 +69,6 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     try {
       // Include cases opened by either party on this seller's orders.
       // RLS still limits rows to actual order participants and authorized staff.
-      final sellerOrderIds = items
-          .map((raw) => '${(raw as Map)['order_id']}')
-          .toSet()
-          .toList();
       if (sellerOrderIds.isNotEmpty) {
         final cases = await client.from('order_protection_cases').select('id,status')
             .inFilter('order_id', sellerOrderIds)
