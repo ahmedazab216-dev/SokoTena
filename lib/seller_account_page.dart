@@ -19,6 +19,12 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
     if (user == null) throw StateError('Please sign in to view your seller account.');
+    var isStaff = false;
+    try {
+      final profile = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
+      isStaff = ['owner', 'admin', 'support'].contains(profile?['role']);
+    } catch (_) {}
+
     final items = await client.from('order_items')
         .select('line_total_tzs,order_id,orders!inner(status,created_at)')
         .eq('seller_id', user.id).order('order_id', ascending: false);
@@ -62,7 +68,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         final row = Map<String, dynamic>.from(raw as Map);
         return sum + (int.tryParse('${row['points_delta']}') ?? 0);
       });
-      pointsAvailable = true;
+      pointsAvailable = ledger.isNotEmpty;
     } catch (_) {}
     var openCases = 0;
     var casesAvailable = false;
@@ -81,7 +87,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
       pendingOrderValue: pending, completedSalesValue: completed,
       completedSalesCount: completedCount,
       points: points, pointsAvailable: pointsAvailable,
-      openCases: openCases, casesAvailable: casesAvailable,
+      openCases: openCases, casesAvailable: casesAvailable, isStaff: isStaff,
     );
   }
 
@@ -110,6 +116,18 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
           _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
                     _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
           _MetricCard(title: 'Your open protection cases', value: data.casesAvailable ? '${data.openCases}' : 'Not active yet', icon: Icons.support_agent),
+          if (data.isStaff) ...[
+            const SizedBox(height: 14),
+            Card(child: ListTile(
+              leading: const Icon(Icons.support_agent),
+              title: const Text('Protection case review'),
+              subtitle: const Text('Review and resolve buyer-protection reports'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ProtectionCaseReviewPage(),
+              )),
+            )),
+          ],
           const SizedBox(height: 12),
           const _NoticeCard(icon: Icons.info_outline, text: 'A buyer receipt confirmation updates the order record only. Payment verification and any external transfer are handled separately.'),
         ]);
@@ -120,12 +138,12 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
 
 class _SellerAccountSnapshot {
   final int pendingOrderValue, completedSalesValue, completedSalesCount, points, openCases;
-  final bool pointsAvailable, casesAvailable;
+  final bool pointsAvailable, casesAvailable, isStaff;
   const _SellerAccountSnapshot({
     required this.pendingOrderValue, required this.completedSalesValue,
     required this.completedSalesCount,
     required this.points, required this.pointsAvailable,
-    required this.openCases, required this.casesAvailable,
+    required this.openCases, required this.casesAvailable, required this.isStaff,
   });
 }
 
@@ -157,5 +175,84 @@ class _NoticeCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [Icon(icon), const SizedBox(width: 10), Expanded(child: Text(text))],
     )),
+  );
+}
+
+
+/// Staff-only review interface. RLS and the review RPC enforce authorization.
+class ProtectionCaseReviewPage extends StatefulWidget {
+  const ProtectionCaseReviewPage({super.key});
+  @override State<ProtectionCaseReviewPage> createState() => _ProtectionCaseReviewPageState();
+}
+
+class _ProtectionCaseReviewPageState extends State<ProtectionCaseReviewPage> {
+  late Future<List<Map<String, dynamic>>> _cases;
+  static const _active = ['open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller'];
+  @override void initState() { super.initState(); _cases = _loadCases(); }
+
+  Future<List<Map<String, dynamic>>> _loadCases() async {
+    final rows = await Supabase.instance.client.from('order_protection_cases')
+      .select('id,order_id,reporter_id,category,description,status,created_at,decision,resolution_notes')
+      .inFilter('status', _active).order('created_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _review(Map<String, dynamic> item) async {
+    var status = 'under_review';
+    final decision = TextEditingController(text: '${item['decision'] ?? ''}');
+    final notes = TextEditingController(text: '${item['resolution_notes'] ?? ''}');
+    const statuses = ['under_review','waiting_for_buyer','waiting_for_seller','resolved_buyer','resolved_seller','closed_no_action'];
+    final chosen = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialog) => AlertDialog(
+        title: const Text('Review protection case'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          DropdownButtonFormField<String>(value: status, isExpanded: true,
+            items: statuses.map((v) => DropdownMenuItem(value: v, child: Text(v.replaceAll('_', ' '))).toList(),
+            onChanged: (v) { if (v != null) setDialog(() => status = v); },
+            decoration: const InputDecoration(labelText: 'Case status')),
+          const SizedBox(height: 10),
+          TextField(controller: decision, decoration: const InputDecoration(labelText: 'Decision (optional)')),
+          const SizedBox(height: 10),
+          TextField(controller: notes, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Review notes (10+ characters to resolve)')),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save review')),
+        ],
+      )));
+    if (chosen != true || !mounted) { decision.dispose(); notes.dispose(); return; }
+    try {
+      await Supabase.instance.client.rpc('review_order_protection_case', params: {
+        'p_case_id': item['id'], 'p_status': status,
+        'p_decision': decision.text.trim().isEmpty ? null : decision.text.trim(),
+        'p_resolution_notes': notes.text.trim().isEmpty ? null : notes.text.trim(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Case review saved.')));
+      setState(() => _cases = _loadCases());
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save review: $error')));
+    } finally { decision.dispose(); notes.dispose(); }
+  }
+
+  @override Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Protection case review'), actions: [
+      IconButton(onPressed: () => setState(() => _cases = _loadCases()), icon: const Icon(Icons.refresh)),
+    ]),
+    body: FutureBuilder<List<Map<String, dynamic>>>(future: _cases, builder: (context, state) {
+      if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+      if (state.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Unable to load cases. Confirm your support role and database migration.\n${state.error}', textAlign: TextAlign.center)));
+      final rows = state.data ?? const [];
+      if (rows.isEmpty) return const Center(child: Text('No open protection cases.'));
+      return ListView.builder(padding: const EdgeInsets.all(12), itemCount: rows.length, itemBuilder: (context, index) {
+        final item = rows[index];
+        return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${item['category']}'.replaceAll('_', ' '), style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4), Text('Order: ${item['order_id']}'), Text('Reporter: ${item['reporter_id']}'), Text('Status: ${item['status']}'),
+          const SizedBox(height: 8), Text('${item['description']}'),
+          const SizedBox(height: 8), Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () => _review(item), child: const Text('Review case'))),
+        ])));
+      });
+    }),
   );
 }
