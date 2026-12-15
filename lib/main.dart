@@ -3242,6 +3242,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           : const SizedBox.shrink(),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => snapshot.data == 'seller'
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage())),
+                icon: const Icon(Icons.store_mall_directory_outlined),
+                label: const Text('My public seller profile'),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(
         padding: const EdgeInsets.symmetric(horizontal:20),
         child: OutlinedButton.icon(
@@ -4687,3 +4701,173 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
   );
 }
 
+
+
+// Optional public storefront for approved SokoLink sellers.
+// Contact details are stored separately and only readable when the seller opts in.
+class SellerBusinessProfilePage extends StatefulWidget {
+  const SellerBusinessProfilePage({super.key});
+  @override
+  State<SellerBusinessProfilePage> createState() => _SellerBusinessProfilePageState();
+}
+
+class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _business = TextEditingController();
+  final _category = TextEditingController();
+  final _description = TextEditingController();
+  final _city = TextEditingController();
+  final _area = TextEditingController();
+  final _phone = TextEditingController();
+  final _whatsapp = TextEditingController();
+  bool _public = false;
+  bool _contactsPublic = false;
+  bool _loading = true;
+  bool _saving = false;
+  String _country = 'TZ';
+  String _icon = 'storefront';
+
+  static const _icons = <String, IconData>{
+    'storefront': Icons.storefront_rounded,
+    'shopping_bag': Icons.shopping_bag_rounded,
+    'restaurant': Icons.restaurant_rounded,
+    'phone': Icons.phone_android_rounded,
+    'home': Icons.home_work_rounded,
+    'car': Icons.directions_car_rounded,
+    'fashion': Icons.checkroom_rounded,
+    'tools': Icons.handyman_rounded,
+    'computer': Icons.computer_rounded,
+    'agriculture': Icons.agriculture_rounded,
+    'beauty': Icons.spa_rounded,
+    'business': Icons.business_center_rounded,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_business,_category,_description,_city,_area,_phone,_whatsapp]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) { if (mounted) setState(() => _loading = false); return; }
+    try {
+      final client = Supabase.instance.client;
+      final profile = await client.from('seller_business_profiles').select().eq('id',user.id).maybeSingle();
+      final contacts = await client.from('seller_public_contacts').select().eq('seller_id',user.id).maybeSingle();
+      if (!mounted) return;
+      if (profile != null) {
+        _business.text = (profile['business_name'] ?? '').toString();
+        _category.text = (profile['business_category'] ?? '').toString();
+        _description.text = (profile['description'] ?? '').toString();
+        _city.text = (profile['city'] ?? '').toString();
+        _area.text = (profile['area'] ?? '').toString();
+        _country = (profile['country_code'] ?? 'TZ').toString();
+        _icon = (profile['avatar_icon'] ?? 'storefront').toString();
+        _public = profile['is_public'] == true;
+      }
+      if (contacts != null) {
+        _phone.text = (contacts['phone'] ?? '').toString();
+        _whatsapp.text = (contacts['whatsapp'] ?? '').toString();
+        _contactsPublic = contacts['contact_visible'] == true;
+      }
+      setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load seller profile: $e')));
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    setState(() => _saving = true);
+    try {
+      final client = Supabase.instance.client;
+      await client.from('seller_business_profiles').upsert({
+        'id': user.id,
+        'business_name': _business.text.trim(),
+        'business_category': _category.text.trim(),
+        'description': _description.text.trim(),
+        'country_code': _country,
+        'city': _city.text.trim(),
+        'area': _area.text.trim(),
+        'avatar_icon': _icon,
+        'is_public': _public,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await client.from('seller_public_contacts').upsert({
+        'seller_id': user.id,
+        'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'whatsapp': _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        'contact_visible': _contactsPublic,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save seller profile: $e')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My seller profile')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+                CircleAvatar(radius: 38, backgroundColor: const Color(0xFFFFF4B8),
+                  child: Icon(_icons[_icon] ?? Icons.storefront_rounded, size: 40, color: ink)),
+                const SizedBox(height: 8),
+                const Text('Your storefront identity', style: TextStyle(fontSize: 18,fontWeight: FontWeight.w800)),
+                const Text('Use a business logo later, or choose an icon now.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12,color: Colors.black54)),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8,runSpacing: 8,children: _icons.entries.map((entry) => ChoiceChip(
+                  avatar: Icon(entry.value,size:18),
+                  label: Text(entry.key.replaceAll('_',' ')),
+                  selected: _icon == entry.key,
+                  onSelected: (_) => setState(() => _icon = entry.key),
+                )).toList()),
+              ]))),
+              const SizedBox(height: 12),
+              TextFormField(controller: _business,decoration: const InputDecoration(labelText:'Business / seller name',prefixIcon:Icon(Icons.storefront_outlined)),validator:(v)=>v==null||v.trim().isEmpty?'Enter your business name':v.trim().length>160?'Maximum 160 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _category,decoration: const InputDecoration(labelText:'Business category (e.g. Electronics, Fashion, Food)'),validator:(v)=>v!=null&&v.length>100?'Maximum 100 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _description,maxLines:3,decoration: const InputDecoration(labelText:'Short business description'),validator:(v)=>v!=null&&v.length>1200?'Maximum 1200 characters':null),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(value:_country,decoration:const InputDecoration(labelText:'Country'),items:const [DropdownMenuItem(value:'TZ',child:Text('Tanzania')),DropdownMenuItem(value:'KE',child:Text('Kenya'))],onChanged:(v){if(v!=null)setState(()=>_country=v);}),
+              const SizedBox(height: 10),
+              TextFormField(controller:_city,decoration:const InputDecoration(labelText:'City / region')),
+              const SizedBox(height: 10),
+              TextFormField(controller:_area,decoration:const InputDecoration(labelText:'Area / neighbourhood (e.g. Kinyerezi)')),
+              const SizedBox(height: 12),
+              SwitchListTile(value:_public,onChanged:(v)=>setState(()=>_public=v),title:const Text('Show my seller profile publicly'),subtitle:const Text('When off, only you can see and edit this profile.')),
+              const Divider(),
+              TextFormField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Business phone (optional)',prefixIcon:Icon(Icons.phone_outlined))),
+              const SizedBox(height: 10),
+              TextFormField(controller:_whatsapp,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp number (optional)',prefixIcon:Icon(Icons.chat_outlined))),
+              SwitchListTile(value:_contactsPublic,onChanged:(v)=>setState(()=>_contactsPublic=v),title:const Text('Allow customers to see my phone and WhatsApp'),subtitle:const Text('Contact numbers stay private unless you switch this on.')),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_outlined),label:Text(_saving?'Saving...':'Save seller profile')),
+            ],
+          ),
+        ),
+  );
+}
