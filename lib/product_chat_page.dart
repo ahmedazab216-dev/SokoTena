@@ -197,7 +197,7 @@ Future<void> _suggestReply() async {
             tooltip: 'Suggest an AI reply',
             onPressed: _busy || _suggesting || _partnerId == null ? null : _suggestReply,
             icon: _suggesting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
-              : const Icon(Icons.auto_awesome, color: green),
+              : const Icon(Icons.auto_awesome, color: Color(0xFF1EB53A)),
           ),
           IconButton(onPressed: _busy || _partnerId == null ? null : _send,
             icon: _busy ? const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)) : const Icon(Icons.send)),
