@@ -119,7 +119,7 @@ class _ProductOffersPageState extends State<ProductOffersPage> {
     body:_loading?const Center(child:CircularProgressIndicator())
       :_error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text(_error!)))
       :_offers.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
-        const Icon(Icons.local_offer_outlined,size:56,color:Color(0xFFB3261E)),
+        const Icon(Icons.local_offer_outlined,size:56,color:Color(0xFF1EB53A)),
         const SizedBox(height:12),
         const Text('No live offers yet',style:TextStyle(fontSize:20,fontWeight:FontWeight.w900)),
         const SizedBox(height:6),
