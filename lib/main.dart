@@ -80,6 +80,46 @@ String _videoMimeTypeForExtension(String extension) {
   }
 }
 
+Future<String> _uploadListingMediaWithRetry({
+  required String userId,
+  required XFile file,
+  required String folder,
+  required String contentType,
+}) async {
+  final localFile = File(file.path);
+  if (!await localFile.exists()) {
+    throw FileSystemException('Selected media file is no longer available.', file.path);
+  }
+  final fileSize = await localFile.length();
+  if (fileSize == 0) throw FormatException('The selected media file is empty.');
+  if (fileSize > 50 * 1024 * 1024) {
+    throw FormatException('Each listing photo or video must be 50 MB or smaller.');
+  }
+
+  final extension = file.path.split('.').last.toLowerCase();
+  Object? lastError;
+  for (var attempt = 1; attempt <= 3; attempt++) {
+    final uniqueName = '${DateTime.now().microsecondsSinceEpoch}_$attempt.$extension';
+    final objectPath = folder.isEmpty
+        ? '$userId/$uniqueName'
+        : '$userId/$folder/$uniqueName';
+    try {
+      await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(
+        objectPath,
+        await localFile.readAsBytes(),
+        fileOptions: FileOptions(contentType: contentType, upsert: false),
+      );
+      return Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(objectPath);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        await Future.delayed(Duration(milliseconds: 700 * attempt));
+      }
+    }
+  }
+  throw StateError('Media upload failed after 3 attempts: $lastError');
+}
+
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -4527,7 +4567,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (restoreDraft && draft?['photoPaths'] is List) {
       for (final path in (draft!['photoPaths'] as List)) {
         final file = File(path.toString());
-        if (await file.exists()) photos.add(XFile(file.path));
+        if (await file.exists() && photos.length < 10) photos.add(XFile(file.path));
       }
     }
     XFile? video;
@@ -4622,17 +4662,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(()=>publishStatus='Uploading photo ${i+1} of ${photos.length}...');
               final photo=photos[i];
               final ext=photo.path.split('.').last.toLowerCase();
-              final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
-              urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
+              final contentType=_imageMimeTypeForExtension(ext);
+              final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType);
+              urls.add(url);
             }
             String? videoUrl;
             if(video!=null){
               setDialog(()=>publishStatus='Uploading your video...');
               final ext=video!.path.split('.').last.toLowerCase();
-              final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:_videoMimeTypeForExtension(ext),upsert:false));
-              videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
+              final contentType=_videoMimeTypeForExtension(ext);
+              videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
             final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
