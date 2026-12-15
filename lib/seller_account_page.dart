@@ -31,15 +31,6 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
       if (status == 'completed') { completed += amount; completedCount++; }
       else if (!['cancelled', 'returned', 'refunded'].contains(status)) { pending += amount; }
     }
-    var commissionPayable = 0;
-    try {
-      final commissions = await client.from('seller_commissions')
-          .select('commission_amount_tzs,status').eq('seller_id', user.id);
-      for (final raw in commissions) {
-        final row = Map<String, dynamic>.from(raw as Map);
-        if (row['status'] == 'payable') commissionPayable += int.tryParse('${row['commission_amount_tzs']}') ?? 0;
-      }
-    } catch (_) {}
     var points = 0;
     var pointsAvailable = false;
     try {
@@ -53,15 +44,23 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     var openCases = 0;
     var casesAvailable = false;
     try {
-      final cases = await client.from('order_protection_cases').select('id,status')
-          .eq('reporter_id', user.id)
-          .inFilter('status', ['open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller']);
-      openCases = cases.length;
+      // Include cases opened by either party on this seller's orders.
+      // RLS still limits rows to actual order participants and authorized staff.
+      final sellerOrderIds = items
+          .map((raw) => '${(raw as Map)['order_id']}')
+          .toSet()
+          .toList();
+      if (sellerOrderIds.isNotEmpty) {
+        final cases = await client.from('order_protection_cases').select('id,status')
+            .inFilter('order_id', sellerOrderIds)
+            .inFilter('status', ['open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller']);
+        openCases = cases.length;
+      }
       casesAvailable = true;
     } catch (_) {}
     return _SellerAccountSnapshot(
       pendingOrderValue: pending, completedSalesValue: completed,
-      completedSalesCount: completedCount, commissionPayable: commissionPayable,
+      completedSalesCount: completedCount,
       points: points, pointsAvailable: pointsAvailable,
       openCases: openCases, casesAvailable: casesAvailable,
     );
@@ -86,12 +85,11 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         ));
         final data = state.data!;
         return ListView(padding: const EdgeInsets.all(16), children: [
-          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a cash wallet. SokoLink does not hold or freeze money sent directly between users.'),
+          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a cash wallet. SokoLink does not hold, freeze, release, or transfer money sent directly between users.'),
           const SizedBox(height: 14),
           _MetricCard(title: 'Pending order value', value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
           _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
-          _MetricCard(title: 'Commission currently payable', value: formatTzs(data.commissionPayable), icon: Icons.percent, subtitle: 'Commission record only; not a payout balance'),
-          _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
+                    _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
           _MetricCard(title: 'Your open protection cases', value: data.casesAvailable ? '${data.openCases}' : 'Not active yet', icon: Icons.support_agent),
           const SizedBox(height: 12),
           const _NoticeCard(icon: Icons.info_outline, text: 'A buyer receipt confirmation updates the order record only. Payment verification and any external transfer are handled separately.'),
@@ -102,11 +100,11 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
 }
 
 class _SellerAccountSnapshot {
-  final int pendingOrderValue, completedSalesValue, completedSalesCount, commissionPayable, points, openCases;
+  final int pendingOrderValue, completedSalesValue, completedSalesCount, points, openCases;
   final bool pointsAvailable, casesAvailable;
   const _SellerAccountSnapshot({
     required this.pendingOrderValue, required this.completedSalesValue,
-    required this.completedSalesCount, required this.commissionPayable,
+    required this.completedSalesCount,
     required this.points, required this.pointsAvailable,
     required this.openCases, required this.casesAvailable,
   });
