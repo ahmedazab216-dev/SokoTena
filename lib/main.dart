@@ -35,6 +35,51 @@ const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
+bool pendingPasswordRecovery = false;
+Uri? pendingInitialAuthLink;
+bool passwordRecoveryScreenOpen = false;
+void _openPasswordRecoveryScreen() {
+  final navigator = appNavigatorKey.currentState;
+  if (navigator == null) {
+    pendingPasswordRecovery = true;
+    return;
+  }
+  if (passwordRecoveryScreenOpen) return;
+  pendingPasswordRecovery = false;
+  passwordRecoveryScreenOpen = true;
+  navigator.push(MaterialPageRoute<void>(
+    builder: (_) => const PasswordRecoveryPage(),
+  )).whenComplete(() => passwordRecoveryScreenOpen = false);
+}
+String _imageMimeTypeForExtension(String extension) {
+  switch (extension.toLowerCase()) {
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    case 'webp':
+      return 'image/webp';
+    case 'heic':
+      return 'image/heic';
+    default:
+      throw FormatException('Unsupported image format: .$extension');
+  }
+}
+
+String _videoMimeTypeForExtension(String extension) {
+  switch (extension.toLowerCase()) {
+    case 'mp4':
+      return 'video/mp4';
+    case 'mov':
+      return 'video/quicktime';
+    case 'webm':
+      return 'video/webm';
+    default:
+      throw FormatException('Unsupported video format: .$extension');
+  }
+}
+
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
 
 @pragma('vm:entry-point')
@@ -92,6 +137,12 @@ Future<void> _handleAuthLink(Uri uri) async {
   if (uri.host == 'login-callback') {
     try {
       await Supabase.instance.client.auth.getSessionFromUrl(uri);
+      // Password recovery links also use this callback. Keep the recovery
+      // screen pending until the root navigator is ready (cold-start safe).
+      if (uri.queryParameters['type'] == 'recovery' ||
+          uri.fragment.contains('type=recovery')) {
+        _openPasswordRecoveryScreen();
+      }
     } catch (error) {
       debugPrint('SokoLink email confirmation callback failed: $error');
     }
@@ -133,7 +184,7 @@ Future<void> main() async {
     final appLinks = AppLinks();
     _authLinkSubscription = appLinks.uriLinkStream.listen(_handleAuthLink);
     final initialLink = await appLinks.getInitialLink();
-    if (initialLink != null) await _handleAuthLink(initialLink);
+    if (initialLink != null) pendingInitialAuthLink = initialLink;
   }
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
@@ -1180,8 +1231,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _initializeApp();
     if (supabaseReady) {
-      _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      _notificationAuthSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
         _configureNotificationListener();
+        if (data.event == AuthChangeEvent.passwordRecovery) {
+          _openPasswordRecoveryScreen();
+        }
+        if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.signedOut ||
+            data.event == AuthChangeEvent.userUpdated) {
+          // Rebuild role-gated account/seller screens after email-link auth,
+          // not only after the in-app password form returns.
+          _roleFuture = null;
+          if (mounted) setState(() {});
+          if (data.event == AuthChangeEvent.signedIn) {
+            _loadOnlineOrders();
+          }
+        }
       });
       if (fcmEnabled && Platform.isAndroid) {
         try {
@@ -1237,6 +1302,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _loadShoppingState();
     await _loadProducts();
     await _configureNotificationListener();
+    final initialAuthLink = pendingInitialAuthLink;
+    pendingInitialAuthLink = null;
+    if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
+    if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
   }
 
   @override
@@ -2727,7 +2796,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         try {
           final ext = photo.path.split('.').last.toLowerCase();
           final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
-          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes());
+          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
         } catch (photoError) {
           photosUploaded = false;
           debugPrint('SokoLink order photo upload failed: $photoError');
@@ -4202,42 +4271,142 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final form = GlobalKey<FormState>();
     bool createAccount = false;
     bool busy = false;
-    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
-      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
-        const SizedBox(height:12),
-        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
-        const SizedBox(height:10),
-        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoLink? Create an account'))
-      ])),
-      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:busy?null:() async {
-        if(!form.currentState!.validate()) return;
-        setDialog(()=>busy=true);
-        try {
-          if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
-            _roleFuture=null;
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) {
-              await _loadOnlineProducts();
-              await _loadOnlineOrders();
-              setState((){});
-              final needsEmailConfirmation = response.session == null;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoLink account has been created and you are signed in.')));
-            }
-          } else {
-            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
-            _roleFuture=null;
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
-          }
-        } catch(e) {
-          setDialog(()=>busy=false);
-          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account sign-in failed: $e')));
-        }
-      },child:Text(busy?'Please wait...':createAccount?'Create account':'Sign in'))]
-    )));
+    bool showPassword = false;
+    String? authError;
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
+        content: Form(key: form, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email address', hintText: 'name@example.com'),
+              validator: (v) => v == null || !v.trim().contains('@') ? 'Enter a valid email address' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: password,
+              obscureText: !showPassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                suffixIcon: IconButton(
+                  tooltip: showPassword ? 'Hide password' : 'Show password',
+                  onPressed: busy ? null : () => setDialog(() => showPassword = !showPassword),
+                  icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (v) => v == null || v.length < 6 ? 'Use at least 6 characters' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            if (authError != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft, child: Text(authError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
+            ],
+            if (!createAccount) Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: busy ? null : () async {
+                  final address = email.text.trim().toLowerCase();
+                  if (!address.contains('@')) {
+                    setDialog(() => authError = 'Enter your email address first, then request a password reset.');
+                    return;
+                  }
+                  setDialog(() { busy = true; authError = null; });
+                  try {
+                    await Supabase.instance.client.auth.resetPasswordForEmail(
+                      address,
+                      redirectTo: 'sokolink://login-callback/',
+                    );
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Password reset email sent. Check your inbox and spam folder.';
+                    });
+                  } catch (e) {
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Could not send the reset email. Check your connection and try again.';
+                    });
+                    debugPrint('SokoLink password reset failed: $e');
+                  }
+                },
+                child: const Text('Forgot password?'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: busy ? null : () => setDialog(() {
+                createAccount = !createAccount;
+                authError = null;
+              }),
+              child: Text(createAccount ? 'Already have an account? Sign in' : 'New to SokoLink? Create an account'),
+            ),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+            onPressed: busy ? null : () async {
+              if (!form.currentState!.validate()) return;
+              setDialog(() { busy = true; authError = null; });
+              try {
+                final address = email.text.trim().toLowerCase();
+                if (createAccount) {
+                  final response = await Supabase.instance.client.auth.signUp(
+                    email: address,
+                    password: password.text,
+                    emailRedirectTo: 'sokolink://login-callback/',
+                  );
+                  _roleFuture = null;
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    final needsEmailConfirmation = response.session == null;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(needsEmailConfirmation
+                        ? 'Account created. Check your email to confirm it, then sign in.'
+                        : 'Your SokoLink account has been created and you are signed in.'),
+                    ));
+                  }
+                } else {
+                  await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
+                  _roleFuture = null;
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are signed in to SokoLink.')));
+                  }
+                }
+              } catch (e) {
+                debugPrint('SokoLink email authentication failed: $e');
+                if (ctx.mounted) setDialog(() {
+                  busy = false;
+                  authError = e is AuthException
+                    ? (e.message.toLowerCase().contains('invalid login credentials')
+                      ? 'Email or password is incorrect. Check both and try again.'
+                      : e.message)
+                    : 'Could not complete sign-in. Check your internet connection and try again.';
+                });
+              }
+            },
+            child: Text(busy ? 'Please wait...' : createAccount ? 'Create account' : 'Sign in'),
+          ),
+        ],
+      ),
+    ));
+    email.dispose();
+    password.dispose();
   }
 
   Future<void> _addProduct() async {
@@ -4365,7 +4534,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final photo=photos[i];
               final ext=photo.path.split('.').last.toLowerCase();
               final path='${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes());
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
               urls.add(Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path));
             }
             String? videoUrl;
@@ -4373,7 +4542,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(()=>publishStatus='Uploading your video...');
               final ext=video!.path.split('.').last.toLowerCase();
               final path='${user.id}/videos/${DateTime.now().microsecondsSinceEpoch}.$ext';
-              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:ext=='mov'?'video/quicktime':'video/mp4'));
+              await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(path,await File(video!.path).readAsBytes(),fileOptions:FileOptions(contentType:_videoMimeTypeForExtension(ext),upsert:false));
               videoUrl=Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(path);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
@@ -4397,3 +4566,110 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
     ))));
   }}
+
+// Supabase recovery links open this page after the recovery session is exchanged.
+class PasswordRecoveryPage extends StatefulWidget {
+  const PasswordRecoveryPage({super.key});
+
+  @override
+  State<PasswordRecoveryPage> createState() => _PasswordRecoveryPageState();
+}
+
+class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  bool _showPassword = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: _password.text),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your password has been updated. You can now use it to sign in.')),
+      );
+      Navigator.of(context).pop();
+    } catch (error) {
+      debugPrint('SokoLink password recovery update failed: $error');
+      if (mounted) setState(() {
+        _busy = false;
+        _error = error is AuthException
+          ? error.message
+          : 'Could not update your password. Request a new reset email and try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Set a new password')),
+    body: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Form(key: _formKey, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.lock_reset_rounded, size: 58, color: green),
+            const SizedBox(height: 16),
+            const Text('Create a new SokoLink password',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 8),
+            const Text('Choose a password you have not used before.',
+              textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _password,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: InputDecoration(
+                labelText: 'New password',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (value) => value == null || value.length < 8
+                ? 'Use at least 8 characters'
+                : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirm,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: 'Confirm new password'),
+              validator: (value) => value != _password.text
+                ? 'The passwords do not match'
+                : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _busy ? null : _savePassword,
+              child: Text(_busy ? 'Saving...' : 'Update password'),
+            ),
+          ],
+        )),
+      ),
+    )),
+  );
+}
+
