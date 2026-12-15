@@ -17,6 +17,44 @@ class _OrderProtectionActionsState extends State<OrderProtectionActions> {
   bool _busy = false;
   bool _acknowledged = false;
   bool _receiptConfirmed = false;
+  bool _loadingSavedState = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSavedState();
+  }
+
+  Future<void> _loadSavedState() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    final orderId = widget.order['id']?.toString();
+    if (user == null || orderId == null) {
+      if (mounted) setState(() => _loadingSavedState = false);
+      return;
+    }
+    var acknowledged = false;
+    var receiptConfirmed = false;
+    try {
+      final row = await client.from('payment_warning_acknowledgements')
+          .select('id').eq('order_id', orderId).eq('user_id', user.id)
+          .eq('warning_version', _warningVersion).maybeSingle();
+      acknowledged = row != null;
+    } catch (_) {}
+    if (_isBuyer) {
+      try {
+        final row = await client.from('order_receipt_confirmations')
+            .select('id').eq('order_id', orderId).eq('buyer_id', user.id)
+            .maybeSingle();
+        receiptConfirmed = row != null;
+      } catch (_) {}
+    }
+    if (mounted) setState(() {
+      _acknowledged = acknowledged;
+      _receiptConfirmed = receiptConfirmed;
+      _loadingSavedState = false;
+    });
+  }
 
   String _copy(String en, String sw, String fr, String ar) => switch (widget.language) {
     'sw' => sw, 'fr' => fr, 'ar' => ar, _ => en,
@@ -137,18 +175,19 @@ class _OrderProtectionActionsState extends State<OrderProtectionActions> {
           const SizedBox(height: 10),
           Text(_warning),
           const SizedBox(height: 10),
-          if (!_acknowledged) OutlinedButton.icon(
+          if (_loadingSavedState) const LinearProgressIndicator(),
+          if (!_loadingSavedState && !_acknowledged) OutlinedButton.icon(
             onPressed: _busy ? null : _acknowledge,
             icon: const Icon(Icons.verified_user_outlined),
             label: Text(_copy('I understand this payment warning','Nimeelewa onyo hili la malipo','Je comprends cet avertissement','أقر بفهم تحذير الدفع')),
           ) else Text(_copy('Warning acknowledgement saved','Uthibitisho wa onyo umehifadhiwa','Confirmation enregistrée','تم حفظ الإقرار')),
-          if (_canConfirm && !_receiptConfirmed) ...[
+          if (!_loadingSavedState && _canConfirm && !_receiptConfirmed) ...[
             const SizedBox(height: 8),
             FilledButton.icon(onPressed: _busy ? null : _confirmReceipt,
               icon: const Icon(Icons.inventory_2_outlined),
               label: Text(_copy('Confirm item received','Thibitisha kupokea bidhaa','Confirmer la réception','تأكيد استلام المنتج'))),
           ],
-          if (_receiptConfirmed) Text(_copy('Receipt confirmation recorded','Uthibitisho wa kupokea umehifadhiwa','Réception confirmée','تم تسجيل تأكيد الاستلام')),
+          if (!_loadingSavedState && _receiptConfirmed) Text(_copy('Receipt confirmation recorded','Uthibitisho wa kupokea umehifadhiwa','Réception confirmée','تم تسجيل تأكيد الاستلام')),
           const SizedBox(height: 8),
           OutlinedButton.icon(onPressed: _busy ? null : _openCase,
             icon: const Icon(Icons.report_problem_outlined),
