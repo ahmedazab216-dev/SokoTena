@@ -53,7 +53,7 @@ begin
   from public.profiles p
   where p.id = v_actor;
 
-  if v_role not in ('owner', 'admin', 'support') then
+  if v_role is null or v_role not in ('owner', 'admin', 'support') then
     raise exception 'Only authorized support staff can review protection cases';
   end if;
 
