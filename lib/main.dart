@@ -2483,7 +2483,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
             decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
-            child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text(tr('Video'),style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
+            child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.videocam,size:13,color:Colors.white),const SizedBox(width:3),Text(tr('Video'),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
         Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
       ])),
