@@ -321,6 +321,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   bool showHome = false;
   bool soundEnabled = true;
   bool _introChecked = false;
+  bool _homeReady = false;
 
   @override
   void initState() {
@@ -334,20 +335,18 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   }
 
   Future<void> _prepareIntro() async {
-    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    if (prefs.getBool('sokolink_intro_seen_v1') == true) {
-      setState(() { showHome = true; _introChecked = true; });
-      return;
-    }
+    // Replay the complete coin intro on every fresh app launch.
     setState(() => _introChecked = true);
     _controller.forward();
     Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 3400), () async {
-      if (!mounted) return;
-      await prefs.setBool('sokolink_intro_seen_v1', true);
+    Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
+  }
+
+  void _onHomeReady() {
+    if (mounted && !_homeReady) setState(() => _homeReady = true);
   }
 
   Future<void> _loadSoundPreference() async {
@@ -438,7 +437,44 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
 
   @override
   Widget build(BuildContext context) {
-    if (showHome) return const HomePage();
+    if (showHome) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          HomePage(onReady: _onHomeReady),
+          if (!_homeReady)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF071B38), Color(0xFF123D72), Color(0xFF071B38)],
+                ),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SokoLinkLogo(size: 154),
+                    SizedBox(height: 12),
+                    Text('SokoLink', style: TextStyle(
+                      fontSize: 30, fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2, color: Colors.white,
+                    )),
+                    SizedBox(height: 7),
+                    Text('Your market. Your choice.',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    SizedBox(height: 18),
+                    SizedBox(width: 22, height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     if (!_introChecked) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       body: Stack(
@@ -866,7 +902,8 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final VoidCallback? onReady;
+  const HomePage({super.key, this.onReady});
   @override State<HomePage> createState() => _HomePageState();
 }
 
@@ -1306,6 +1343,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     pendingInitialAuthLink = null;
     if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
     if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
+    if (mounted) widget.onReady?.call();
   }
 
   @override
