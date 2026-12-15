@@ -4202,42 +4202,142 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final form = GlobalKey<FormState>();
     bool createAccount = false;
     bool busy = false;
-    await showDialog(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
-      title:Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
-      content:Form(key:form,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        TextFormField(controller:email,keyboardType:TextInputType.emailAddress,autofillHints:const [AutofillHints.email],decoration:InputDecoration(labelText:'Email address',hintText:'name@example.com'),validator:(v)=>v==null||!v.trim().contains('@')?'Enter a valid email address':null),
-        const SizedBox(height:12),
-        TextFormField(controller:password,obscureText:true,autofillHints:const [AutofillHints.password],decoration:InputDecoration(labelText:'Password'),validator:(v)=>v==null||v.length<6?'Use at least 6 characters':null),
-        const SizedBox(height:10),
-        TextButton(onPressed:busy?null:()=>setDialog(()=>createAccount=!createAccount),child:Text(createAccount?'Already have an account? Sign in':'New to SokoLink? Create an account'))
-      ])),
-      actions:[TextButton(onPressed:busy?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:busy?null:() async {
-        if(!form.currentState!.validate()) return;
-        setDialog(()=>busy=true);
-        try {
-          if(createAccount) {
-            final response = await Supabase.instance.client.auth.signUp(email:email.text.trim(),password:password.text, emailRedirectTo:'sokolink://login-callback/');
-            _roleFuture=null;
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) {
-              await _loadOnlineProducts();
-              await _loadOnlineOrders();
-              setState((){});
-              final needsEmailConfirmation = response.session == null;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(needsEmailConfirmation?'Account created. Check your email to confirm it, then sign in.':'Your SokoLink account has been created and you are signed in.')));
-            }
-          } else {
-            await Supabase.instance.client.auth.signInWithPassword(email:email.text.trim(),password:password.text);
-            _roleFuture=null;
-            if(ctx.mounted) Navigator.pop(ctx);
-            if(mounted) { await _loadOnlineProducts(); await _loadOnlineOrders(); setState((){}); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('You are signed in to SokoLink.'))); }
-          }
-        } catch(e) {
-          setDialog(()=>busy=false);
-          if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account sign-in failed: $e')));
-        }
-      },child:Text(busy?'Please wait...':createAccount?'Create account':'Sign in'))]
-    )));
+    bool showPassword = false;
+    String? authError;
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
+        content: Form(key: form, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email address', hintText: 'name@example.com'),
+              validator: (v) => v == null || !v.trim().contains('@') ? 'Enter a valid email address' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: password,
+              obscureText: !showPassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                suffixIcon: IconButton(
+                  tooltip: showPassword ? 'Hide password' : 'Show password',
+                  onPressed: busy ? null : () => setDialog(() => showPassword = !showPassword),
+                  icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (v) => v == null || v.length < 6 ? 'Use at least 6 characters' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            if (authError != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft, child: Text(authError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
+            ],
+            if (!createAccount) Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: busy ? null : () async {
+                  final address = email.text.trim().toLowerCase();
+                  if (!address.contains('@')) {
+                    setDialog(() => authError = 'Enter your email address first, then request a password reset.');
+                    return;
+                  }
+                  setDialog(() { busy = true; authError = null; });
+                  try {
+                    await Supabase.instance.client.auth.resetPasswordForEmail(
+                      address,
+                      redirectTo: 'sokolink://login-callback/',
+                    );
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Password reset email sent. Check your inbox and spam folder.';
+                    });
+                  } catch (e) {
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Could not send the reset email. Check your connection and try again.';
+                    });
+                    debugPrint('SokoLink password reset failed: $e');
+                  }
+                },
+                child: const Text('Forgot password?'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: busy ? null : () => setDialog(() {
+                createAccount = !createAccount;
+                authError = null;
+              }),
+              child: Text(createAccount ? 'Already have an account? Sign in' : 'New to SokoLink? Create an account'),
+            ),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+            onPressed: busy ? null : () async {
+              if (!form.currentState!.validate()) return;
+              setDialog(() { busy = true; authError = null; });
+              try {
+                final address = email.text.trim().toLowerCase();
+                if (createAccount) {
+                  final response = await Supabase.instance.client.auth.signUp(
+                    email: address,
+                    password: password.text,
+                    emailRedirectTo: 'sokolink://login-callback/',
+                  );
+                  _roleFuture = null;
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    final needsEmailConfirmation = response.session == null;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(needsEmailConfirmation
+                        ? 'Account created. Check your email to confirm it, then sign in.'
+                        : 'Your SokoLink account has been created and you are signed in.'),
+                    ));
+                  }
+                } else {
+                  await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
+                  _roleFuture = null;
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are signed in to SokoLink.')));
+                  }
+                }
+              } catch (e) {
+                debugPrint('SokoLink email authentication failed: $e');
+                if (ctx.mounted) setDialog(() {
+                  busy = false;
+                  authError = e is AuthException
+                    ? (e.message.toLowerCase().contains('invalid login credentials')
+                      ? 'Email or password is incorrect. Check both and try again.'
+                      : e.message)
+                    : 'Could not complete sign-in. Check your internet connection and try again.';
+                });
+              }
+            },
+            child: Text(busy ? 'Please wait...' : createAccount ? 'Create account' : 'Sign in'),
+          ),
+        ],
+      ),
+    ));
+    email.dispose();
+    password.dispose();
   }
 
   Future<void> _addProduct() async {
