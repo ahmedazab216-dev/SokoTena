@@ -38,6 +38,32 @@ void main() {
     expect(selected, SokoAccountType.wholesaleSeller);
   });
 
+  testWidgets('localizes Swahili and French account types', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: AccountTypeSelector(
+          value: SokoAccountType.individual,
+          onChanged: _ignoreSelection,
+          languageCode: 'sw',
+        ),
+      ),
+    ));
+    expect(find.text('Mtu binafsi'), findsOneWidget);
+    expect(find.text('Muuzaji wa jumla'), findsOneWidget);
+
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: AccountTypeSelector(
+          value: SokoAccountType.individual,
+          onChanged: _ignoreSelection,
+          languageCode: 'fr',
+        ),
+      ),
+    ));
+    expect(find.text('Particulier'), findsOneWidget);
+    expect(find.text('Vendeur en gros'), findsOneWidget);
+  });
+
   testWidgets('renders Arabic labels and right-to-left direction', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
