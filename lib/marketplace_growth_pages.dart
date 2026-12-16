@@ -4,6 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 import 'product_chat_page.dart';
 import 'marketplace_report_dialog.dart';
 
+/// Returns whether an event timestamp belongs to the selected analytics range.
+/// A null cutoff represents all-time reporting; missing timestamps are excluded
+/// from bounded ranges rather than being guessed.
+bool sellerAnalyticsTimestampInRange(String? rawTimestamp, DateTime? cutoff) {
+  if (cutoff == null) return true;
+  final timestamp = DateTime.tryParse(rawTimestamp ?? '');
+  return timestamp != null && !timestamp.isBefore(cutoff);
+}
+
 class SavedSearchesPage extends StatefulWidget {
   const SavedSearchesPage({super.key});
   @override
@@ -70,6 +79,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   bool _loading = true;
   String? _error;
   int _active = 0, _sold = 0, _views = 0, _messages = 0, _featured = 0, _featuredViews = 0;
+  int _rangeDays = 30;
   List<Map<String, dynamic>> _topProducts = [];
 
   String _t(String key) {
@@ -83,6 +93,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Matangazo bora hupangwa kwa idadi ya mionekano iliyorekodiwa. Idadi ya ujumbe inajumuisha ujumbe uliopokelewa na muuzaji huyu; utambulisho wa wanunuzi hauonyeshwi.',
         'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Utendaji wa matangazo yaliyoangaziwa hupima idadi ya mara yalipotazamwa wakati tangazo limeangaziwa. Hesabu za malipo na faida ikilinganishwa na gharama za matangazo zitaongezwa ufuatiliaji wa matangazo ya kulipia utakapoanzishwa.',
         'Sign in to view seller analytics.':'Ingia ili kuona takwimu za muuzaji.',
+        '7 days':'Siku 7','30 days':'Siku 30','90 days':'Siku 90','All time':'Muda wote','Engagement period applies to views and messages only. Active listings are current; completed sales are lifetime totals.':'Kipindi hiki kinatumika kwa mionekano na ujumbe pekee. Matangazo ni ya sasa; mauzo yaliyokamilika ni jumla ya muda wote.',
       },
       'fr': {
         'Seller performance':'Performances du vendeur','Your shop at a glance':'Aperçu de votre boutique',
@@ -93,6 +104,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Les annonces sont classées selon les vues enregistrées. Les messages comptabilisés sont ceux reçus par ce vendeur ; aucune identité d’acheteur n’est affichée.',
         'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Les performances des annonces mises en avant comptent les vues pendant leur période active. Les calculs de paiement et de retour sur dépenses seront ajoutés lorsque le suivi de promotion payante sera activé.',
         'Sign in to view seller analytics.':'Connectez-vous pour consulter les statistiques du vendeur.',
+        '7 days':'7 jours','30 days':'30 jours','90 days':'90 jours','All time':'Depuis toujours','Engagement period applies to views and messages only. Active listings are current; completed sales are lifetime totals.':'La période concerne uniquement les vues et messages. Les annonces sont actuelles ; les ventes terminées sont cumulées depuis le début.',
       },
       'ar': {
         'Seller performance':'أداء البائع','Your shop at a glance':'نظرة عامة على متجرك',
@@ -103,6 +115,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'تُرتب الإعلانات حسب المشاهدات المسجلة. تشمل أعداد الرسائل ما استلمه هذا البائع دون إظهار هويات المشترين.',
         'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'يُحتسب أداء الإعلانات المميزة من المشاهدات خلال فترة التمييز. ستُضاف حسابات المدفوعات والعائد على الإنفاق عند تفعيل تتبع الترويج المدفوع.',
         'Sign in to view seller analytics.':'سجّل الدخول لعرض إحصاءات البائع.',
+        '7 days':'7 أيام','30 days':'30 يوماً','90 days':'90 يوماً','All time':'كل الوقت','Engagement period applies to views and messages only. Active listings are current; completed sales are lifetime totals.':'الفترة المحددة تخص المشاهدات والرسائل فقط. الإعلانات النشطة حالية والمبيعات المكتملة إجمالي تراكمي منذ البداية.',
       },
     };
     return translations[widget.languageCode.toLowerCase()]?[key] ?? key;
@@ -126,11 +139,12 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
       var messages = <Map<String,dynamic>>[];
       var completedItems = <Map<String,dynamic>>[];
       if (ids.isNotEmpty) {
-        views = List<Map<String,dynamic>>.from(await _db.from('product_views').select('id,product_id').eq('seller_id', user.id));
-        messages = List<Map<String,dynamic>>.from(await _db.from('product_chat_messages').select('id,product_id').eq('recipient_id', user.id));
+        views = List<Map<String,dynamic>>.from(await _db.from('product_views').select('id,product_id,viewed_at').eq('seller_id', user.id));
+        messages = List<Map<String,dynamic>>.from(await _db.from('product_chat_messages').select('id,product_id,created_at').eq('recipient_id', user.id));
         completedItems = List<Map<String,dynamic>>.from(await _db.from('order_items').select('id,quantity,product_id,orders!inner(status)').eq('seller_id', user.id).eq('orders.status','completed'));
       }
-      final performanceByProduct = <String, Map<String, dynamic>>{
+      views = views.map((row) => {...row, 'created_at': row['viewed_at']}).toList();
+      final cutoff = _rangeDays == 0 ? null : now.subtract(Duration(days: _rangeDays));\n      bool isInSelectedRange(Map<String, dynamic> row) {\n        if (cutoff == null) return true;\n        final createdAt = DateTime.tryParse((row['created_at'] ?? '').toString());\n        return createdAt != null && !createdAt.isBefore(cutoff);\n      }\n      final filteredViews = views.where(isInSelectedRange).toList();\n      final filteredMessages = messages.where(isInSelectedRange).toList();\n      final performanceByProduct = <String, Map<String, dynamic>>{
         for (final product in productRows)
           product['id'].toString(): {
             'name': (product['name'] ?? 'Listing').toString(),
@@ -138,13 +152,13 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
             'messages': 0,
           },
       };
-      for (final view in views) {
+      for (final view in filteredViews) {
         final id = view['product_id'].toString();
         if (performanceByProduct.containsKey(id)) {
           performanceByProduct[id]!['views'] = (performanceByProduct[id]!['views'] as int) + 1;
         }
       }
-      for (final message in messages) {
+      for (final message in filteredMessages) {
         final id = message['product_id'].toString();
         if (performanceByProduct.containsKey(id)) {
           performanceByProduct[id]!['messages'] = (performanceByProduct[id]!['messages'] as int) + 1;
@@ -164,7 +178,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         _views = views.length;
         _messages = messages.length;
         _featured = featuredIds.length;
-        _featuredViews = views.where((v) => featuredIds.contains(v['product_id'].toString())).length;
+        _featuredViews = filteredViews.where((v) => featuredIds.contains(v['product_id'].toString())).length;
         _loading = false;
       });
     } catch (e) {
@@ -188,6 +202,20 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         Text(_t('Your shop at a glance'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         Text(_t('Views are counted once per signed-in visitor per listing every 24 hours.'), style: TextStyle(color: Colors.black54, fontSize: 12)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          for (final option in <int>[7, 30, 90, 0])
+            ChoiceChip(
+              label: Text(_t(option == 0 ? 'All time' : option == 7 ? '7 days' : option == 30 ? '30 days' : '90 days')),
+              selected: _rangeDays == option,
+              onSelected: (_) {
+                setState(() { _rangeDays = option; _loading = true; });
+                _load();
+              },
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Text(_t('Engagement period applies to views and messages only. Active listings are current; completed sales are lifetime totals.'), style: const TextStyle(color: Colors.black54, fontSize: 11)),
         const SizedBox(height: 14),
         GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.45, children: [
           _metric(_t('Product views'), _views, Icons.visibility_outlined),
