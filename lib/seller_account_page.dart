@@ -518,15 +518,25 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
     final rows = await Supabase.instance.client
         .from('buyer_order_return_requests')
         .select('id,order_id,buyer_id,reason,status,created_at')
-        .inFilter('status', ['received', 'under_review'])
+        .inFilter('status', ['received', 'under_review', 'approved', 'declined'])
         .order('created_at', ascending: false);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
+  List<String> _allowedNextStatuses(String current) => switch (current) {
+    'received' => ['under_review'],
+    'under_review' => ['approved', 'declined'],
+    'approved' || 'declined' => ['closed'],
+    _ => const [],
+  };
+
   Future<void> _review(Map<String, dynamic> item) async {
-    final current = Supabase.instance.client.auth.currentUser;
-    if (current == null) return;
-    var status = 'under_review';
+    final currentUser = Supabase.instance.client.auth.currentUser;
+    if (currentUser == null) return;
+    final currentStatus = (item['status'] ?? '').toString();
+    final choices = _allowedNextStatuses(currentStatus);
+    if (choices.isEmpty) return;
+    var status = choices.first;
     final chosen = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -541,16 +551,16 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
               Text('Buyer: ${item['buyer_id']}'),
               const SizedBox(height: 8),
               Text('Reason: ${item['reason']}'),
+              const SizedBox(height: 8),
+              Text('Current status: $currentStatus'),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
                 value: status,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Decision'),
-                items: const [
-                  DropdownMenuItem(value: 'under_review', child: Text('Under review')),
-                  DropdownMenuItem(value: 'approved', child: Text('Approve return request')),
-                  DropdownMenuItem(value: 'declined', child: Text('Decline return request')),
-                  DropdownMenuItem(value: 'closed', child: Text('Close request')),
+                decoration: const InputDecoration(labelText: 'Next status'),
+                items: [
+                  for (final value in choices)
+                    DropdownMenuItem(value: value, child: Text(value.replaceAll('_', ' '))),
                 ],
                 onChanged: (value) {
                   if (value != null) setDialog(() => status = value);
@@ -565,7 +575,7 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Save decision'),
+              child: const Text('Save transition'),
             ),
           ],
         ),
@@ -582,13 +592,13 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Return request review saved.')),
+        const SnackBar(content: Text('Return request status updated.')),
       );
       setState(() => _requests = _loadRequests());
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not save return review: $error')),
+          SnackBar(content: Text('Could not update return request: $error')),
         );
       }
     }
