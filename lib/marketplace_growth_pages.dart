@@ -77,7 +77,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
       'sw': {
         'Seller performance':'Utendaji wa muuzaji','Your shop at a glance':'Muhtasari wa duka lako',
         'Views are counted once per signed-in visitor per listing every 24 hours.':'Mionekano huhesabiwa mara moja kwa mgeni aliyeingia kwa kila tangazo ndani ya saa 24.',
-        'Product views':'Mionekano ya bidhaa','Buyer messages':'Ujumbe wa wanunuzi','Active listings':'Matangazo yanayotumika','Items sold':'Bidhaa zilizouzwa',
+        'Product views':'Mionekano ya bidhaa','Buyer messages':'Ujumbe wa wanunuzi','Active listings':'Matangazo yanayotumika','Items sold':'Bidhaa zilizouzwa','Featured listings':'Matangazo yaliyoangaziwa','Views received by featured listings':'Mionekano ya matangazo yaliyoangaziwa',
         'Top listings':'Matangazo bora','Listing-level activity will appear here when customers view or message about your products.':'Shughuli za tangazo zitaonekana hapa wateja wanapotazama au kutuma ujumbe.',
         'views':'mionekano','buyer messages':'ujumbe wa wanunuzi',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Matangazo bora hupangwa kwa idadi ya mionekano iliyorekodiwa. Idadi ya ujumbe inajumuisha ujumbe uliopokelewa na muuzaji huyu; utambulisho wa wanunuzi hauonyeshwi.',
@@ -85,7 +85,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
       'fr': {
         'Seller performance':'Performances du vendeur','Your shop at a glance':'Aperçu de votre boutique',
         'Views are counted once per signed-in visitor per listing every 24 hours.':'Une vue est comptée une fois par visiteur connecté et par annonce toutes les 24 heures.',
-        'Product views':'Vues des produits','Buyer messages':'Messages des acheteurs','Active listings':'Annonces actives','Items sold':'Articles vendus',
+        'Product views':'Vues des produits','Buyer messages':'Messages des acheteurs','Active listings':'Annonces actives','Items sold':'Articles vendus','Featured listings':'Annonces mises en avant','Views received by featured listings':'Vues des annonces mises en avant',
         'Top listings':'Meilleures annonces','Listing-level activity will appear here when customers view or message about your products.':'L’activité des annonces apparaîtra ici lorsque les clients consulteront vos produits ou vous écriront.',
         'views':'vues','buyer messages':'messages d’acheteurs',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Les annonces sont classées selon les vues enregistrées. Les messages comptabilisés sont ceux reçus par ce vendeur ; aucune identité d’acheteur n’est affichée.',
@@ -93,7 +93,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
       'ar': {
         'Seller performance':'أداء البائع','Your shop at a glance':'نظرة عامة على متجرك',
         'Views are counted once per signed-in visitor per listing every 24 hours.':'يُحتسب المشاهد مرة واحدة لكل زائر مسجل لكل إعلان خلال 24 ساعة.',
-        'Product views':'مشاهدات المنتجات','Buyer messages':'رسائل المشترين','Active listings':'الإعلانات النشطة','Items sold':'المنتجات المباعة',
+        'Product views':'مشاهدات المنتجات','Buyer messages':'رسائل المشترين','Active listings':'الإعلانات النشطة','Items sold':'المنتجات المباعة','Featured listings':'الإعلانات المميزة','Views received by featured listings':'مشاهدات الإعلانات المميزة',
         'Top listings':'أفضل الإعلانات','Listing-level activity will appear here when customers view or message about your products.':'سيظهر نشاط الإعلانات هنا عندما يشاهد العملاء منتجاتك أو يرسلون رسائل بشأنها.',
         'views':'مشاهدة','buyer messages':'رسائل المشترين',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'تُرتب الإعلانات حسب المشاهدات المسجلة. تشمل أعداد الرسائل ما استلمه هذا البائع دون إظهار هويات المشترين.',
