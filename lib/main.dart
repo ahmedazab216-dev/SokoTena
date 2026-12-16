@@ -38,6 +38,7 @@ import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
+import 'account_type_settings_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -3728,6 +3729,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SavedSearchesPage())),
           icon: const Icon(Icons.notifications_active_outlined),
           label: const Text('Manage saved searches'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AccountTypeSettingsPage(languageCode: appLanguage),
+          )),
+          icon: const Icon(Icons.manage_accounts_outlined),
+          label: Text(tr('Account type')),
         ),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
