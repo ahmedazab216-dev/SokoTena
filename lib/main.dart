@@ -2420,7 +2420,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Expanded(child:Autocomplete<String>(
         optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
         onSelected:(value)=>setState(()=>locationFilter=value),
-        fieldViewBuilder:(context,controller,focusNode,onSubmit)=>TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+        fieldViewBuilder:(context,controller,focusNode,onSubmit){
+          if(controller.text!=locationFilter){
+            controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));
+          }
+          return TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)));
+        },
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
       )),
       const SizedBox(width:8),
