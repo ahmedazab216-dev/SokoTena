@@ -2099,21 +2099,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return values.toList()..sort();
   }
 
-  void _handleSearchInput(String value) {
-    final command = value.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ').replaceAll(RegExp(r'\\s+'), ' ');
-    const lowPriceCommands = {'lowest price', 'lowest price first', 'cheapest', 'price low to high', 'low to high', 'price ascending', 'ascending price'};
-    const highPriceCommands = {'highest price', 'highest price first', 'most expensive', 'price high to low', 'high to low', 'price descending', 'descending price'};
-    if (lowPriceCommands.contains(command)) {
-      setState(() { sortMode = 'price_low'; search = ''; discoveryMode = 0; });
-      return;
-    }
-    if (highPriceCommands.contains(command)) {
-      setState(() { sortMode = 'price_high'; search = ''; discoveryMode = 0; });
-      return;
-    }
-    setState(() => search = value);
-  }
-
   List<Product> get shown {
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
@@ -2567,7 +2552,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
     )))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
-      Expanded(child:TextField(onChanged:_handleSearchInput,
+      Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
