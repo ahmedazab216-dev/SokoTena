@@ -81,7 +81,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings':'Matangazo bora','Listing-level activity will appear here when customers view or message about your products.':'Shughuli za tangazo zitaonekana hapa wateja wanapotazama au kutuma ujumbe.',
         'views':'mionekano','buyer messages':'ujumbe wa wanunuzi',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Matangazo bora hupangwa kwa idadi ya mionekano iliyorekodiwa. Idadi ya ujumbe inajumuisha ujumbe uliopokelewa na muuzaji huyu; utambulisho wa wanunuzi hauonyeshwi.',
-        'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Utendaji wa matangazo yaliyoangaziwa huhesabu mionekano wakati tangazo likiwa مفعلة. Hesabu za malipo na عائد الإنفاق ستضاف عند تفعيل تتبع الترويج المدفوع.',
+        'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Utendaji wa matangazo yaliyoangaziwa hupima idadi ya mara yalipotazamwa wakati tangazo limeangaziwa. Hesabu za malipo na faida ikilinganishwa na gharama za matangazo zitaongezwa ufuatiliaji wa matangazo ya kulipia utakapoanzishwa.',
         'Sign in to view seller analytics.':'Ingia ili kuona takwimu za muuzaji.',
       },
       'fr': {
