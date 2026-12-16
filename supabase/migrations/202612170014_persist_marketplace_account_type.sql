@@ -42,7 +42,7 @@ returns text
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 declare
   v_user_id uuid := auth.uid();
 begin
@@ -70,7 +70,7 @@ begin
 
   return p_account_type;
 end;
-$;
+$function$;
 
 revoke all on function public.set_my_account_type(text) from public;
 revoke all on function public.set_my_account_type(text) from anon;
