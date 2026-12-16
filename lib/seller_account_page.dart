@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'money_formatter.dart';
 
-String _sellerAccountText(String languageCode, String key) {
+String sellerAccountText(String languageCode, String key) {
   const copy = <String, Map<String, String>>{
     'en': {
       'sellerAccount':'Seller account','refresh':'Refresh',
@@ -155,8 +155,8 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(_sellerAccountText(widget.languageCode, 'sellerAccount')), actions: [
-      IconButton(tooltip: _sellerAccountText(widget.languageCode, 'refresh'), onPressed: () => setState(() => _snapshot = _load()), icon: const Icon(Icons.refresh)),
+    appBar: AppBar(title: Text(sellerAccountText(widget.languageCode, 'sellerAccount')), actions: [
+      IconButton(tooltip: sellerAccountText(widget.languageCode, 'refresh'), onPressed: () => setState(() => _snapshot = _load()), icon: const Icon(Icons.refresh)),
     ]),
     body: FutureBuilder<_SellerAccountSnapshot>(
       future: _snapshot,
@@ -172,20 +172,20 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         ));
         final data = state.data!;
         return ListView(padding: const EdgeInsets.all(16), children: [
-          _NoticeCard(icon: Icons.shield_outlined, text: _sellerAccountText(widget.languageCode, 'moneyNotice')),
+          _NoticeCard(icon: Icons.shield_outlined, text: sellerAccountText(widget.languageCode, 'moneyNotice')),
           const SizedBox(height: 14),
-          _MetricCard(title: _sellerAccountText(widget.languageCode, 'pending'), value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
-          _MetricCard(title: _sellerAccountText(widget.languageCode, 'completed'), value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} ${_sellerAccountText(widget.languageCode, 'completedItems')}'),
-                    _MetricCard(title: _sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : _sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: _sellerAccountText(widget.languageCode, 'pointsNote')),
-          _MetricCard(title: _sellerAccountText(widget.languageCode, 'openCases'), value: data.casesAvailable ? '${data.openCases}' : _sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.support_agent),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'pending'), value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'completed'), value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} ${sellerAccountText(widget.languageCode, 'completedItems')}'),
+                    _MetricCard(title: sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: sellerAccountText(widget.languageCode, 'pointsNote')),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'openCases'), value: data.casesAvailable ? '${data.openCases}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.support_agent),
           const SizedBox(height: 10),
           _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode),
           if (data.isStaff) ...[
             const SizedBox(height: 14),
             Card(child: ListTile(
               leading: const Icon(Icons.support_agent),
-              title: Text(_sellerAccountText(widget.languageCode, 'caseReview')),
-              subtitle: Text(_sellerAccountText(widget.languageCode, 'caseReviewNote')),
+              title: Text(sellerAccountText(widget.languageCode, 'caseReview')),
+              subtitle: Text(sellerAccountText(widget.languageCode, 'caseReviewNote')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const ProtectionCaseReviewPage(),
@@ -193,7 +193,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
             )),
           ],
           const SizedBox(height: 12),
-          _NoticeCard(icon: Icons.info_outline, text: _sellerAccountText(widget.languageCode, 'receiptNotice')),
+          _NoticeCard(icon: Icons.info_outline, text: sellerAccountText(widget.languageCode, 'receiptNotice')),
         ]);
       },
     ),
@@ -341,7 +341,7 @@ class _InventoryListingTile extends StatelessWidget {
         ),
       ),
       title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • ${_sellerAccountText(languageCode, 'featured')}' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • ${sellerAccountText(languageCode, 'featured')}' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
       isThreeLine: true,
       trailing: Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
     );
