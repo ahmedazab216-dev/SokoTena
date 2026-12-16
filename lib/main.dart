@@ -4629,7 +4629,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
-    Future<void> generateAiListingDraft() async {
+    Future<void> generateAiListingDraft(BuildContext dialogContext, StateSetter setDialog) async {
       if (photos.isEmpty || publishing) return;
       if (Supabase.instance.client.auth.currentUser == null) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in with email before using AI listing assistance.')));
@@ -4664,9 +4664,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         description.text = data['description'].toString();
         if (cats.contains(data['category'].toString())) category = data['category'].toString();
         setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
-        if (ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft ready. Review and correct every detail before publishing.')));
+        if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft ready. Review and correct every detail before publishing.')));
       } catch (error) {
-        if (ctx.mounted) setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        if (dialogContext.mounted) setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI listing draft unavailable: $error')));
       }
     }
@@ -4711,7 +4711,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
         OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty)setDialog(()=>photos.addAll(files.take(10-photos.length)));},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
         OutlinedButton.icon(
-          onPressed:publishing || photos.isEmpty ? null : generateAiListingDraft,
+          onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
           icon:const Icon(Icons.auto_awesome_rounded),
           label:Text(tr('Create listing with AI from photos')),
         ),
