@@ -15,7 +15,7 @@ class ListingQrDialog {
       const translations = <String, Map<String, String>>{
         'sw': {
           'Listing QR code': 'Msimbo wa QR wa tangazo',
-          'Scan with a phone that has SokoLink installed to open this listing. This QR currently contains the app deep link; it is not a public web page.': 'Changanua kwa simu yenye SokoLink ili kufungua tangazo hili. QR hii ina kiungo cha programu; si ukurasa wa wavuti wa umma.',
+          'Scan with a phone that has SokoLink installed to open this listing. This QR currently contains an app deep link, not a public web page.': 'Changanua kwa simu yenye SokoLink ili kufungua tangazo hili. QR hii ina kiungo cha programu; si ukurasa wa wavuti wa umma.',
           'Close': 'Funga',
           'Share link': 'Shiriki kiungo',
           'Open in SokoLink': 'Fungua kwenye SokoLink',
