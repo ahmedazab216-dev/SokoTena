@@ -41,8 +41,7 @@ begin
   from public.profiles p
   where p.id = v_actor;
 
-  if v_role is distinct from 'seller'
-     and v_role not in ('owner', 'admin') then
+  if v_role is null or v_role not in ('seller', 'owner', 'admin') then
     raise exception 'Approved seller access is required';
   end if;
 
