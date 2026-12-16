@@ -73,17 +73,20 @@ drop policy if exists "Buyers withdraw their pending price offers"
   on public.buyer_product_offers;
 create policy "Buyers withdraw their pending price offers"
   on public.buyer_product_offers
-  for delete to authenticated
+  for update to authenticated
   using (
     buyer_id = (select auth.uid())
     and status = 'pending'
     and expires_at > now()
+  )
+  with check (
+    buyer_id = (select auth.uid())
+    and status = 'withdrawn'
+    and seller_response = ''
   );
 
 revoke all on public.buyer_product_offers from anon, authenticated;
-grant select, insert, delete on public.buyer_product_offers to authenticated;
-grant update (status, seller_response, updated_at)
-  on public.buyer_product_offers to authenticated;
+grant select, insert, update on public.buyer_product_offers to authenticated;
 
 comment on table public.buyer_product_offers is
   'Buyer-to-seller price negotiation. Separate from seller-created promotional offers in product_offers.';
