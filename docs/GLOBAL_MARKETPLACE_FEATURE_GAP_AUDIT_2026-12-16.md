@@ -81,3 +81,15 @@ These figures describe the cited surveys and markets; they are not Tanzania-spec
 - Resolve the pending live-schema gap for buyer-protection and cancellation/return workflows through separately reviewed deployment approval.
 - Complete media upload, notification delivery, Smart Search and four-language/RTL device checks.
 - Latest location-autocomplete validation run #170 passed. Validation for the subsequent Maps/geolocator integration is pending; no APK/AAB build, live schema change or merge has occurred.
+
+
+
+## Latest-head validation checkpoint — 16 December 2026, 16:46 EAT
+
+- PR #105 current head: `5807f7ddade2091047ed6ed0857889028e51af75`.
+- Flutter validation run #183 (`49732719011`) completed successfully on that exact head: dependency resolution, Dart/Flutter analysis and all automated tests passed.
+- The latest commit also refreshes dependent region/council autocomplete suggestions immediately when the seller changes the typed value or region.
+- Source review confirms the in-app map picker supports map tap and current GPS, with English/Swahili/French/Arabic guidance. It returns a coordinate to the seller profile; production persistence still depends on the unapplied owner-only migration `202612170016_seller_private_location_pin.sql`.
+- The Android release workflow requires `GOOGLE_MAPS_API_KEY` and all four persistent signing secrets. Their configured presence has not been verified, and no APK/AAB build was started.
+- Cancellation/return actions are wired in the order details UI, but their RPCs and return-request table remain dependent on the unapplied draft migration `202612170012_buyer_order_cancellation_and_returns.sql`.
+- No merge, live Supabase schema/Auth/Storage change, or public release occurred. CI success is automated code validation, not physical Android/device or production-backend acceptance.
