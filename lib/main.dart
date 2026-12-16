@@ -923,6 +923,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
       OrderCancellationActions(order: order, language: language),
+      BuyerConfirmReceiptAction(order: order, language: language),
       OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
