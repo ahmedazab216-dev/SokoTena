@@ -129,13 +129,13 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
     }
     setState(() { _saving = true; _error = null; });
     try {
-      final urls = <String>[];
+      final paths = <String>[];
       for (var i = 0; i < _photos.length; i++) {
         final photo = _photos[i];
         final ext = photo.name.contains('.') ? photo.name.split('.').last.toLowerCase() : 'jpg';
         final safeExt = ['jpg', 'jpeg', 'png', 'webp'].contains(ext) ? ext : 'jpg';
-        final objectPath = '${user.id}/ai-drafts/${DateTime.now().microsecondsSinceEpoch}_$i.$safeExt';
-        await _db.storage.from('sokotena-products').uploadBinary(
+        final objectPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}_$i.$safeExt';
+        await _db.storage.from('sokotena-ai-drafts').uploadBinary(
           objectPath,
           await photo.readAsBytes(),
           fileOptions: FileOptions(contentType: _mime(photo.name), upsert: false),
@@ -146,7 +146,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
         'seller_id': user.id,
         'status': 'reviewed',
         'input_language': ['en', 'sw', 'ar', 'fr'].contains(widget.languageCode) ? widget.languageCode : 'en',
-        'source_image_urls': urls,
+        'source_image_paths': paths,
         'product_category': _category,
         'suggested_title': _title.text.trim(),
         'suggested_description': _description.text.trim(),
