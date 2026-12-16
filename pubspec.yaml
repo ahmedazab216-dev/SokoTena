@@ -23,6 +23,8 @@ dependencies:
   cross_file: ^0.3.4+2
   speech_to_text: ^7.4.0
   url_launcher: ^6.3.2
+  google_maps_flutter: ^2.10.0
+  geolocator: ^13.0.2
 dev_dependencies:
   flutter_launcher_icons: ^0.14.3
   flutter_test:

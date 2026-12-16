@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'order_chat_page.dart';
@@ -30,7 +31,10 @@ import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
+import 'tanzania_location_data.dart';
+import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
+import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
@@ -623,46 +627,57 @@ class SokoCoinIntroPainter extends CustomPainter {
       Paint()..color = Colors.white54,
     );
 
+    // The coin visibly exits the phone, strikes all four screen corners,
+    // then accelerates toward the viewer for the final glass-impact effect.
+    final corners = <Offset>[
+      Offset(w * .50, h * .73), // emerge from the phone screen
+      Offset(w * .40, h * .62), // top-left
+      Offset(w * .60, h * .62), // top-right
+      Offset(w * .60, h * .84), // bottom-right
+      Offset(w * .40, h * .84), // bottom-left
+      Offset(w * .50, h * .73), // rebound from the phone
+      Offset(w * .50, h * .43), // fly toward the viewer
+    ];
     double x;
     double y;
     double angle;
     double radius;
-    if (progress < .34) {
-      final p = progress / .34;
-      x = w * (.5 + .30 * p);
-      y = h * (.68 - .43 * math.sin(math.pi * p * .82));
-      angle = p * math.pi * 5.2;
-      radius = 21 + 6 * p;
-    } else if (progress < .60) {
-      final p = (progress - .34) / .26;
-      x = w * (.80 - .22 * p);
-      y = h * (.26 + .53 * p * p);
-      angle = math.pi * 5.2 + p * math.pi * 3.0;
-      radius = 27 + 5 * p;
-    } else if (progress < .69) {
-      final p = (progress - .60) / .09;
-      x = w * .58;
-      y = groundY - h * .075 * math.sin(math.pi * p);
-      angle = math.pi * 8.2 + p * math.pi * 2.2;
-      radius = 31 - 2 * p;
-    } else if (progress < .80) {
-      final p = (progress - .69) / .11;
-      x = w * (.58 - .09 * p);
-      y = groundY - 7;
-      angle = math.pi * 10.4 + p * math.pi * 5.0;
-      radius = 29;
+    if (progress < .78) {
+      final travel = (progress / .78 * (corners.length - 1))
+          .clamp(0.0, (corners.length - 1).toDouble());
+      final segment = math.min(travel.floor(), corners.length - 2);
+      final local = travel - segment;
+      final eased = 1 - math.pow(1 - local, 2).toDouble();
+      final point = Offset.lerp(corners[segment], corners[segment + 1], eased)!;
+      x = point.dx;
+      y = point.dy;
+      angle = progress * math.pi * 30;
+      radius = 22 + 7 * (progress / .78);
+      // A brief gold pulse at each corner makes the four impacts readable.
+      if (local > .82 && segment >= 1 && segment <= 4) {
+        final hit = ((local - .82) / .18).clamp(0.0, 1.0).toDouble();
+        canvas.drawCircle(
+          corners[segment + 1],
+          12 + 28 * hit,
+          Paint()
+            ..color = const Color(0xFFFFE36B).withOpacity(.50 * (1 - hit))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.5 * (1 - hit) + .5,
+        );
+      }
     } else {
-      final p = ((progress - .80) / .20).clamp(0.0, 1.0).toDouble();
-      x = w * (.49 + .01 * p);
-      y = groundY - h * (.05 + .30 * p);
-      angle = math.pi * 15.4 + p * math.pi * 1.2;
-      radius = 29 + math.max(w, h) * .31 * p * p;
+      final p = ((progress - .78) / .22).clamp(0.0, 1.0).toDouble();
+      final eased = p * p;
+      x = w * (.50 + .025 * p);
+      y = h * (.43 - .035 * p);
+      angle = math.pi * 30 + p * math.pi * 2.5;
+      radius = 29 + math.max(w, h) * .52 * eased;
     }
 
-    final zoomStarted = progress >= .80;
+    final zoomStarted = progress >= .78;
     _drawCoin(canvas, Offset(x, y), radius, angle, zoom: zoomStarted);
-    if (progress > .91) {
-      final impact = ((progress - .91) / .09).clamp(0.0, 1.0).toDouble();
+    if (progress > .84) {
+      final impact = ((progress - .84) / .16).clamp(0.0, 1.0).toDouble();
       _drawScreenCracks(canvas, size, Offset(w * .5, h * .43), impact);
     }
   }
@@ -881,6 +896,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
+      OrderCancellationActions(order: order, language: language),
       OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
@@ -1496,9 +1512,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final prefs=await SharedPreferences.getInstance();
     await prefs.setInt('sokotena_background_style',value);
   }
-  String get currencyCode => countryCode=='KE' ? 'KES' : 'TZS';
-  String get countryName => countryCode=='KE' ? 'Kenya 🇰🇪' : 'Tanzania 🇹🇿';
-  String get defaultCity => countryCode=='KE' ? 'Nairobi' : 'Dar es Salaam';
+  String get currencyCode => 'TZS';
+  String get countryName => 'Tanzania 🇹🇿';
+  String get defaultCity => 'Dar es Salaam';
 
   Future<void> _setLanguage(String value) async {
     setState(()=>appLanguage=value);
@@ -1741,12 +1757,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .from('marketplace_products')
           .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
-          .eq('country_code', countryCode)
+          .eq('country_code', 'TZ')
+          .eq('price_currency', 'TZS')
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       try {
-        final ranked = await Supabase.instance.client.rpc('get_trending_products', params: {'p_country_code': countryCode, 'p_limit': 100});
+        final ranked = await Supabase.instance.client.rpc('get_trending_products', params: {'p_country_code': 'TZ', 'p_limit': 100});
         _trendingViews
           ..clear()
           ..addEntries((ranked as List).map((row) => MapEntry(row['product_id'].toString(), (row['view_count'] as num).toInt())));
@@ -1756,7 +1773,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       try {
         final counts = await Supabase.instance.client.rpc('get_product_view_counts', params: {
           'p_product_ids': rows.map((row) => row['id'].toString()).toList(),
-          'p_country_code': countryCode,
+          'p_country_code': 'TZ',
         });
         _trendingViews.addEntries((counts as List).map((row) => MapEntry(
           row['product_id'].toString(), (row['view_count'] as num).toInt(),
@@ -2306,7 +2323,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
     child: Row(children: [
       Container(
         width: 76, height: 62,
@@ -2387,29 +2404,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _applySmartSearch() async {
     final query = search.trim();
     if (query.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Type what you are looking for first.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Type what you are looking for first.')));
       return;
     }
+    if (Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in with your email to use Smart Search.')));
+      await _emailSignIn();
+      if (!mounted || Supabase.instance.client.auth.currentUser == null) return;
+    }
     try {
-      final result = await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{
-        'mode':'search_parse','query':query,'language':appLanguage,'categories':cats.where((v)=>v!='All').toList(),
-      });
+      final result = await Supabase.instance.client.functions.invoke(
+        'sokolink-marketplace-ai',
+        body: {
+          'mode': 'search_parse',
+          'query': query,
+          'language': appLanguage,
+          'categories': cats.where((value) => value != 'All').toList(),
+        },
+      );
       final data = result.data;
-      if (data is! Map) throw Exception('Smart search returned an unexpected response.');
+      if (data is! Map) throw StateError('Smart Search returned an unexpected response.');
       setState(() {
-        final parsedText=(data['search_text']??'').toString().trim();
-        if(parsedText.isNotEmpty) search=parsedText;
-        locationFilter=(data['location']??'').toString().trim();
-        minPriceFilter=data['min_price_tzs']==null?'':data['min_price_tzs'].toString();
-        maxPriceFilter=data['max_price_tzs']==null?'':data['max_price_tzs'].toString();
-        _minBudgetController.text=minPriceFilter;
-        _maxBudgetController.text=maxPriceFilter;
-        final parsedCategory=(data['category']??'').toString();
-        if(parsedCategory.isNotEmpty&&cats.contains(parsedCategory)) category=cats.indexOf(parsedCategory);
+        final parsedText = (data['search_text'] ?? '').toString().trim();
+        if (parsedText.isNotEmpty) search = parsedText;
+        locationFilter = (data['location'] ?? '').toString().trim();
+        minPriceFilter = data['min_price_tzs'] == null ? '' : data['min_price_tzs'].toString();
+        maxPriceFilter = data['max_price_tzs'] == null ? '' : data['max_price_tzs'].toString();
+        _minBudgetController.text = minPriceFilter;
+        _maxBudgetController.text = maxPriceFilter;
+        final parsedCategory = (data['category'] ?? '').toString();
+        if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
+          category = cats.indexOf(parsedCategory);
+        }
       });
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Smart search filters applied. You can adjust them anytime.')));
-    } catch(error) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Smart search is temporarily unavailable: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Smart search filters applied. You can adjust them anytime.')),
+        );
+      }
+    } catch (error) {
+      debugPrint('SokoLink Smart Search request failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Smart Search is temporarily unavailable. Your original search is still available; please try again later.'),
+          ),
+        );
+      }
     }
   }
 
@@ -2665,7 +2706,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.82))),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:.94))),
     if (supabaseReady && hasMoreProducts)
       SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
         onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
@@ -3005,7 +3046,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},child:Text(tr('Add to cart'))))
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFFF00),foregroundColor:const Color(0xFF102544),padding:const EdgeInsets.symmetric(vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:Text(tr('Add to cart'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))))
     ])))));
 
   }
@@ -3111,14 +3152,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   ]);
 
   Future<void> _checkout() async {
-    if (countryCode=='KE') {
-      showDialog(context:context,builder:(ctx)=>AlertDialog(
-        title:const Text('Kenya checkout is coming soon'),
-        content:const Text('Kenya listings and KES prices are being prepared. Orders, delivery and payment in Kenya will be enabled after the Kenya payment and delivery setup is completed.'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
-      ));
-      return;
-    }
     final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController(), paymentReference=TextEditingController();
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
@@ -3166,7 +3199,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
         const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),TextFormField(controller:name,decoration:InputDecoration(labelText:tr('Full name'),border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?tr('Enter your name'):null),
-        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
         const SizedBox(height:16),
         const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:Text(tr('Delivery to my address')),subtitle:Text(tr('Choose your region and district')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
@@ -3381,6 +3414,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 order.online ? 'Order submitted — payment status is shown in order details.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
+              if (order.online && order.id != null &&
+                  const ['awaiting_payment','pending','confirmed'].contains(order.status) &&
+                  (order.details?['payment_status'] ?? '') != 'paid')
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderDetailsPage(
+                        order: order.details ?? {'order_number':order.number,'customer_name':order.customer,'customer_phone':order.phone,'delivery_address':order.address,'total_tzs':order.total,'status':order.status},
+                        translate: tr,
+                        language: appLanguage,
+                      ),
+                    )).then((_) => _loadOnlineOrders()),
+                    icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                    label: const Text('Cancel order', style: TextStyle(color: Colors.red)),
+                  ),
+                ),
               if (order.online && order.id != null &&
                   const ['confirmed','preparing','out_for_delivery','completed'].contains(order.status))
                 Align(
@@ -3735,7 +3785,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage())),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerBusinessProfilePage(languageCode: appLanguage))),
                 icon: const Icon(Icons.store_mall_directory_outlined),
                 label: const Text('My public seller profile'),
               ),
@@ -4303,8 +4353,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                     const DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
                                                     const DropdownMenuItem(value: 'completed', child: Text('Completed')),
                                                     const DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                                                    const DropdownMenuItem(value: 'returned', child: Text('Returned')),
-                                                    const DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
                                                   ],
                                                   onChanged: (value) => setDialog(() => nextStatus = value ?? status),
                                                 ),
@@ -5284,7 +5332,8 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
 // Optional public storefront for approved SokoLink sellers.
 // Contact details are stored separately and only readable when the seller opts in.
 class SellerBusinessProfilePage extends StatefulWidget {
-  const SellerBusinessProfilePage({super.key});
+  const SellerBusinessProfilePage({super.key, this.languageCode = 'en'});
+  final String languageCode;
   @override
   State<SellerBusinessProfilePage> createState() => _SellerBusinessProfilePageState();
 }
@@ -5304,6 +5353,8 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
   bool _saving = false;
   String _country = 'TZ';
   String _icon = 'storefront';
+  double? _privateLatitude;
+  double? _privateLongitude;
 
   static const _icons = <String, IconData>{
     'storefront': Icons.storefront_rounded,
@@ -5341,12 +5392,26 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       final client = Supabase.instance.client;
       final profile = await client.from('seller_business_profiles').select().eq('id',user.id).maybeSingle();
       final contacts = await client.from('seller_public_contacts').select().eq('seller_id',user.id).maybeSingle();
+      try {
+        final privateLocation = await client
+            .from('seller_private_locations')
+            .select('latitude,longitude')
+            .eq('seller_id', user.id)
+            .maybeSingle();
+        if (privateLocation != null) {
+          _privateLatitude = (privateLocation['latitude'] as num).toDouble();
+          _privateLongitude = (privateLocation['longitude'] as num).toDouble();
+        }
+      } catch (error) {
+        // The private-location migration is intentionally draft-only until approved.
+        debugPrint('SokoLink private seller pin is not available yet: $error');
+      }
       if (!mounted) return;
       if (profile != null) {
         _business.text = (profile['business_name'] ?? '').toString();
         _category.text = (profile['business_category'] ?? '').toString();
         _description.text = (profile['description'] ?? '').toString();
-        _city.text = (profile['city'] ?? '').toString();
+        _city.text = normalizeTanzaniaSellerRegion((profile['city'] ?? '').toString());
         _area.text = (profile['area'] ?? '').toString();
         _country = (profile['country_code'] ?? 'TZ').toString();
         _icon = (profile['avatar_icon'] ?? 'storefront').toString();
@@ -5364,11 +5429,104 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     }
   }
 
+  static const _tanzaniaRegions = tanzaniaSellerRegions;
+
+  static const _areasByRegion = <String, List<String>>{
+    'Dar es Salaam':['Ilala','Kinondoni','Temeke','Ubungo','Kigamboni','Kariakoo','Posta','Sinza','Mbezi','Mikocheni','Masaki','Oysterbay','Kinyerezi','Gongolamboto','Ukonga','Pugu','Tabata','Kimara','Tegeta','Mbagala'],
+    'Arusha':['Arusha City','Meru','Karatu','Longido','Monduli','Ngorongoro'],
+    'Dodoma':['Dodoma City','Bahi','Chamwino','Chemba','Kondoa','Kongwa','Mpwapwa'],
+    'Mwanza':['Nyamagana','Ilemela','Sengerema','Magu','Misungwi','Ukerewe','Kwimba'],
+    'Morogoro':['Morogoro Municipal','Kilosa','Mvomero','Ulanga','Kilombero','Gairo'],
+    'Mbeya':['Mbeya City','Rungwe','Kyela','Mbozi','Chunya','Ileje','Mbarali'],
+    'Tanga':['Tanga City','Muheza','Pangani','Korogwe','Lushoto','Handeni'],
+    'Kilimanjaro':['Moshi Municipal','Moshi District','Hai','Rombo','Same','Mwanga','Siha'],
+    'Zanzibar North':['Kaskazini A','Kaskazini B'],
+    'Zanzibar South':['Kati','Kusini'],
+    'Zanzibar West':['Mjini','Magharibi A','Magharibi B'],
+  };
+
+  Widget _locationAutocomplete({
+    required String label,
+    required TextEditingController value,
+    required List<String> options,
+    required IconData icon,
+    ValueChanged<String>? onChanged,
+  }) => Autocomplete<String>(
+    initialValue: TextEditingValue(text: value.text),
+    optionsBuilder: (text) {
+      final query = text.text.trim().toLowerCase();
+      if (query.isEmpty) return options.take(8);
+      return options.where((item) => item.toLowerCase().contains(query)).take(12);
+    },
+    onSelected: (selection) {
+      onChanged?.call(selection);
+      value.text = selection;
+      setState(() {});
+    },
+    fieldViewBuilder: (context, controller, focusNode, onEditingComplete) =>
+      TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          helperText: options.isEmpty
+              ? 'Enter the district or neighbourhood in Tanzania.'
+              : 'Choose a suggestion, or enter the exact district / neighbourhood.',
+        ),
+        onChanged: (text) {
+          onChanged?.call(text);
+          value.text = text;
+          // Rebuild dependent fields so the district suggestions follow the
+          // currently typed/selected Tanzania region immediately.
+          setState(() {});
+        },
+        onEditingComplete: onEditingComplete,
+      ),
+  );
+
+  Future<void> _choosePrivatePin() async {
+    final selected = await showSellerLocationPicker(
+      context,
+      initialLatitude: _privateLatitude,
+      initialLongitude: _privateLongitude,
+      languageCode: widget.languageCode,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _privateLatitude = selected.latitude;
+      _privateLongitude = selected.longitude;
+    });
+  }
+
+  Future<void> _openGoogleMaps() async {
+    final parts = [_area.text.trim(), _city.text.trim(), 'Tanzania']
+      .where((part) => part.isNotEmpty).toList();
+    if (parts.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a region and enter an area first.')),
+      );
+      return;
+    }
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': parts.join(', '),
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Maps could not be opened on this device.')),
+      );
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     setState(() => _saving = true);
+    var sellerProfileSaved = false;
     try {
       final client = Supabase.instance.client;
       await client.from('seller_business_profiles').upsert({
@@ -5390,10 +5548,25 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         'contact_visible': _contactsPublic,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
+      sellerProfileSaved = true;
+      if (_privateLatitude != null && _privateLongitude != null) {
+        await client.from('seller_private_locations').upsert({
+          'seller_id': user.id,
+          'latitude': _privateLatitude,
+          'longitude': _privateLongitude,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save seller profile: $e')));
+      debugPrint('SokoLink seller profile save failed: $e');
+      if (mounted) {
+        final message = sellerProfileSaved
+            ? 'Seller profile details were saved, but the private map pin could not be saved. The secure location database update must be enabled first.'
+            : 'Could not save seller profile. Please try again.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -5430,11 +5603,50 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               const SizedBox(height: 10),
               TextFormField(controller: _description,maxLines:3,decoration: const InputDecoration(labelText:'Short business description'),validator:(v)=>v!=null&&v.length>1200?'Maximum 1200 characters':null),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(value:_country,decoration:const InputDecoration(labelText:'Country'),items:const [DropdownMenuItem(value:'TZ',child:Text('Tanzania')),DropdownMenuItem(value:'KE',child:Text('Kenya'))],onChanged:(v){if(v!=null)setState(()=>_country=v);}),
+              const ListTile(leading:Icon(Icons.flag_rounded,color:green),title:Text('Country'),subtitle:Text('Tanzania only • TZS')),
               const SizedBox(height: 10),
-              TextFormField(controller:_city,decoration:const InputDecoration(labelText:'City / region')),
+              _locationAutocomplete(
+                label: 'Region',
+                value: _city,
+                options: _tanzaniaRegions,
+                icon: Icons.map_outlined,
+                onChanged: (region) {
+                  if (_city.text != region) _area.clear();
+                  _city.text = region;
+                },
+              ),
               const SizedBox(height: 10),
-              TextFormField(controller:_area,decoration:const InputDecoration(labelText:'Area / neighbourhood (e.g. Kinyerezi)')),
+              _locationAutocomplete(
+                label: 'City / district / neighbourhood',
+                value: _area,
+                options: {...?_areasByRegion[_city.text], ...?tanzaniaCouncilsByRegion[_city.text]}.toList(),
+                icon: Icons.location_city_outlined,
+                onChanged: (area) => _area.text = area,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _choosePrivatePin,
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: Text(_privateLatitude == null
+                    ? 'Pin exact shop / pickup location'
+                    : 'Update private map pin'),
+              ),
+              Text(
+                _privateLatitude == null
+                    ? 'No private GPS pin saved yet.'
+                    : 'Private pin selected. It will be saved securely with your seller profile.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _openGoogleMaps,
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Open this location in Google Maps'),
+              ),
+              const Text(
+                'Select the suggested region and area, then verify the place in Google Maps. Your public seller profile shows the area, not a private home address.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
               const SizedBox(height: 12),
               SwitchListTile(value:_public,onChanged:(v)=>setState(()=>_public=v),title:const Text('Show my seller profile publicly'),subtitle:const Text('When off, only you can see and edit this profile.')),
               const Divider(),
