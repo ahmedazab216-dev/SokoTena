@@ -2402,29 +2402,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _applySmartSearch() async {
     final query = search.trim();
     if (query.length < 2) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Type what you are looking for first.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Type what you are looking for first.')));
       return;
     }
+    if (Supabase.instance.client.auth.currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in with your email to use Smart Search.')));
+      await _emailSignIn();
+      if (!mounted || Supabase.instance.client.auth.currentUser == null) return;
+    }
     try {
-      final result = await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{
-        'mode':'search_parse','query':query,'language':appLanguage,'categories':cats.where((v)=>v!='All').toList(),
-      });
+      final result = await Supabase.instance.client.functions.invoke(
+        'sokolink-marketplace-ai',
+        body: {
+          'mode': 'search_parse',
+          'query': query,
+          'language': appLanguage,
+          'categories': cats.where((value) => value != 'All').toList(),
+        },
+      );
       final data = result.data;
-      if (data is! Map) throw Exception('Smart search returned an unexpected response.');
+      if (data is! Map) throw StateError('Smart Search returned an unexpected response.');
       setState(() {
-        final parsedText=(data['search_text']??'').toString().trim();
-        if(parsedText.isNotEmpty) search=parsedText;
-        locationFilter=(data['location']??'').toString().trim();
-        minPriceFilter=data['min_price_tzs']==null?'':data['min_price_tzs'].toString();
-        maxPriceFilter=data['max_price_tzs']==null?'':data['max_price_tzs'].toString();
-        _minBudgetController.text=minPriceFilter;
-        _maxBudgetController.text=maxPriceFilter;
-        final parsedCategory=(data['category']??'').toString();
-        if(parsedCategory.isNotEmpty&&cats.contains(parsedCategory)) category=cats.indexOf(parsedCategory);
+        final parsedText = (data['search_text'] ?? '').toString().trim();
+        if (parsedText.isNotEmpty) search = parsedText;
+        locationFilter = (data['location'] ?? '').toString().trim();
+        minPriceFilter = data['min_price_tzs'] == null ? '' : data['min_price_tzs'].toString();
+        maxPriceFilter = data['max_price_tzs'] == null ? '' : data['max_price_tzs'].toString();
+        _minBudgetController.text = minPriceFilter;
+        _maxBudgetController.text = maxPriceFilter;
+        final parsedCategory = (data['category'] ?? '').toString();
+        if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
+          category = cats.indexOf(parsedCategory);
+        }
       });
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Smart search filters applied. You can adjust them anytime.')));
-    } catch(error) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Smart search is temporarily unavailable: $error')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Smart search filters applied. You can adjust them anytime.')),
+        );
+      }
+    } catch (error) {
+      debugPrint('SokoLink Smart Search request failed: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Smart Search is temporarily unavailable. Your original search is still available; please try again later.'),
+          ),
+        );
+      }
     }
   }
 
