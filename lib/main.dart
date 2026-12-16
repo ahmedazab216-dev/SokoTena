@@ -33,6 +33,8 @@ import 'seller_account_page.dart';
 import 'order_protection_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
+import 'condition_checklist.dart';
+import 'listing_qr_dialog.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1553,6 +1555,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Seller:": {'ar': "البائع:", 'sw': "Muuzaji:", 'fr': "Vendeur :"},
       "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
       "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
+      "Condition checks (seller reported)": {'ar': 'فحوصات يذكرها البائع', 'sw': 'Ukaguzi ulioripotiwa na muuzaji', 'fr': 'Contrôles déclarés par le vendeur'},
+      "Search by photo": {'ar': 'البحث بالصورة', 'sw': 'Tafuta kwa picha', 'fr': 'Rechercher par photo'},
+      "Search using a product photo?": {'ar': 'البحث باستخدام صورة المنتج؟', 'sw': 'Kutafuta kwa picha ya bidhaa?', 'fr': 'Rechercher avec une photo du produit ?'},
+      "The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.": {'ar': 'سيتم إرسال الصورة التي تختارها إلى خدمة الذكاء الاصطناعي في SokoLink لتحديد كلمات تصف المنتج الظاهر والعثور على إعلانات مشابهة. لا تختر صوراً تحتوي على أشخاص أو مستندات أو معلومات خاصة.', 'sw': 'Picha utakayochagua itatumwa kwa huduma ya AI ya SokoLink ili kutambua bidhaa inayoonekana na kutafuta matangazo yanayofanana. Usichague picha zenye watu, nyaraka au taarifa binafsi.', 'fr': 'La photo choisie sera envoyée au service IA de SokoLink pour identifier les mots-clés visibles du produit et trouver des annonces similaires. Ne choisissez pas de photo contenant des personnes, des documents ou des informations privées.'},
+      "Select only checks you personally completed. These are seller statements, not independent verification.": {'ar': 'حدد الفحوصات التي أجريتها بنفسك فقط. هذه إفادات البائع وليست تحققاً مستقلاً.', 'sw': 'Chagua ukaguzi uliofanya mwenyewe tu. Haya ni maelezo ya muuzaji, si uthibitisho huru.', 'fr': 'Sélectionnez uniquement les contrôles que vous avez réellement effectués. Ce sont des déclarations du vendeur, pas une vérification indépendante.'},
       "Not specified": {'ar': "غير محدد", 'sw': "Haijabainishwa", 'fr': "Non précisé"},
       "Safety notice": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
       "Photo": {'ar': "صورة", 'sw': "Picha", 'fr': "Photo"},
@@ -2339,6 +2346,81 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applyVisualSearch() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in to use visual search.')));
+      return;
+    }
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr('Search using a product photo?')),
+        content: Text(tr("The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.")),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Continue'))),
+        ],
+      ),
+    );
+    if (consent != true) return;
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1400,
+      );
+      if (photo == null) return;
+      final extension = photo.path.split('.').last.toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        throw FormatException('Choose a JPG, PNG or WebP photo.');
+      }
+      final bytes = await File(photo.path).readAsBytes();
+      if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) {
+        throw FormatException('Choose a photo smaller than 4 MB.');
+      }
+      final result = await Supabase.instance.client.functions.invoke(
+        'sokolink-marketplace-ai',
+        body: {
+          'mode': 'visual_search_parse',
+          'language': appLanguage,
+          'categories': cats.where((value) => value != 'All').toList(),
+          'image': {
+            'mime': _imageMimeTypeForExtension(extension),
+            'data': base64Encode(bytes),
+          },
+        },
+      );
+      final data = result.data;
+      if (data is! Map) throw StateError('Visual search returned an unexpected response.');
+      final query = (data['search_text'] ?? '').toString().trim();
+      if (query.length < 2) throw StateError('No clear product was found in this photo.');
+      setState(() {
+        search = query;
+        locationFilter = '';
+        minPriceFilter = '';
+        maxPriceFilter = '';
+        _minBudgetController.clear();
+        _maxBudgetController.clear();
+        final parsedCategory = (data['category'] ?? '').toString();
+        if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
+          category = cats.indexOf(parsedCategory);
+        }
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Visual search prepared. Review the keywords and adjust filters as needed.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Visual search is temporarily unavailable: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _shareProduct(Product p) async {
     if (p.id.isEmpty || p.id.startsWith('user-')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
@@ -2407,6 +2489,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
+      IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
@@ -2722,6 +2805,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onPressed:()=>_shareProduct(p),
           icon:const Icon(Icons.share_outlined),
           label:const Text('Share product • WhatsApp and more'),
+        )),
+      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name),
+          icon:const Icon(Icons.qr_code_2_outlined),
+          label:const Text('Show listing QR code'),
         )),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:TextButton.icon(
@@ -4611,6 +4700,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
     String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    final conditionChecks = <String>{
+      if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
+    };
     final photos=<XFile>[];
     if (restoreDraft && draft?['photoPaths'] is List) {
       for (final path in (draft!['photoPaths'] as List)) {
@@ -4636,7 +4728,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
         'name': name.text, 'price': price.text, 'description': description.text,
         'location': location, 'category': category, 'condition': condition,
-        'photoPaths': savedPhotos, 'videoPath': savedVideo,
+        'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
@@ -4745,11 +4837,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
         DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
+        const SizedBox(height:10),
+        Text(tr('Condition checks (seller reported)'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+        const SizedBox(height:4),
+        Text(tr('Select only checks you personally completed. These are seller statements, not independent verification.'),style:const TextStyle(fontSize:11,color:Colors.black54)),
+        Wrap(spacing:6,runSpacing:4,children:ConditionChecklist.prompts(category:category,languageCode:appLanguage).map((prompt)=>FilterChip(label:Text(prompt,style:const TextStyle(fontSize:11)),selected:conditionChecks.contains(prompt),onSelected:publishing?null:(selected)=>setDialog(()=>selected?conditionChecks.add(prompt):conditionChecks.remove(prompt)))).toList()),
       ]))),
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
-        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:description.text);
+        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
+        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {
           final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
             title:const Text('Please review this listing'),
@@ -4793,13 +4891,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
             final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
             final paths=await Future.wait(photos.map(_persistPickedImage));
-            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
