@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'product_chat_page.dart';
 
 class SellerInboxPage extends StatefulWidget {
-  const SellerInboxPage({super.key});
+  final String languageCode;
+  const SellerInboxPage({super.key, this.languageCode = 'en'});
   @override
   State<SellerInboxPage> createState() => _SellerInboxPageState();
 }
@@ -13,12 +14,21 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
   String? _error;
   String _filter = 'all';
 
+  String _t(String key) {
+    const translations = <String, Map<String, String>>{
+      'sw': {'Seller inbox':'Kikasha cha muuzaji','All':'Zote','Needs my reply':'Zinahitaji jibu langu','Waiting for buyer':'Inasubiri mnunuzi','Needs reply':'Inahitaji jibu'},
+      'fr': {'Seller inbox':'Boîte de réception du vendeur','All':'Tout','Needs my reply':'À répondre','Waiting for buyer':'En attente de l’acheteur','Needs reply':'À répondre'},
+      'ar': {'Seller inbox':'صندوق رسائل البائع','All':'الكل','Needs my reply':'تحتاج إلى ردي','Waiting for buyer':'بانتظار المشتري','Needs reply':'تحتاج إلى رد'},
+    };
+    return translations[widget.languageCode.toLowerCase()]?[key] ?? key;
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _db.auth.currentUser;
     if (user == null) return const Scaffold(body: Center(child: Text('Sign in to view your messages.')));
     return Scaffold(
-      appBar: AppBar(title: const Text('Seller inbox')),
+      appBar: AppBar(title: Text(_t('Seller inbox'))),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _db.from('product_chat_messages').stream(primaryKey: ['id']).order('created_at', ascending: false),
         builder: (context, snapshot) {
@@ -49,11 +59,11 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    ChoiceChip(label: const Text('All'), selected: _filter == 'all',
+                    ChoiceChip(label: Text(_t('All')), selected: _filter == 'all',
                       onSelected: (_) => setState(() => _filter = 'all')),
-                    ChoiceChip(label: const Text('Needs my reply'), selected: _filter == 'needs_reply',
+                    ChoiceChip(label: Text(_t('Needs my reply')), selected: _filter == 'needs_reply',
                       onSelected: (_) => setState(() => _filter = 'needs_reply')),
-                    ChoiceChip(label: const Text('Waiting for buyer'), selected: _filter == 'waiting_buyer',
+                    ChoiceChip(label: Text(_t('Waiting for buyer')), selected: _filter == 'waiting_buyer',
                       onSelected: (_) => setState(() => _filter = 'waiting_buyer')),
                   ],
                 ),
@@ -89,7 +99,7 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(lastMessageFromSeller ? 'Waiting for buyer' : 'Needs reply',
+                              Text(lastMessageFromSeller ? _t('Waiting for buyer') : _t('Needs reply'),
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
                                   color: lastMessageFromSeller ? Colors.blueGrey : Colors.deepOrange)),
                               const Icon(Icons.chevron_right),
