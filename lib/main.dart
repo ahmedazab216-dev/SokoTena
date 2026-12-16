@@ -31,6 +31,7 @@ import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
+import 'tanzania_location_data.dart';
 import 'order_protection_actions.dart';
 import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
@@ -5549,7 +5550,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               _locationAutocomplete(
                 label: 'City / district / neighbourhood',
                 value: _area,
-                options: (_areasByRegion[_city.text] ?? const <String>[]),
+                options: {...?_areasByRegion[_city.text], ...?tanzaniaCouncilsByRegion[_city.text]}.toList(),
                 icon: Icons.location_city_outlined,
                 onChanged: (area) => _area.text = area,
               ),
