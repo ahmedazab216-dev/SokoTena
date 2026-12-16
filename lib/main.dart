@@ -2771,7 +2771,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           keyboardType: TextInputType.text,
           onChanged: (value) {
             final normalized = value.replaceAll(',', '').replaceAll(' TZS', '').trim();
-            final range = RegExp(r'^([0-9]+)\\s*[–-]\\s*([0-9]+)$').firstMatch(normalized);
+            final range = RegExp(r'^([0-9]+)\s*[–-]\s*([0-9]+)$').firstMatch(normalized);
             final isOverBudget = normalized.toLowerCase().startsWith('over ');
             final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
             setState(() {
