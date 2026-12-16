@@ -5415,6 +5415,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     required TextEditingController value,
     required List<String> options,
     required IconData icon,
+    ValueChanged<String>? onChanged,
   }) => Autocomplete<String>(
     initialValue: TextEditingValue(text: value.text),
     optionsBuilder: (text) {
@@ -5436,6 +5437,10 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
           prefixIcon: Icon(icon),
           helperText: 'Choose a suggested Tanzania location.',
         ),
+        onChanged: (text) {
+          value.text = text;
+          onChanged?.call(text);
+        },
         onEditingComplete: onEditingComplete,
       ),
   );
@@ -5534,6 +5539,10 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
                 value: _city,
                 options: _tanzaniaRegions,
                 icon: Icons.map_outlined,
+                onChanged: (region) {
+                  if (_city.text != region) _area.clear();
+                  _city.text = region;
+                },
               ),
               const SizedBox(height: 10),
               _locationAutocomplete(
@@ -5541,6 +5550,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
                 value: _area,
                 options: (_areasByRegion[_city.text] ?? _areasByRegion.values.expand((v) => v).toSet().toList()),
                 icon: Icons.location_city_outlined,
+                onChanged: (area) => _area.text = area,
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
