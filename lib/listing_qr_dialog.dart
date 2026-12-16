@@ -7,9 +7,9 @@ class ListingQrDialog {
     BuildContext context, {
     required String productId,
     required String productName,
-  }) {
+  }) async {
     final deepLink = 'sokolink://product/$productId';
-    return showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Listing QR code'),
