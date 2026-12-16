@@ -31,6 +31,7 @@ import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
+import 'tanzania_location_data.dart';
 import 'order_protection_actions.dart';
 import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
@@ -5392,7 +5393,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         _business.text = (profile['business_name'] ?? '').toString();
         _category.text = (profile['business_category'] ?? '').toString();
         _description.text = (profile['description'] ?? '').toString();
-        _city.text = (profile['city'] ?? '').toString();
+        _city.text = normalizeTanzaniaSellerRegion((profile['city'] ?? '').toString());
         _area.text = (profile['area'] ?? '').toString();
         _country = (profile['country_code'] ?? 'TZ').toString();
         _icon = (profile['avatar_icon'] ?? 'storefront').toString();
@@ -5410,13 +5411,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     }
   }
 
-  static const _tanzaniaRegions = <String>[
-    'Arusha','Dar es Salaam','Dodoma','Geita','Iringa','Kagera','Katavi',
-    'Kigoma','Kilimanjaro','Lindi','Manyara','Mara','Mbeya','Morogoro',
-    'Mtwara','Mwanza','Njombe','Pemba North','Pemba South','Pwani',
-    'Rukwa','Ruvuma','Shinyanga','Simiyu','Singida','Songwe','Tabora',
-    'Tanga','Zanzibar North','Zanzibar South','Zanzibar West',
-  ];
+  static const _tanzaniaRegions = tanzaniaSellerRegions;
 
   static const _areasByRegion = <String, List<String>>{
     'Dar es Salaam':['Ilala','Kinondoni','Temeke','Ubungo','Kigamboni','Kariakoo','Posta','Sinza','Mbezi','Mikocheni','Masaki','Oysterbay','Kinyerezi','Gongolamboto','Ukonga','Pugu','Tabata','Kimara','Tegeta','Mbagala'],
@@ -5573,7 +5568,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               _locationAutocomplete(
                 label: 'City / district / neighbourhood',
                 value: _area,
-                options: (_areasByRegion[_city.text] ?? const <String>[]),
+                options: {...?_areasByRegion[_city.text], ...?tanzaniaCouncilsByRegion[_city.text]}.toList(),
                 icon: Icons.location_city_outlined,
                 onChanged: (area) => _area.text = area,
               ),
