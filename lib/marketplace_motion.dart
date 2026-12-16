@@ -9,18 +9,21 @@ const _flagYellow = Color(0xFFFFFF00);
 const _ink = Color(0xFF102544);
 const _gold = Color(0xFFF2C66D);
 
-class MarketplacePromoBanner extends StatelessWidget {
+class MarketplacePromoBanner extends StatefulWidget {
   final String language;
   final ValueChanged<int> onTap;
   const MarketplacePromoBanner({super.key, required this.language, required this.onTap});
+  @override State<MarketplacePromoBanner> createState() => _MarketplacePromoBannerState();
+}
 
+class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> with SingleTickerProviderStateMixin {
+  late final AnimationController _motion;
   static const messages = <String, List<String>>{
     'en': ['WELCOME TO SOKOLINK', 'Buy and sell locally in Tanzania. Join free and discover great deals.', 'Create your account'],
     'sw': ['KARIBU SOKOLINK', 'Nunua na uza karibu nawe Tanzania. Jiunge bure na ugundue ofa.', 'Fungua akaunti'],
     'ar': ['مرحباً بك في SokoLink', 'اشترِ وبِع بالقرب منك في تنزانيا. سجّل مجاناً واكتشف العروض.', 'أنشئ حسابك'],
     'fr': ['BIENVENUE SUR SOKOLINK', 'Achetez et vendez près de chez vous en Tanzanie. Inscription gratuite.', 'Créer un compte'],
   };
-
   static const offerLabels = <String, List<String>>{
     'en': ['5 listings FREE', 'Featured ads', 'Seller plans'],
     'sw': ['Matangazo 5 BURE', 'Matangazo maalum', 'Mipango ya wauzaji'],
@@ -28,57 +31,83 @@ class MarketplacePromoBanner extends StatelessWidget {
     'fr': ['5 annonces GRATUITES', 'Annonces vedettes', 'Offres vendeurs'],
   };
 
+  @override void initState() {
+    super.initState();
+    _motion = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+  }
+
+  @override void dispose() { _motion.dispose(); super.dispose(); }
+
   @override
   Widget build(BuildContext context) {
-    final item = (messages[language] ?? messages['en']!);
-    final offers = offerLabels[language] ?? offerLabels['en']!;
+    final item = messages[widget.language] ?? messages['en']!;
+    final offers = offerLabels[widget.language] ?? offerLabels['en']!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: () => onTap(0),
+          onTap: () => widget.onTap(0),
           borderRadius: BorderRadius.circular(22),
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF0B5D1E), _marketGreen, _flagYellow],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: _gold.withOpacity(.9), width: 1.4),
-              boxShadow: [BoxShadow(color: _ink.withOpacity(.18), blurRadius: 14, offset: const Offset(0, 5))],
-            ),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(item[0], style: const TextStyle(color: Color(0xFFFFE5A3), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
-                const SizedBox(height: 8),
-                Text(item[1], style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
-                const SizedBox(height: 13),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                  child: Text(item[2], style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
-                ),
-                const SizedBox(height: 10),
-                Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (var i = 0; i < offers.length; i++)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => onTap(const [3, 1, 2][i]),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                        decoration: BoxDecoration(color: Colors.white.withOpacity(.96), borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)),
-                        child: Text(offers[i], style: const TextStyle(color: _ink, fontSize: 9, fontWeight: FontWeight.w900)),
-                      ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: AnimatedBuilder(
+              animation: _motion,
+              builder: (context, _) {
+                final t = _motion.value;
+                return Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment(-1 + 2*t, -1),
+                      end: Alignment(1 - 2*t, 1),
+                      colors: const [Color(0xFF073B18), Color(0xFF0B5D1E), _marketGreen, Color(0xFF087C38), _flagYellow],
+                      stops: const [0, .28, .55, .78, 1],
                     ),
-                ]),
-              ])),
-              const SizedBox(width: 8),
-              const Icon(Icons.storefront_rounded, color: Color(0xFFFFE5A3), size: 48),
-            ]),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: _gold.withOpacity(.95), width: 1.4),
+                    boxShadow: [BoxShadow(color: _ink.withOpacity(.22), blurRadius: 16, offset: const Offset(0, 6))],
+                  ),
+                  child: Stack(children: [
+                    Positioned(right: -22 + math.sin(t*math.pi*2)*12, top: -34 + math.cos(t*math.pi*2)*8,
+                      child: Container(width: 142, height: 142, decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(.10)))),
+                    Positioned(right: 42 + math.cos(t*math.pi*2)*13, bottom: -58,
+                      child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withOpacity(.17), width: 2)))),
+                    Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(item[0], style: const TextStyle(color: Color(0xFFFFE5A3), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                        const SizedBox(height: 8),
+                        Text(item[1], style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, height: 1.25)),
+                        const SizedBox(height: 13),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                          child: Text(item[2], style: const TextStyle(color: _ink, fontSize: 11, fontWeight: FontWeight.w900)),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (var i = 0; i < offers.length; i++)
+                            InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => widget.onTap(const [3, 1, 2][i]),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                                decoration: BoxDecoration(color: Colors.white.withOpacity(.96), borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)),
+                                child: Text(offers[i], style: const TextStyle(color: _ink, fontSize: 9, fontWeight: FontWeight.w900)),
+                              ),
+                            ),
+                        ]),
+                      ])),
+                      const SizedBox(width: 8),
+                      Transform.translate(
+                        offset: Offset(0, math.sin(t*math.pi*2)*7),
+                        child: const Icon(Icons.storefront_rounded, color: Color(0xFFFFE5A3), size: 52),
+                      ),
+                    ]),
+                  ]),
+                );
+              },
+            ),
           ),
         ),
       ),
