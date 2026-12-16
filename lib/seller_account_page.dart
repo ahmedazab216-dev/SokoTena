@@ -191,6 +191,15 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
                 builder: (_) => const ProtectionCaseReviewPage(),
               )),
             )),
+            Card(child: ListTile(
+              leading: const Icon(Icons.assignment_return_outlined),
+              title: const Text('Return request review'),
+              subtitle: const Text('Review buyer return requests and record a decision'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ReturnRequestReviewPage(),
+              )),
+            )),
           ],
           const SizedBox(height: 12),
           _NoticeCard(icon: Icons.info_outline, text: sellerAccountText(widget.languageCode, 'receiptNotice')),
@@ -456,4 +465,173 @@ class _ProtectionCaseReviewPageState extends State<ProtectionCaseReviewPage> {
       });
     }),
   );
+}
+
+
+/// Staff-only return-request inbox. RLS and column grants remain authoritative.
+class ReturnRequestReviewPage extends StatefulWidget {
+  const ReturnRequestReviewPage({super.key});
+  @override
+  State<ReturnRequestReviewPage> createState() => _ReturnRequestReviewPageState();
+}
+
+class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
+  late Future<List<Map<String, dynamic>>> _requests;
+
+  @override
+  void initState() {
+    super.initState();
+    _requests = _loadRequests();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadRequests() async {
+    final rows = await Supabase.instance.client
+        .from('buyer_order_return_requests')
+        .select('id,order_id,buyer_id,reason,status,created_at')
+        .inFilter('status', ['received', 'under_review'])
+        .order('created_at', ascending: false);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _review(Map<String, dynamic> item) async {
+    final current = Supabase.instance.client.auth.currentUser;
+    if (current == null) return;
+    var status = 'under_review';
+    final chosen = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialog) => AlertDialog(
+          title: const Text('Review return request'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Order: ${item['order_id']}'),
+              const SizedBox(height: 8),
+              Text('Buyer: ${item['buyer_id']}'),
+              const SizedBox(height: 8),
+              Text('Reason: ${item['reason']}'),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                value: status,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Decision'),
+                items: const [
+                  DropdownMenuItem(value: 'under_review', child: Text('Under review')),
+                  DropdownMenuItem(value: 'approved', child: Text('Approve return request')),
+                  DropdownMenuItem(value: 'declined', child: Text('Decline return request')),
+                  DropdownMenuItem(value: 'closed', child: Text('Close request')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialog(() => status = value);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save decision'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (chosen != true || !mounted) return;
+    try {
+      await Supabase.instance.client
+          .from('buyer_order_return_requests')
+          .update({
+            'status': status,
+            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+            'reviewed_by': current.id,
+          })
+          .eq('id', item['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Return request review saved.')),
+      );
+      setState(() => _requests = _loadRequests());
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save return review: $error')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Return request review'),
+          actions: [
+            IconButton(
+              onPressed: () => setState(() => _requests = _loadRequests()),
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _requests,
+          builder: (context, state) {
+            if (state.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (state.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Unable to load return requests. Confirm your support role and database migration.\n${state.error}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+            final rows = state.data ?? const [];
+            if (rows.isEmpty) {
+              return const Center(child: Text('No open return requests.'));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final item = rows[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Return request • ${item['status']}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('Order: ${item['order_id']}'),
+                        Text('Buyer: ${item['buyer_id']}'),
+                        const SizedBox(height: 8),
+                        Text('${item['reason']}'),
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: () => _review(item),
+                            child: const Text('Review request'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      );
 }
