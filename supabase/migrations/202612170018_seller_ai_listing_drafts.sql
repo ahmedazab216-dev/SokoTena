@@ -45,7 +45,8 @@ drop policy if exists "Sellers read their own AI listing drafts"
 create policy "Sellers read their own AI listing drafts"
   on public.seller_ai_listing_drafts
   for select to authenticated
-  using ((select auth.uid()) = seller_id);
+  using ((select auth.uid()) = seller_id
+    and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller'));
 
 drop policy if exists "Sellers create their own AI listing drafts"
   on public.seller_ai_listing_drafts;
@@ -54,6 +55,7 @@ create policy "Sellers create their own AI listing drafts"
   for insert to authenticated
   with check (
     (select auth.uid()) = seller_id
+    and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
     and (
       published_product_id is null
       or exists (
@@ -69,9 +71,11 @@ drop policy if exists "Sellers update their own AI listing drafts"
 create policy "Sellers update their own AI listing drafts"
   on public.seller_ai_listing_drafts
   for update to authenticated
-  using ((select auth.uid()) = seller_id)
+  using ((select auth.uid()) = seller_id
+    and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller'))
   with check (
     (select auth.uid()) = seller_id
+    and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
     and (
       published_product_id is null
       or exists (
@@ -87,7 +91,8 @@ drop policy if exists "Sellers delete their own AI listing drafts"
 create policy "Sellers delete their own AI listing drafts"
   on public.seller_ai_listing_drafts
   for delete to authenticated
-  using ((select auth.uid()) = seller_id);
+  using ((select auth.uid()) = seller_id
+    and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller'));
 
 grant select, insert, update, delete
   on public.seller_ai_listing_drafts to authenticated;
