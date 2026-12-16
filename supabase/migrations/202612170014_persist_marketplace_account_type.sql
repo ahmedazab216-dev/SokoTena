@@ -50,7 +50,7 @@ begin
     raise exception 'Authentication required' using errcode = '28000';
   end if;
 
-  if p_account_type not in (
+  if p_account_type is null or p_account_type not in (
     'individual',
     'individual_seller',
     'shop_business',
