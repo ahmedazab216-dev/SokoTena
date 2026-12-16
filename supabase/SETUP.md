@@ -44,3 +44,13 @@ The Flutter app accepts `--dart-define=SUPABASE_URL=...` and `--dart-define=SUPA
 
 ## Current status
 The Flutter app uses Supabase email/password sign-in and account creation; SMS/Twilio OTP methods are not part of the app login flow. Password recovery and email-confirmation callbacks use the `sokolink://login-callback/` deep link. Listing creation requires at least one real photo, supports up to 10 photos and one optional video (up to 60 seconds), and retries media uploads up to three times. Each uploaded media file must be 15 MB or smaller, matching the current Supabase Storage bucket limit. Shared product publishing remains inactive until migrations 001, 002 and 003 have been applied to the Supabase project and Email Auth is enabled. The Android build receives the Project URL and public publishable key from the GitHub Actions workflow. Payment gateways and delivery integrations are separate later steps.
+
+## Marketplace AI features
+
+The authenticated `sokolink-marketplace-ai` Edge Function supports photo-based listing drafts and natural-language search parsing. Configure the Edge Function secrets `OPENAI_API_KEY` and, optionally, `OPENAI_MODEL` (default: `gpt-6.3-astra`). The function requires a valid signed-in user JWT. It does not publish listings or change prices: sellers review and edit AI drafts before publishing. AI photo drafting currently accepts up to three JPG, PNG or WebP photos, each under 4 MiB. Search parsing returns filters for the existing Tanzania marketplace search UI.
+
+The app also runs conservative on-device scam-warning heuristics for listing text and chat messages. These warnings are not fraud determinations and never automatically ban users or remove content. Existing phone/email/external-link chat restrictions remain in place.
+
+The seller reply assistant and buyer question drafting use the existing `sokotena-ai-assistant` function and require the same `OPENAI_API_KEY` secret.
+
+Bundle discounts across multiple products from one seller are not yet enabled: the current order RPC calculates totals from stored product prices and has no trusted bundle-discount contract. A database migration and server-side atomic price validation are required before this can be enabled safely. Do not apply any migration to the live project until it has been reviewed and tested in a staging database.

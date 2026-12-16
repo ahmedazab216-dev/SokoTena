@@ -31,6 +31,8 @@ import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'order_protection_actions.dart';
+import 'smart_price_guidance.dart';
+import 'marketplace_safety_scanner.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -922,6 +924,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String locationFilter = '';
   String minPriceFilter = '';
   String maxPriceFilter = '';
+  final TextEditingController _minBudgetController = TextEditingController();
+  final TextEditingController _maxBudgetController = TextEditingController();
   String sortMode = 'recommended';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
@@ -1365,6 +1369,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
     _fcmOpenedSubscription?.cancel();
+    _minBudgetController.dispose();
+    _maxBudgetController.dispose();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
@@ -1633,7 +1639,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Exit": {'ar': "خروج", 'sw': "Toka", 'fr': "Quitter"},
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
-      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
+      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
@@ -2304,6 +2310,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applySmartSearch() async {
+    final query = search.trim();
+    if (query.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Type what you are looking for first.')));
+      return;
+    }
+    try {
+      final result = await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{
+        'mode':'search_parse','query':query,'language':appLanguage,'categories':cats.where((v)=>v!='All').toList(),
+      });
+      final data = result.data;
+      if (data is! Map) throw Exception('Smart search returned an unexpected response.');
+      setState(() {
+        final parsedText=(data['search_text']??'').toString().trim();
+        if(parsedText.isNotEmpty) search=parsedText;
+        locationFilter=(data['location']??'').toString().trim();
+        minPriceFilter=data['min_price_tzs']==null?'':data['min_price_tzs'].toString();
+        maxPriceFilter=data['max_price_tzs']==null?'':data['max_price_tzs'].toString();
+        _minBudgetController.text=minPriceFilter;
+        _maxBudgetController.text=maxPriceFilter;
+        final parsedCategory=(data['category']??'').toString();
+        if(parsedCategory.isNotEmpty&&cats.contains(parsedCategory)) category=cats.indexOf(parsedCategory);
+      });
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Smart search filters applied. You can adjust them anytime.')));
+    } catch(error) {
+      if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Smart search is temporarily unavailable: $error')));
+    }
+  }
+
   Future<void> _shareProduct(Product p) async {
     if (p.id.isEmpty || p.id.startsWith('user-')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
@@ -2371,20 +2406,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
+      IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
-      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
+      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),controller:_minBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Min budget (TZS)'),prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
-      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
+      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),controller:_maxBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:Autocomplete<String>(
         optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
         onSelected:(value)=>setState(()=>locationFilter=value),
-        fieldViewBuilder:(context,controller,focusNode,onSubmit)=>TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none))),
+        fieldViewBuilder:(context,controller,focusNode,onSubmit){
+          if(controller.text!=locationFilter){
+            controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));
+          }
+          return TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)));
+        },
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
       )),
       const SizedBox(width:8),
@@ -4599,6 +4640,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
+    Future<void> generateAiListingDraft(BuildContext dialogContext, StateSetter setDialog) async {
+      if (photos.isEmpty || publishing) return;
+      if (Supabase.instance.client.auth.currentUser == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in with email before using AI listing assistance.')));
+        return;
+      }
+      final selected = <Map<String,String>>[];
+      try {
+        for (final photo in photos.take(3)) {
+          final ext = photo.path.split('.').last.toLowerCase();
+          if (!['jpg','jpeg','png','webp'].contains(ext)) continue;
+          final bytes = await File(photo.path).readAsBytes();
+          if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) continue;
+          selected.add({
+            'mime': _imageMimeTypeForExtension(ext),
+            'data': base64Encode(bytes),
+          });
+        }
+        if (selected.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose JPG, PNG or WebP photos smaller than 4 MB each for AI drafting.')));
+          return;
+        }
+        setDialog(() { publishing = true; publishStatus = 'AI is reviewing your product photos...'; });
+        final result = await Supabase.instance.client.functions.invoke(
+          'sokolink-marketplace-ai',
+          body: {'mode':'listing_draft','language':appLanguage,'categories':cats.where((v)=>v!='All').toList(),'images':selected},
+        );
+        final data = result.data;
+        if (data is! Map || data['title'] is! String || data['description'] is! String || data['category'] is! String) {
+          throw Exception(data is Map ? (data['error'] ?? 'AI could not prepare a draft.') : 'AI returned an unexpected response.');
+        }
+        name.text = data['title'].toString();
+        description.text = data['description'].toString();
+        if (cats.contains(data['category'].toString())) category = data['category'].toString();
+        setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft ready. Review and correct every detail before publishing.')));
+      } catch (error) {
+        if (dialogContext.mounted) setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI listing draft unavailable: $error')));
+      }
+    }
     bool handlingClose = false;
     Future<void> handleCancel(BuildContext dialogContext) async {
       if (handlingClose || publishing) return;
@@ -4639,11 +4721,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
         OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty)setDialog(()=>photos.addAll(files.take(10-photos.length)));},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        OutlinedButton.icon(
+          onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
+          icon:const Icon(Icons.auto_awesome_rounded),
+          label:Text(tr('Create listing with AI from photos')),
+        ),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
+
         if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:()=>setDialog(()=>photos.removeAt(i)),child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(
+          onPressed:publishing?null:() async {
+            final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition);
+            if(suggestion!=null&&ctx.mounted)setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));
+          },
+          icon:const Icon(Icons.insights_outlined,size:17),
+          label:Text(tr('Suggest a fair local price')),
+        )),
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
@@ -4652,6 +4749,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:description.text);
+        if (safetyFindings.isNotEmpty) {
+          final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
+            title:const Text('Please review this listing'),
+            content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Some wording may be associated with marketplace scams:'),
+              const SizedBox(height:8),
+              ...safetyFindings.map((finding)=>Padding(padding:const EdgeInsets.only(bottom:4),child:Text('• $finding'))),
+              const SizedBox(height:8),
+              const Text('This is an automated warning, not a fraud finding. Remove misleading or unsafe wording before publishing.',style:TextStyle(fontSize:12,color:Colors.black54)),
+            ]),
+            actions:[TextButton(onPressed:()=>Navigator.pop(warningContext,false),child:const Text('Review listing')),FilledButton(onPressed:()=>Navigator.pop(warningContext,true),child:const Text('Continue anyway'))],
+          ));
+          if (proceed != true) return;
+        }
         final amount=int.parse(price.text.replaceAll(',','').trim());
         final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
         if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}

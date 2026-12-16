@@ -1,2 +1,6 @@
 [functions.send-push-notification]
 verify_jwt = false
+
+[functions.sokolink-marketplace-ai]
+verify_jwt = true
+

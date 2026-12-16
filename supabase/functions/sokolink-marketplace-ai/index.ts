@@ -1,0 +1,139 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+type Json = Record<string, unknown>;
+const respond = (body: Json, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+function outputText(result: Json): string {
+  if (typeof result.output_text === "string") return result.output_text;
+  const output = Array.isArray(result.output) ? result.output as Json[] : [];
+  return output.filter((item) => item.type === "message")
+    .flatMap((item) => Array.isArray(item.content) ? item.content as Json[] : [])
+    .filter((item) => item.type === "output_text")
+    .map((item) => typeof item.text === "string" ? item.text : "")
+    .join("\n");
+}
+
+function parseJson(text: string): Json | null {
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Json : null;
+  } catch {
+    const match = text.match(/\{[\s\S]*\}/);
+    if (!match) return null;
+    try {
+      const parsed = JSON.parse(match[0]);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed as Json : null;
+    } catch { return null; }
+  }
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const providerKey = Deno.env.get("OPENAI_API_KEY");
+  if (!supabaseUrl || !anonKey || !providerKey) {
+    return respond({ error: "AI listing and search service is not configured. Contact SokoLink support." }, 503);
+  }
+
+  const authorization = req.headers.get("Authorization") ?? "";
+  if (!authorization.startsWith("Bearer ")) return respond({ error: "Please sign in first." }, 401);
+  const supabase = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return respond({ error: "Your session has expired. Please sign in again." }, 401);
+
+  let body: Json;
+  try { body = await req.json() as Json; } catch { return respond({ error: "Invalid request." }, 400); }
+  const mode = body.mode;
+  const language = ["en", "sw", "ar", "fr"].includes(String(body.language)) ? String(body.language) : "en";
+  const categories = Array.isArray(body.categories)
+    ? (body.categories as unknown[]).filter((v): v is string => typeof v === "string").slice(0, 60)
+    : [];
+
+  let instructions = "";
+  let input: unknown;
+
+  if (mode === "listing_draft") {
+    const images = Array.isArray(body.images) ? body.images : [];
+    if (images.length < 1 || images.length > 3) return respond({ error: "Choose between one and three photos for AI drafting." }, 400);
+    const content: Json[] = [{
+      type: "input_text",
+      text: `Analyze these real product photos and draft a truthful marketplace listing for Tanzania. Reply in language ${language}. Allowed categories: ${categories.join(" | ")}.
+Return only one JSON object with keys title, description, category.
+Rules: do not invent brand, model, age, technical specifications, ownership, warranty, functionality, defects, or condition not clearly visible. If uncertain, describe only visible characteristics. Do not infer the item works. Use a concise searchable title, a helpful description of visible details, and choose exactly one allowed category. Do not include a price. The seller must review and edit before publishing.`,
+    }];
+    let totalChars = 0;
+    for (const image of images) {
+      if (!image || typeof image !== "object") return respond({ error: "Invalid image input." }, 400);
+      const item = image as Json;
+      const mime = String(item.mime ?? "");
+      const data = String(item.data ?? "");
+      if (!["image/jpeg", "image/png", "image/webp"].includes(mime) || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+        return respond({ error: "AI drafting accepts JPG, PNG or WebP photos only." }, 400);
+      }
+      if (data.length > 5_600_000) return respond({ error: "Each AI photo must be smaller than 4 MB." }, 413);
+      totalChars += data.length;
+      content.push({ type: "input_image", image_url: `data:${mime};base64,${data}`, detail: "high" });
+    }
+    if (totalChars > 12_000_000) return respond({ error: "The selected photos are too large. Choose fewer or smaller photos." }, 413);
+    instructions = "You are a careful listing assistant. Never guess facts. Output valid JSON only.";
+    input = [{ role: "user", content }];
+  } else if (mode === "search_parse") {
+    const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
+    if (query.length < 2) return respond({ error: "Enter a longer search request." }, 400);
+    instructions = `Convert a buyer's natural-language request into safe marketplace search filters. Reply in ${language}. Return JSON only with keys search_text, location, min_price_tzs, max_price_tzs, category. Allowed categories: ${categories.join(" | ")}. Use null for filters not clearly specified. Prices must be whole Tanzanian shillings (TZS), not KES. Understand English, Kiswahili, Arabic and French. Do not invent constraints or broaden the request. Keep search_text to the product words only. Category must exactly match an allowed category or null.`;
+    input = query;
+  } else {
+    return respond({ error: "Unsupported AI task." }, 400);
+  }
+
+  try {
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${providerKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6.3-astra",
+        instructions,
+        input,
+        max_output_tokens: mode === "listing_draft" ? 500 : 300,
+        text: { format: { type: "json_object" } },
+        store: false,
+      }),
+    });
+    const result = await response.json() as Json;
+    if (!response.ok) {
+      console.error("Marketplace AI provider error", response.status, (result.error as Json | undefined)?.type ?? "unknown");
+      return respond({ error: "AI assistance is temporarily unavailable. Please try again." }, 502);
+    }
+    const parsed = parseJson(outputText(result));
+    if (!parsed) return respond({ error: "AI returned an unreadable draft. Please try again." }, 502);
+
+    if (mode === "listing_draft") {
+      const title = typeof parsed.title === "string" ? parsed.title.trim().slice(0, 100) : "";
+      const description = typeof parsed.description === "string" ? parsed.description.trim().slice(0, 900) : "";
+      const category = typeof parsed.category === "string" && categories.includes(parsed.category) ? parsed.category : "";
+      if (title.length < 3 || !description || !category) return respond({ error: "AI could not prepare a complete listing draft. Please enter the details yourself." }, 502);
+      return respond({ title, description, category, review_required: true });
+    }
+
+    const searchText = typeof parsed.search_text === "string" ? parsed.search_text.trim().slice(0, 120) : "";
+    const location = typeof parsed.location === "string" ? parsed.location.trim().slice(0, 100) : "";
+    const min = Number.isSafeInteger(parsed.min_price_tzs) && Number(parsed.min_price_tzs) >= 0 && Number(parsed.min_price_tzs) <= 1_000_000_000 ? Number(parsed.min_price_tzs) : null;
+    const max = Number.isSafeInteger(parsed.max_price_tzs) && Number(parsed.max_price_tzs) >= 0 && Number(parsed.max_price_tzs) <= 1_000_000_000 ? Number(parsed.max_price_tzs) : null;
+    const category = typeof parsed.category === "string" && categories.includes(parsed.category) ? parsed.category : null;
+    if (min !== null && max !== null && min > max) return respond({ error: "The interpreted price range was invalid. Please edit your search manually." }, 422);
+    return respond({ search_text: searchText, location, min_price_tzs: min, max_price_tzs: max, category });
+  } catch (error) {
+    console.error("Marketplace AI request failed", error);
+    return respond({ error: "AI assistance is temporarily unavailable." }, 502);
+  }
+});

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'marketplace_report_dialog.dart';
+import 'marketplace_safety_scanner.dart';
 
 class ProductChatPage extends StatefulWidget {
   const ProductChatPage({super.key, required this.productId, required this.productName, this.conversationPartnerId});
@@ -81,8 +82,12 @@ Future<void> _suggestReply() async {
         (r['sender_id'] == user.id) || (r['sender_id'] == _partnerId)).toList().reversed.toList();
       final transcript = relevant.map((r) =>
         '${r['sender_id'] == user.id ? 'Me' : 'Customer'}: ${r['message_text'] ?? ''}').join('\n');
+      final isSeller = user.id == _sellerId;
+      final task = isSeller
+        ? 'You are helping the SELLER. Draft one short, friendly and professional reply to the buyer. If they negotiate, suggest a respectful counteroffer or ask what budget they have. Never invent product condition, availability, warranty, delivery promises, or a price that the seller has not approved. Do not pressure the buyer. The seller will review and edit before sending.'
+        : 'You are helping the BUYER. Draft one concise, useful question about the item, condition, included accessories, availability, inspection, pickup or delivery. Do not ask for phone numbers, passwords, OTPs, or off-platform payment. The buyer will review before sending.';
       final result = await _client.functions.invoke('sokotena-ai-assistant', body: {
-        'messages': [{'role':'user','content':'Draft a short, polite reply for me to review and edit before sending. This is a product conversation about "${widget.productName}". Conversation:\n$transcript'}],
+        'messages': [{'role':'user','content':'$task Product: "${widget.productName}". Conversation:\n$transcript'}],
       });
       final data = result.data;
       if (data is! Map || data['reply'] is! String) throw Exception(data is Map ? data['error'] ?? 'No suggestion returned' : 'No suggestion returned');
@@ -102,6 +107,21 @@ Future<void> _suggestReply() async {
     if (user == null || partner == null || text.isEmpty || _busy) return;
     final reason = _moderationMessage(text);
     if (reason != null) { setState(() => _blockedReason = reason); return; }
+    final safetyFindings = MarketplaceSafetyScanner.scanText(text);
+    if (safetyFindings.isNotEmpty) {
+      final proceed = await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+        title:const Text('Potential scam warning'),
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('This message contains wording often associated with unsafe marketplace activity:'),
+          const SizedBox(height:8),
+          ...safetyFindings.map((finding)=>Padding(padding:const EdgeInsets.only(bottom:4),child:Text('• $finding'))),
+          const SizedBox(height:8),
+          const Text('This automated warning may be wrong. Never send passwords, PINs, OTPs or advance payments to strangers.',style:TextStyle(fontSize:12,color:Colors.black54)),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Edit message')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Send anyway'))],
+      ));
+      if(proceed!=true)return;
+    }
     setState(() { _busy = true; _blockedReason = null; });
     try {
       await _client.from('product_chat_messages').insert({
@@ -194,7 +214,7 @@ Future<void> _suggestReply() async {
           Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 4, onChanged: (_) { if (_blockedReason != null) setState(() => _blockedReason = null); },
             decoration: const InputDecoration(hintText: 'Message (no phone, email or links)'))),
           IconButton(
-            tooltip: 'Suggest an AI reply',
+            tooltip: 'Suggest a seller reply or buyer question',
             onPressed: _busy || _suggesting || _partnerId == null ? null : _suggestReply,
             icon: _suggesting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
               : const Icon(Icons.auto_awesome, color: Color(0xFF1EB53A)),
