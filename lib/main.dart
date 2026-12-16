@@ -5487,6 +5487,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       context,
       initialLatitude: _privateLatitude,
       initialLongitude: _privateLongitude,
+      languageCode: appLanguage,
     );
     if (!mounted || selected == null) return;
     setState(() {
