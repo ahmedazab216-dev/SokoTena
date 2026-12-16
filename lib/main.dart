@@ -1638,7 +1638,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Send": {'ar': "إرسال", 'sw': "Tuma", 'fr': "Envoyer"},
       "Rate this seller after purchase": {'ar': "قيّم هذا البائع بعد الشراء", 'sw': "Mpe muuzaji alama baada ya kununua", 'fr': "Évaluer ce vendeur après l’achat"},
       "Shop profile since": {'ar': "تاريخ إنشاء ملف المتجر", 'sw': "Wasifu wa duka tangu", 'fr': "Profil de la boutique depuis"},
-      "Recently viewed": {'ar': "شوهدت مؤخرًا", 'sw': "Vilivyotazamwa hivi karibuni", 'fr': "Consultés récemment"},
       "Clear history": {'ar': "مسح السجل", 'sw': "Futa historia", 'fr': "Effacer l’historique"},
       "No recently viewed products yet": {'ar': "لا توجد منتجات شوهدت مؤخرًا", 'sw': "Bado hakuna bidhaa zilizotazamwa", 'fr': "Aucun produit consulté récemment"},
       "No saved products yet": {'ar': "لم تحفظ أي منتجات بعد", 'sw': "Bado hujahifadhi bidhaa", 'fr': "Vous n’avez pas encore enregistré de produits"},
