@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'return_request_transition_rules.dart';
 import 'money_formatter.dart';
 
 String sellerAccountText(String languageCode, String key) {
@@ -523,12 +524,13 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
   }
 
-  List<String> _allowedNextStatuses(String current) => switch (current) {
-    'received' => ['under_review'],
-    'under_review' => ['approved', 'declined'],
-    'approved' || 'declined' => ['closed'],
-    _ => const [],
-  };
+  List<String> _allowedNextStatuses(String current) =>
+      const ['under_review', 'approved', 'declined', 'closed']
+          .where((next) => canTransitionReturnRequest(
+                currentStatus: current,
+                nextStatus: next,
+              ))
+          .toList(growable: false);
 
   Future<void> _review(Map<String, dynamic> item) async {
     final currentUser = Supabase.instance.client.auth.currentUser;
