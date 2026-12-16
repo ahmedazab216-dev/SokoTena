@@ -19,8 +19,10 @@ class _OrderCancellationActionsState extends State<OrderCancellationActions> {
   };
   bool get _isBuyer => Supabase.instance.client.auth.currentUser?.id == widget.order['customer_id'];
   String get _status => (widget.order['status'] ?? '').toString();
-  bool get _canCancel => const ['awaiting_payment', 'pending', 'confirmed'].contains(_status)
-      && (widget.order['payment_status'] ?? '').toString() != 'paid';
+  // Keep the button aligned with the server-side cancellation RPC.
+  // Orders with submitted/manual-review payments must go through support.
+  bool get _canCancel => const ['pending', 'confirmed'].contains(_status)
+      && const ['pending', 'failed'].contains((widget.order['payment_status'] ?? '').toString());
   bool get _canRequestReturn => _status == 'completed';
 
   Future<void> _cancelOrder() async {
