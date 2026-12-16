@@ -194,6 +194,16 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         return ListView(padding: const EdgeInsets.all(16), children: [
           _NoticeCard(icon: Icons.shield_outlined, text: sellerAccountText(widget.languageCode, 'moneyNotice')),
           const SizedBox(height: 14),
+          Card(child: ListTile(
+            leading: const Icon(Icons.local_shipping_outlined),
+            title: const Text('Manage customer orders'),
+            subtitle: const Text('Confirm, prepare and dispatch paid orders'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const SellerOrdersPage(),
+            )),
+          )),
+          const SizedBox(height: 8),
           _MetricCard(title: sellerAccountText(widget.languageCode, 'pending'), value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
           _MetricCard(title: sellerAccountText(widget.languageCode, 'completed'), value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} ${sellerAccountText(widget.languageCode, 'completedItems')}'),
                     _MetricCard(title: sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: sellerAccountText(widget.languageCode, 'pointsNote')),
@@ -730,6 +740,131 @@ class _SellerApplicationStatusPageState extends State<SellerApplicationStatusPag
             'L’accès vendeur est accordé uniquement après validation par SokoLink. Choisir le type de compte vendeur ne donne pas les autorisations.',
             'تُمنح صلاحية البيع بعد تسجيل موافقة SokoLink فقط. اختيار نوع حساب البائع لا يمنح صلاحيات البيع.')),
         ]);
+      },
+    ),
+  );
+}
+
+
+/// Seller fulfillment queue. Server-side RPC validation is authoritative.
+class SellerOrdersPage extends StatefulWidget {
+  const SellerOrdersPage({super.key});
+  @override
+  State<SellerOrdersPage> createState() => _SellerOrdersPageState();
+}
+
+class _SellerOrdersPageState extends State<SellerOrdersPage> {
+  late Future<List<Map<String, dynamic>>> _orders;
+  StreamSubscription<List<Map<String, dynamic>>>? _updates;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _orders = _load();
+    _updates = Supabase.instance.client.from('orders')
+        .stream(primaryKey: ['id']).listen((_) {
+      if (mounted) setState(() => _orders = _load());
+    }, onError: (Object error) {
+      debugPrint('SokoLink seller order queue realtime unavailable: $error');
+    });
+  }
+
+  @override
+  void dispose() {
+    _updates?.cancel();
+    super.dispose();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) throw StateError('Sign in to manage seller orders.');
+    final rows = await Supabase.instance.client.from('orders')
+        .select('id,order_number,status,payment_status,total_tzs,created_at,order_items!inner(seller_id,product_name,quantity,line_total_tzs)')
+        .eq('order_items.seller_id', user.id)
+        .order('created_at', ascending: false).limit(100);
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  String? _next(String status) => switch (status) {
+    'pending' => 'confirmed',
+    'confirmed' => 'preparing',
+    'preparing' => 'out_for_delivery',
+    _ => null,
+  };
+
+  String _label(String status) => switch (status) {
+    'confirmed' => 'Confirm order',
+    'preparing' => 'Mark as preparing',
+    'out_for_delivery' => 'Mark out for delivery',
+    _ => status.replaceAll('_', ' '),
+  };
+
+  Future<void> _advance(Map<String, dynamic> order, String next) async {
+    setState(() => _busy = true);
+    try {
+      await Supabase.instance.client.rpc('seller_update_marketplace_order_status', params: {
+        'p_order_id': order['id'].toString(),
+        'p_new_status': next,
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order status updated. The buyer will see the update.')));
+      setState(() => _orders = _load());
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update order: ${error.toString().replaceFirst('Exception: ', '')}')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Customer orders'), actions: [
+      IconButton(onPressed: () => setState(() => _orders = _load()), icon: const Icon(Icons.refresh)),
+    ]),
+    body: FutureBuilder<List<Map<String, dynamic>>>(
+      future: _orders,
+      builder: (context, state) {
+        if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (state.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
+          'Could not load orders. Confirm seller access and the order lifecycle migration.\n${state.error}', textAlign: TextAlign.center)));
+        final rows = state.data ?? const [];
+        if (rows.isEmpty) return const Center(child: Text('No customer orders yet.'));
+        return ListView.builder(
+          padding: const EdgeInsets.all(12),
+          itemCount: rows.length,
+          itemBuilder: (context, index) {
+            final order = rows[index];
+            final status = (order['status'] ?? 'pending').toString();
+            final payment = (order['payment_status'] ?? 'pending').toString();
+            final next = _next(status);
+            final items = (order['order_items'] as List? ?? const [])
+                .map((raw) => '${raw['product_name'] ?? 'Item'} × ${raw['quantity'] ?? 1}')
+                .join('\n');
+            return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Order #${order['order_number'] ?? order['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(height: 6),
+                Text(items),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, children: [
+                  Chip(label: Text(status.replaceAll('_', ' ').toUpperCase())),
+                  Chip(label: Text('PAYMENT: ${payment.toUpperCase()}')),
+                ]),
+                Text('Total: ${formatTzs(order['total_tzs'])}'),
+                if (status == 'out_for_delivery')
+                  const Padding(padding: EdgeInsets.only(top: 8), child: Text('Waiting for the buyer to confirm receipt.')),
+                if (next != null) Align(alignment: Alignment.centerRight, child: FilledButton(
+                  onPressed: _busy || payment != 'paid' ? null : () => _advance(order, next),
+                  child: Text(_label(next)),
+                )),
+                if (next != null && payment != 'paid')
+                  const Text('Fulfillment actions unlock after payment is verified.', style: TextStyle(fontSize: 12, color: Colors.deepOrange)),
+              ],
+            )));
+          },
+        );
       },
     ),
   );
