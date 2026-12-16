@@ -2355,7 +2355,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final consent = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(tr('Search using a product photo?')),        content: Text(tr("The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.")),: [
+        title: Text(tr('Search using a product photo?')),
+        content: Text(tr("The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.")),
+        actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Continue'))),
         ],
