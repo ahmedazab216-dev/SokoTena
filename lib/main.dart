@@ -270,106 +270,32 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   final int style;
-  const TanzaniaFlagBackgroundPainter(this.style);
-
+  final bool darkMode;
+  const TanzaniaFlagBackgroundPainter(this.style, {this.darkMode = false});
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF14291D),
-            Color(0xFF30432A),
-            Color(0xFF182D22),
-            Color(0xFF3D4827),
-          ],
-          stops: [0, .38, .72, 1],
-        ).createShader(rect),
-    );
-
-    final glowRect = Rect.fromCircle(
-      center: Offset(size.width * .82, size.height * .18),
-      radius: size.width * .78,
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFB7A35A).withOpacity(.22),
-            const Color(0xFFB7A35A).withOpacity(.04),
-            Colors.transparent,
-          ],
-        ).createShader(glowRect),
-    );
-
-    final coinCenter = Offset(size.width * .12, size.height * .72);
-    final coinRadius = size.width * .48;
-    final coinRect = Rect.fromCircle(center: coinCenter, radius: coinRadius);
-    canvas.drawShadow(Path()..addOval(coinRect), const Color(0x77000000), 28, true);
-    canvas.drawCircle(
-      coinCenter,
-      coinRadius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.35, -.4),
-          colors: [Color(0x665C7445), Color(0x22202F21), Color(0x00101B16)],
-          stops: [0, .58, 1],
-        ).createShader(coinRect),
-    );
-
-    final linePaint = Paint()
-      ..color = const Color(0x44E3CB82)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (var i = 0; i < 5; i++) {
-      final radius = size.width * (.22 + i * .055);
-      canvas.drawArc(
-        Rect.fromCircle(
-          center: Offset(size.width * .92, size.height * .82),
-          radius: radius,
-        ),
-        math.pi * 1.05,
-        math.pi * .72,
-        false,
-        linePaint,
-      );
-    }
-
-    final diagonal = Paint()
-      ..color = const Color(0x18FFFFFF)
-      ..strokeWidth = 1;
-    for (var i = -3; i < 9; i++) {
-      final x = i * size.width / 6;
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height * .42, 0),
-        diagonal,
-      );
-    }
-
-    final orbCenter = Offset(size.width * .78, size.height * .18);
-    final orbRect = Rect.fromCircle(center: orbCenter, radius: size.width * .19);
-    canvas.drawShadow(Path()..addOval(orbRect), const Color(0x55000000), 24, true);
-    canvas.drawCircle(
-      orbCenter,
-      size.width * .19,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.4, -.5),
-          colors: [Color(0x335C8A52), Color(0x0D0A1710), Color(0x00304025)],
-        ).createShader(orbRect),
-    );
+    final colors = darkMode
+      ? const <Color>[Color(0xFF101923), Color(0xFF172A24), Color(0xFF101923)]
+      : switch (style) {
+          1 => const <Color>[Color(0xFFFFFFFF), Color(0xFFF1F5F8), Color(0xFFE8EEF3)],
+          2 => const <Color>[Color(0xFFE8F5E9), Color(0xFFCDEBD2), Color(0xFFF2FAF3)],
+          _ => const <Color>[Color(0xFFFFFDE7), Color(0xFFFFF59D), Color(0xFFFFF8D6)],
+        };
+    canvas.drawRect(rect, Paint()..shader=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:colors).createShader(rect));
+    final accent = darkMode ? const Color(0xFF6FAF78) : style==1 ? const Color(0xFF8BA6B8) : style==2 ? const Color(0xFF1EB53A) : const Color(0xFFD6B900);
+    final glow=Rect.fromCircle(center:Offset(size.width*.84,size.height*.16),radius:size.width*.72);
+    canvas.drawRect(rect,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.15),accent.withOpacity(.03),Colors.transparent]).createShader(glow));
+    final coin=Offset(size.width*.1,size.height*.76), radius=size.width*.4;
+    final coinRect=Rect.fromCircle(center:coin,radius:radius);
+    canvas.drawCircle(coin,radius,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.1),accent.withOpacity(.02),Colors.transparent]).createShader(coinRect));
+    final line=Paint()..color=accent.withOpacity(.1)..style=PaintingStyle.stroke..strokeWidth=1;
+    for(var i=0;i<4;i++){final r=size.width*(.22+i*.055);canvas.drawArc(Rect.fromCircle(center:Offset(size.width*.94,size.height*.82),radius:r),math.pi*1.05,math.pi*.72,false,line);}
   }
-
   @override
-  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) =>
-      oldDelegate.style != style;
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style||oldDelegate.darkMode!=darkMode;
 }
+
 final ValueNotifier<ThemeMode> sokolinkThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 
 class SokoLinkApp extends StatelessWidget {
@@ -2404,19 +2330,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         body:Stack(children:[
-          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'sokotena_ai_assistant',
-          tooltip: 'SokoLink AI assistant • Ask anything',
-          backgroundColor: green,
-          foregroundColor: Colors.white,
+        floatingActionButton: FloatingActionButton.small(
+          heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
+          backgroundColor: green, foregroundColor: Colors.white,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
-          icon: const Icon(Icons.auto_awesome_rounded, size: 24),
-          label: Text(tr('AI Help')),
+          child: const Icon(Icons.auto_awesome_rounded, size: 20),
         ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
           margin:const EdgeInsets.fromLTRB(12,4,12,8),
@@ -2452,45 +2375,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+    padding: const EdgeInsets.fromLTRB(12, 3, 12, 2),
     child: Row(children: [
-      Container(
-        width: 76, height: 62,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE6EDE8)),
-          boxShadow: [BoxShadow(color: ink.withOpacity(.10), blurRadius: 8, offset: const Offset(0, 3))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: const Center(
-          child: SokoLinkLogo(size: 74),
-        ),
-      ),
-      const SizedBox(width: 11),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('SokoLink', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
-        Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      const SokoLinkLogo(size: 38), const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        const Text('SokoLink', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ink)),
+        Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 9, color: Colors.black54)),
       ])),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFD8E2EF))),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('🇹🇿', style: TextStyle(fontSize: 17)),
-          SizedBox(width: 6),
-          Text('Tanzania', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: green)),
-        ]),
-      ),
-      const SizedBox(width: 4),
-      IconButton(
-        tooltip: 'Notifications',
-        onPressed: _showNotifications,
-        icon: Badge(
-          isLabelVisible: _unreadNotifications > 0,
-          label: Text(_unreadNotifications > 99 ? '99+' : '$_unreadNotifications'),
-          child: const Icon(Icons.notifications_none_rounded, color: ink, size: 25),
-        ),
-      ),
+      const Text('🇹🇿', style: TextStyle(fontSize: 15)), const SizedBox(width: 4),
+      IconButton(constraints: const BoxConstraints.tightFor(width: 36,height: 36),padding:EdgeInsets.zero,
+        tooltip:'Notifications',onPressed:_showNotifications,
+        icon:Badge(isLabelVisible:_unreadNotifications>0,label:Text(_unreadNotifications>99?'99+':'$_unreadNotifications'),
+          child:const Icon(Icons.notifications_none_rounded,color:ink,size:20))),
     ]),
   );
 
