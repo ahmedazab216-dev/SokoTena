@@ -3785,7 +3785,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage(languageCode: appLanguage))),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerBusinessProfilePage(languageCode: appLanguage))),
                 icon: const Icon(Icons.store_mall_directory_outlined),
                 label: const Text('My public seller profile'),
               ),
