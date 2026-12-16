@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -58,7 +57,7 @@ Future<int?> showSmartPriceSuggestion(
       'Needs repair' => .60,
       _ => .92,
     };
-    final suggested = ((median * conditionFactor / 1000).round() * 1000).clamp(1000, 1000000000);
+    final suggested = ((median * conditionFactor / 1000).round() * 1000).clamp(1000, 1000000000).toInt();
     final low = ((prices.first / 1000).floor() * 1000);
     final high = ((prices.last / 1000).ceil() * 1000);
 
@@ -74,7 +73,7 @@ Future<int?> showSmartPriceSuggestion(
           Text('Based on ${prices.length} similar active Tanzania listing(s) in $category.'),
           const SizedBox(height: 14),
           Text('Suggested asking price', style: Theme.of(context).textTheme.labelLarge),
-          Text('TZS ${suggested.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'), (m) => ',')}',
+          Text('TZS ${suggested.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',')}',
             style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w900, color: Color(0xFF0B5D1E))),
           const SizedBox(height: 8),
           Text('Observed range: TZS $low – $high'),
