@@ -1788,7 +1788,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Backward-compatible Tanzania read while the country/currency migration
       // is awaiting deployment. Kenya requires the new schema and never falls
       // back to TZS products.
-      if (true) {
+      {
         try {
           const pageSize = 40;
           final start = loadMore ? productsOffset : 0;
@@ -3006,7 +3006,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFFF00),foregroundColor:const Color(0xFF102544),padding:const EdgeInsets.symmetric(vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),onPressed:(){add(p);Navigator.pop(ctx);},child:Text(tr('Add to cart'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))))
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFFF00),foregroundColor:const Color(0xFF102544),padding:const EdgeInsets.symmetric(vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:Text(tr('Add to cart'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))))
     ])))));
 
   }
