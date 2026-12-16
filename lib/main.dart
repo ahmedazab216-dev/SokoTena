@@ -2596,7 +2596,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           icon: const Icon(Icons.inbox_outlined),
           label: const Text('Open seller message inbox'),
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SellerInboxPage()),
+            MaterialPageRoute<void>(builder: (_) => SellerInboxPage(languageCode: appLanguage)),
           ),
         ),
       );
@@ -2808,7 +2808,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
       if(p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
-          onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name),
+          onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name,languageCode:appLanguage),
           icon:const Icon(Icons.qr_code_2_outlined),
           label:const Text('Show listing QR code'),
         )),
@@ -3472,7 +3472,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAnalyticsPage(languageCode: appLanguage))),
                 icon: const Icon(Icons.analytics_outlined),
                 label: const Text('Seller Studio • Performance dashboard'),
               ),

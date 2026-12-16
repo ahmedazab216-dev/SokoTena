@@ -60,7 +60,8 @@ class _SavedSearchesPageState extends State<SavedSearchesPage> {
 }
 
 class SellerAnalyticsPage extends StatefulWidget {
-  const SellerAnalyticsPage({super.key});
+  final String languageCode;
+  const SellerAnalyticsPage({super.key, this.languageCode = 'en'});
   @override
   State<SellerAnalyticsPage> createState() => _SellerAnalyticsPageState();
 }
@@ -70,6 +71,36 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   String? _error;
   int _active = 0, _sold = 0, _views = 0, _messages = 0, _featured = 0, _featuredViews = 0;
   List<Map<String, dynamic>> _topProducts = [];
+
+  String _t(String key) {
+    const translations = <String, Map<String, String>>{
+      'sw': {
+        'Seller performance':'Utendaji wa muuzaji','Your shop at a glance':'Muhtasari wa duka lako',
+        'Views are counted once per signed-in visitor per listing every 24 hours.':'Mionekano huhesabiwa mara moja kwa mgeni aliyeingia kwa kila tangazo ndani ya saa 24.',
+        'Product views':'Mionekano ya bidhaa','Buyer messages':'Ujumbe wa wanunuzi','Active listings':'Matangazo yanayotumika','Items sold':'Bidhaa zilizouzwa','Featured listings':'Matangazo yaliyoangaziwa','Views received by featured listings':'Mionekano ya matangazo yaliyoangaziwa',
+        'Top listings':'Matangazo bora','Listing-level activity will appear here when customers view or message about your products.':'Shughuli za tangazo zitaonekana hapa wateja wanapotazama au kutuma ujumbe.',
+        'views':'mionekano','buyer messages':'ujumbe wa wanunuzi',
+        'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Matangazo bora hupangwa kwa idadi ya mionekano iliyorekodiwa. Idadi ya ujumbe inajumuisha ujumbe uliopokelewa na muuzaji huyu; utambulisho wa wanunuzi hauonyeshwi.',
+      },
+      'fr': {
+        'Seller performance':'Performances du vendeur','Your shop at a glance':'Aperçu de votre boutique',
+        'Views are counted once per signed-in visitor per listing every 24 hours.':'Une vue est comptée une fois par visiteur connecté et par annonce toutes les 24 heures.',
+        'Product views':'Vues des produits','Buyer messages':'Messages des acheteurs','Active listings':'Annonces actives','Items sold':'Articles vendus','Featured listings':'Annonces mises en avant','Views received by featured listings':'Vues des annonces mises en avant',
+        'Top listings':'Meilleures annonces','Listing-level activity will appear here when customers view or message about your products.':'L’activité des annonces apparaîtra ici lorsque les clients consulteront vos produits ou vous écriront.',
+        'views':'vues','buyer messages':'messages d’acheteurs',
+        'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Les annonces sont classées selon les vues enregistrées. Les messages comptabilisés sont ceux reçus par ce vendeur ; aucune identité d’acheteur n’est affichée.',
+      },
+      'ar': {
+        'Seller performance':'أداء البائع','Your shop at a glance':'نظرة عامة على متجرك',
+        'Views are counted once per signed-in visitor per listing every 24 hours.':'يُحتسب المشاهد مرة واحدة لكل زائر مسجل لكل إعلان خلال 24 ساعة.',
+        'Product views':'مشاهدات المنتجات','Buyer messages':'رسائل المشترين','Active listings':'الإعلانات النشطة','Items sold':'المنتجات المباعة','Featured listings':'الإعلانات المميزة','Views received by featured listings':'مشاهدات الإعلانات المميزة',
+        'Top listings':'أفضل الإعلانات','Listing-level activity will appear here when customers view or message about your products.':'سيظهر نشاط الإعلانات هنا عندما يشاهد العملاء منتجاتك أو يرسلون رسائل بشأنها.',
+        'views':'مشاهدة','buyer messages':'رسائل المشترين',
+        'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'تُرتب الإعلانات حسب المشاهدات المسجلة. تشمل أعداد الرسائل ما استلمه هذا البائع دون إظهار هويات المشترين.',
+      },
+    };
+    return translations[widget.languageCode.toLowerCase()]?[key] ?? key;
+  }
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
@@ -144,42 +175,42 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Seller performance'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: Text(_t('Seller performance')), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
     body: _loading ? const Center(child: CircularProgressIndicator())
       : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
       : ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('Your shop at a glance', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        Text(_t('Your shop at a glance'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
-        const Text('Views are counted once per signed-in visitor per listing every 24 hours.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+        Text(_t('Views are counted once per signed-in visitor per listing every 24 hours.'), style: TextStyle(color: Colors.black54, fontSize: 12)),
         const SizedBox(height: 14),
         GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.45, children: [
-          _metric('Product views', _views, Icons.visibility_outlined),
-          _metric('Buyer messages', _messages, Icons.chat_bubble_outline),
-          _metric('Active listings', _active, Icons.inventory_2_outlined),
-          _metric('Items sold', _sold, Icons.shopping_bag_outlined),
+          _metric(_t('Product views'), _views, Icons.visibility_outlined),
+          _metric(_t('Buyer messages'), _messages, Icons.chat_bubble_outline),
+          _metric(_t('Active listings'), _active, Icons.inventory_2_outlined),
+          _metric(_t('Items sold'), _sold, Icons.shopping_bag_outlined),
         ]),
         const SizedBox(height: 18),
         Card(child: ListTile(
           leading: const Icon(Icons.campaign_outlined, color: Color(0xFF1EB53A)),
-          title: Text('Featured listings: $_featured'),
-          subtitle: Text('Views received by featured listings: $_featuredViews'),
+          title: Text('${_t('Featured listings')}: $_featured'),
+          subtitle: Text('${_t('Views received by featured listings')}: $_featuredViews'),
         )),
         const SizedBox(height: 8),
         const Text('Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.', style: TextStyle(color: Colors.black54, fontSize: 12)),
         const SizedBox(height: 18),
-        const Text('Top listings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        Text(_t('Top listings'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         if (_topProducts.isEmpty)
-          const Text('Listing-level activity will appear here when customers view or message about your products.', style: TextStyle(color: Colors.black54))
+          Text(_t('Listing-level activity will appear here when customers view or message about your products.'), style: TextStyle(color: Colors.black54))
         else
           ..._topProducts.map((item) => Card(
             child: ListTile(
               leading: const Icon(Icons.inventory_2_outlined, color: Color(0xFF1EB53A)),
               title: Text(item['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${item['views']} views • ${item['messages']} buyer messages'),
+              subtitle: Text('${item['views']} ${_t('views')} • ${item['messages']} ${_t('buyer messages')}'),
             ),
           )),
-        const Text('Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+        Text(_t('Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.'), style: TextStyle(color: Colors.black54, fontSize: 12)),
       ]),
   );
 }

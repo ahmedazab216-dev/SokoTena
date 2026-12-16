@@ -3,7 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'product_chat_page.dart';
 
 class SellerInboxPage extends StatefulWidget {
-  const SellerInboxPage({super.key});
+  final String languageCode;
+  const SellerInboxPage({super.key, this.languageCode = 'en'});
   @override
   State<SellerInboxPage> createState() => _SellerInboxPageState();
 }
@@ -13,16 +14,25 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
   String? _error;
   String _filter = 'all';
 
+  String _t(String key) {
+    const translations = <String, Map<String, String>>{
+      'sw': {'Seller inbox':'Kikasha cha muuzaji','All':'Zote','Needs my reply':'Zinahitaji jibu langu','Waiting for buyer':'Inasubiri mnunuzi','Needs reply':'Inahitaji jibu','Sign in to view your messages.':'Ingia ili kuona ujumbe wako.','Messages are temporarily unavailable.':'Ujumbe haupatikani kwa sasa.','No messages yet. When a buyer contacts you about a listing, the conversation will appear here.':'Bado hakuna ujumbe. Mnunuzi akiwasiliana nawe kuhusu tangazo, mazungumzo yataonekana hapa.','No conversations currently need your reply.':'Hakuna mazungumzo yanayohitaji jibu lako kwa sasa.','No conversations are waiting for a buyer response.':'Hakuna mazungumzo yanayosubiri jibu la mnunuzi.','No conversations match this filter.':'Hakuna mazungumzo yanayolingana na kichujio hiki.','Product chat':'Mazungumzo ya bidhaa','Product conversation':'Mazungumzo kuhusu bidhaa'},
+      'fr': {'Seller inbox':'Boîte de réception du vendeur','All':'Tout','Needs my reply':'À répondre','Waiting for buyer':'En attente de l’acheteur','Needs reply':'À répondre','Sign in to view your messages.':'Connectez-vous pour consulter vos messages.','Messages are temporarily unavailable.':'Les messages sont temporairement indisponibles.','No messages yet. When a buyer contacts you about a listing, the conversation will appear here.':'Aucun message pour le moment. Les conversations apparaîtront ici lorsqu’un acheteur vous contactera.','No conversations currently need your reply.':'Aucune conversation ne nécessite actuellement votre réponse.','No conversations are waiting for a buyer response.':'Aucune conversation n’attend une réponse de l’acheteur.','No conversations match this filter.':'Aucune conversation ne correspond à ce filtre.','Product chat':'Discussion sur le produit','Product conversation':'Conversation sur le produit'},
+      'ar': {'Seller inbox':'صندوق رسائل البائع','All':'الكل','Needs my reply':'تحتاج إلى ردي','Waiting for buyer':'بانتظار المشتري','Needs reply':'تحتاج إلى رد','Sign in to view your messages.':'سجّل الدخول لعرض رسائلك.','Messages are temporarily unavailable.':'الرسائل غير متاحة مؤقتاً.','No messages yet. When a buyer contacts you about a listing, the conversation will appear here.':'لا توجد رسائل بعد. ستظهر المحادثات هنا عندما يتواصل معك مشترٍ بشأن إعلان.','No conversations currently need your reply.':'لا توجد محادثات تحتاج إلى ردك حالياً.','No conversations are waiting for a buyer response.':'لا توجد محادثات تنتظر رد المشتري.','No conversations match this filter.':'لا توجد محادثات تطابق هذا التصفية.','Product chat':'محادثة حول المنتج','Product conversation':'محادثة حول المنتج'},
+    };
+    return translations[widget.languageCode.toLowerCase()]?[key] ?? key;
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _db.auth.currentUser;
-    if (user == null) return const Scaffold(body: Center(child: Text('Sign in to view your messages.')));
+    if (user == null) return Scaffold(body: Center(child: Text(_t('Sign in to view your messages.'))));
     return Scaffold(
-      appBar: AppBar(title: const Text('Seller inbox')),
+      appBar: AppBar(title: Text(_t('Seller inbox'))),
       body: StreamBuilder<List<Map<String, dynamic>>>(
         stream: _db.from('product_chat_messages').stream(primaryKey: ['id']).order('created_at', ascending: false),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const Center(child: Text('Messages are temporarily unavailable.'));
+          if (snapshot.hasError) return Center(child: Text(_t('Messages are temporarily unavailable.')));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
           final messages = snapshot.data!;
           final latestByThread = <String, Map<String, dynamic>>{};
@@ -49,11 +59,11 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    ChoiceChip(label: const Text('All'), selected: _filter == 'all',
+                    ChoiceChip(label: Text(_t('All')), selected: _filter == 'all',
                       onSelected: (_) => setState(() => _filter = 'all')),
-                    ChoiceChip(label: const Text('Needs my reply'), selected: _filter == 'needs_reply',
+                    ChoiceChip(label: Text(_t('Needs my reply')), selected: _filter == 'needs_reply',
                       onSelected: (_) => setState(() => _filter = 'needs_reply')),
-                    ChoiceChip(label: const Text('Waiting for buyer'), selected: _filter == 'waiting_buyer',
+                    ChoiceChip(label: Text(_t('Waiting for buyer')), selected: _filter == 'waiting_buyer',
                       onSelected: (_) => setState(() => _filter = 'waiting_buyer')),
                   ],
                 ),
@@ -63,12 +73,12 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                   ? Center(child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(rows.isEmpty
-                        ? 'No messages yet. When a buyer contacts you about a listing, the conversation will appear here.'
+                        ? _t('No messages yet. When a buyer contacts you about a listing, the conversation will appear here.')
                         : _filter == 'needs_reply'
-                          ? 'No conversations currently need your reply.'
+                          ? _t('No conversations currently need your reply.')
                           : _filter == 'waiting_buyer'
-                            ? 'No conversations are waiting for a buyer response.'
-                            : 'No conversations match this filter.'),
+                            ? _t('No conversations are waiting for a buyer response.')
+                            : _t('No conversations match this filter.')),
                     ))
                   : ListView.separated(
                       itemCount: filteredRows.length,
@@ -83,13 +93,13 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                         return ListTile(
                           leading: CircleAvatar(child: Icon(lastMessageFromSeller
                             ? Icons.outgoing_mail : Icons.mark_chat_unread_outlined)),
-                          title: Text('Product chat • ${productId.length > 8 ? productId.substring(0, 8) : productId}'),
+                          title: Text('${_t('Product chat')} • ${productId.length > 8 ? productId.substring(0, 8) : productId}'),
                           subtitle: Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
                           trailing: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
-                              Text(lastMessageFromSeller ? 'Waiting for buyer' : 'Needs reply',
+                              Text(lastMessageFromSeller ? _t('Waiting for buyer') : _t('Needs reply'),
                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
                                   color: lastMessageFromSeller ? Colors.blueGrey : Colors.deepOrange)),
                               const Icon(Icons.chevron_right),
@@ -98,7 +108,7 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                             builder: (_) => ProductChatPage(
                               productId: productId,
-                              productName: 'Product conversation',
+                              productName: _t('Product conversation'),
                               conversationPartnerId: other,
                             ),
                           )),
