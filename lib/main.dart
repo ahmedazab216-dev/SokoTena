@@ -1554,6 +1554,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Seller:": {'ar': "البائع:", 'sw': "Muuzaji:", 'fr': "Vendeur :"},
       "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
       "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
+      "Condition checks (seller reported)": {'ar': 'فحوصات يذكرها البائع', 'sw': 'Ukaguzi ulioripotiwa na muuzaji', 'fr': 'Contrôles déclarés par le vendeur'},
+      "Select only checks you personally completed. These are seller statements, not independent verification.": {'ar': 'حدد الفحوصات التي أجريتها بنفسك فقط. هذه إفادات البائع وليست تحققاً مستقلاً.', 'sw': 'Chagua ukaguzi uliofanya mwenyewe tu. Haya ni maelezo ya muuzaji, si uthibitisho huru.', 'fr': 'Sélectionnez uniquement les contrôles que vous avez réellement effectués. Ce sont des déclarations du vendeur, pas une vérification indépendante.'},
       "Not specified": {'ar': "غير محدد", 'sw': "Haijabainishwa", 'fr': "Non précisé"},
       "Safety notice": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
       "Photo": {'ar': "صورة", 'sw': "Picha", 'fr': "Photo"},
