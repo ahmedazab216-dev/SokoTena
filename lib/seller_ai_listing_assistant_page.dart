@@ -55,6 +55,13 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
     }
   }
 
+  Future<bool> _hasSellerAccess() async {
+    final user = _db.auth.currentUser;
+    if (user == null) return false;
+    final profile = await _db.from('profiles').select('role').eq('id', user.id).maybeSingle();
+    return profile?['role']?.toString() == 'seller';
+  }
+
   String _mime(String name) {
     final ext = name.split('.').last.toLowerCase();
     if (ext == 'png') return 'image/png';
@@ -66,6 +73,10 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
     final user = _db.auth.currentUser;
     if (user == null) {
       setState(() => _error = 'Please sign in before creating a listing draft.');
+      return;
+    }
+    if (!await _hasSellerAccess()) {
+      setState(() => _error = 'Seller access must be approved before you can create listing drafts.');
       return;
     }
     if (_photos.isEmpty) {
@@ -108,6 +119,10 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
   Future<void> _saveDraft() async {
     final user = _db.auth.currentUser;
     if (user == null || _saving) return;
+    if (!await _hasSellerAccess()) {
+      setState(() => _error = 'Seller access must be approved before you can save listing drafts.');
+      return;
+    }
     if (_title.text.trim().length < 3 || _description.text.trim().isEmpty || _photos.isEmpty) {
       setState(() => _error = 'Review the title and description and keep at least one photo.');
       return;
