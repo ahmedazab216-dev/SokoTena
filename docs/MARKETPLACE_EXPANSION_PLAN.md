@@ -4,12 +4,12 @@ This plan covers the ten approved marketplace improvements for Tanzania. Work is
 
 ## Existing foundations verified in `main`
 
-1. **Condition grading:** listing creation already offers New, Like new, Excellent, Good, Fair, and Needs repair. Next improvement: category-specific inspection prompts and clearer condition evidence on listing cards/details.
+1. **Condition grading:** listing creation already offers New, Like new, Excellent, Good, Fair, and Needs repair. In progress in PR #73: localized category-specific inspection prompts are included in the listing form and seller-selected checks are disclosed in the description as unverified seller statements.
 2. **Seller trust profile:** public seller name/business details, seller ratings, rating count, and staff-awarded verified badge are already displayed. Next improvement: add trustworthy platform-derived account age, completed-order history, and response metrics only where source data is reliable.
-3. **Social sharing:** product sharing already uses the native share sheet and includes a product deep link and photo when available. Next improvement: make links reliably open the product from outside the app and add a branded share image.
+3. **Social sharing:** product sharing already uses the native share sheet and includes a product deep link and photo when available. A QR dialog is added in PR #73 using the existing app deep link. Remaining: verified public web fallback and branded share image.
 4. **Saved searches and alerts:** saved-search UI, save action, and database matching/notification migrations already exist. Next improvement: add explicit alert preferences and price-drop/new-match controls after confirming the deployed schema.
-5. **Unanswered chat center:** a seller inbox exists and groups conversations by product and conversation partner. Next improvement: unread/unanswered/waiting filters, last-message timestamps, and quick-reply entry points, without inventing read receipts.
-6. **Visual search:** not implemented. Add opt-in image-based similar-listing discovery, with clear photo-upload disclosure, size/type limits, and a text-search fallback.
+5. **Unanswered chat center:** a seller inbox exists and groups conversations by product and conversation partner. In progress in PR #73: All / Needs my reply / Waiting for buyer filters are based on the latest message. Read receipts and unread state remain unclaimed.
+6. **Visual search:** not implemented. In progress in PR #73: authenticated visual-search parsing and photo-upload disclosure are added in source. The Edge Function update is not deployed; end-to-end use requires a separately approved deployment and real-user test.
 7. **Delivery evidence:** checkout already distinguishes buyer pickup from delivery-address selection, but there is no carrier integration or proof-of-delivery workflow. Add an optional buyer/seller-agreed delivery record and evidence timeline; do not imply SokoLink operates or guarantees delivery.
 8. **Same-seller bundle discounts:** tracked in [issue #70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Must calculate and persist discounts in a trusted server-side checkout RPC; never trust client totals.
 9. **Listing QR codes:** not implemented. Add a QR code that resolves to a shareable listing link, with a print/share action.
@@ -18,15 +18,15 @@ This plan covers the ten approved marketplace improvements for Tanzania. Work is
 ## Delivery sequence
 
 ### Phase A — low-risk app-only improvements
-- Improve condition prompts and display.
+- Localized category condition prompts and seller-reported disclosure (implemented in PR #73).
 - Improve share payload and listing QR code.
-- Improve seller inbox grouping and unanswered conversation filters.
+- Seller inbox reply-state filters (implemented in PR #73).
 - Extend seller analytics using existing data only.
 
 ### Phase B — data-backed trust and discovery
 - Add seller trust metrics using verified platform records only.
 - Improve saved-search alert controls after checking the live schema.
-- Add visual search using authenticated requests and privacy disclosure.
+- Deploy and test the authenticated visual-search mode after separate approval; app-side photo selection and disclosure are in PR #73.
 
 ### Phase C — database-backed transaction workflows
 - Secure same-seller bundle discounts (issue #70).
