@@ -254,7 +254,7 @@ const green = Color(0xFF1EB53A); // Tanzania flag green
 const flagGreen = Color(0xFF0B5D1E); // deep Tanzania green contrast
 const flagYellow = Color(0xFFFFFF00); // vivid yellow requested for the classic SokoLink background
 const gold = Color(0xFFD6AD62);
-const cream = Color(0xFFFFFF00);
+const cream = Color(0xFFE8EBDD);
 
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
   @override
@@ -273,38 +273,95 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    final backgrounds = const [
-      Color(0xFFFFFF00), // Bright vivid yellow
-      Color(0xFFFFFFFF), // Pure white
-      Color(0xFFE4F3E7), // Light Tanzania green keeps text readable
-    ];
-    final accents = const [
-      Color(0xFFB58B00), // Golden contrast on yellow
-      Color(0xFF64748B), // Neutral contrast on white
-      Color(0xFF0B5D1E), // Deep Tanzania green contrast
-    ];
-    canvas.drawColor(backgrounds[style.clamp(0, 2).toInt()], BlendMode.src);
-    final accent = accents[style.clamp(0, 2).toInt()];
-    final linePaint = Paint()
-      ..color = accent.withOpacity(style == 0 ? .16 : .10)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15;
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF14291D),
+            Color(0xFF30432A),
+            Color(0xFF182D22),
+            Color(0xFF3D4827),
+          ],
+          stops: [0, .38, .72, 1],
+        ).createShader(rect),
+    );
 
-    // Quiet, refined linework; no illustrations, animation or moving objects.
-    if (style == 0) {
-      canvas.drawLine(Offset(size.width * .72, 0), Offset(size.width, size.height * .18), linePaint);
-      canvas.drawLine(Offset(size.width * .80, 0), Offset(size.width, size.height * .13), linePaint);
-      canvas.drawLine(Offset(0, size.height * .78), Offset(size.width * .22, size.height), linePaint);
-      canvas.drawLine(Offset(0, size.height * .84), Offset(size.width * .16, size.height), linePaint);
-    } else if (style == 1) {
-      canvas.drawLine(Offset(size.width * .82, 0), Offset(size.width, size.height * .12), linePaint);
-      canvas.drawLine(Offset(0, size.height * .88), Offset(size.width * .13, size.height), linePaint);
-      canvas.drawCircle(Offset(size.width * .96, size.height * .08), 34, linePaint);
-    } else {
-      canvas.drawLine(Offset(size.width * .78, 0), Offset(size.width, size.height * .16), linePaint);
-      canvas.drawLine(Offset(0, size.height * .82), Offset(size.width * .18, size.height), linePaint);
-      canvas.drawLine(Offset(size.width * .92, size.height * .52), Offset(size.width, size.height * .58), linePaint);
+    final glowRect = Rect.fromCircle(
+      center: Offset(size.width * .82, size.height * .18),
+      radius: size.width * .78,
+    );
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0xFFB7A35A).withOpacity(.22),
+            const Color(0xFFB7A35A).withOpacity(.04),
+            Colors.transparent,
+          ],
+        ).createShader(glowRect),
+    );
+
+    final coinCenter = Offset(size.width * .12, size.height * .72);
+    final coinRadius = size.width * .48;
+    final coinRect = Rect.fromCircle(center: coinCenter, radius: coinRadius);
+    canvas.drawShadow(Path()..addOval(coinRect), const Color(0x77000000), 28, true);
+    canvas.drawCircle(
+      coinCenter,
+      coinRadius,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.35, -.4),
+          colors: [Color(0x665C7445), Color(0x22202F21), Color(0x00101B16)],
+          stops: [0, .58, 1],
+        ).createShader(coinRect),
+    );
+
+    final linePaint = Paint()
+      ..color = const Color(0x44E3CB82)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    for (var i = 0; i < 5; i++) {
+      final radius = size.width * (.22 + i * .055);
+      canvas.drawArc(
+        Rect.fromCircle(
+          center: Offset(size.width * .92, size.height * .82),
+          radius: radius,
+        ),
+        math.pi * 1.05,
+        math.pi * .72,
+        false,
+        linePaint,
+      );
     }
+
+    final diagonal = Paint()
+      ..color = const Color(0x18FFFFFF)
+      ..strokeWidth = 1;
+    for (var i = -3; i < 9; i++) {
+      final x = i * size.width / 6;
+      canvas.drawLine(
+        Offset(x, size.height),
+        Offset(x + size.height * .42, 0),
+        diagonal,
+      );
+    }
+
+    final orbCenter = Offset(size.width * .78, size.height * .18);
+    final orbRect = Rect.fromCircle(center: orbCenter, radius: size.width * .19);
+    canvas.drawShadow(Path()..addOval(orbRect), const Color(0x55000000), 24, true);
+    canvas.drawCircle(
+      orbCenter,
+      size.width * .19,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-.4, -.5),
+          colors: [Color(0x335C8A52), Color(0x0D0A1710), Color(0x00304025)],
+        ).createShader(orbRect),
+    );
   }
 
   @override
@@ -1018,8 +1075,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String maxPriceFilter = '';
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _shopScrollController = ScrollController();
-  final TextEditingController _minBudgetController = TextEditingController();
-  final TextEditingController _maxBudgetController = TextEditingController();
+  final TextEditingController _budgetController = TextEditingController();
   String sortMode = 'recommended';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
@@ -1474,8 +1530,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _fcmOpenedSubscription?.cancel();
     _searchController.dispose();
     _shopScrollController.dispose();
-    _minBudgetController.dispose();
-    _maxBudgetController.dispose();
+    _budgetController.dispose();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
@@ -1896,8 +1951,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       sortMode = 'recommended';
       compareSelection.clear();
       _searchController.clear();
-      _minBudgetController.clear();
-      _maxBudgetController.clear();
+      _budgetController.clear();
     });
     if (_shopScrollController.hasClients) {
       await _shopScrollController.animateTo(0,
@@ -2349,6 +2403,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Scaffold(
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310))))))),
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
@@ -2502,8 +2557,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         locationFilter = (data['location'] ?? '').toString().trim();
         minPriceFilter = data['min_price_tzs'] == null ? '' : data['min_price_tzs'].toString();
         maxPriceFilter = data['max_price_tzs'] == null ? '' : data['max_price_tzs'].toString();
-        _minBudgetController.text = minPriceFilter;
-        _maxBudgetController.text = maxPriceFilter;
+        _budgetController.text = minPriceFilter.isNotEmpty && maxPriceFilter.isNotEmpty
+            ? '$minPriceFilter - $maxPriceFilter TZS'
+            : minPriceFilter.isNotEmpty
+                ? 'From $minPriceFilter TZS'
+                : maxPriceFilter.isNotEmpty ? 'Up to $maxPriceFilter TZS' : '';
         final parsedCategory = (data['category'] ?? '').toString();
         if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
           category = cats.indexOf(parsedCategory);
@@ -2639,6 +2697,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
+  void _applyBudgetSuggestion(String suggestion) {
+    setState(() {
+      switch (suggestion) {
+        case 'Any budget':
+          minPriceFilter = '';
+          maxPriceFilter = '';
+          _budgetController.clear();
+          return;
+        case 'Up to 100,000 TZS':
+          minPriceFilter = '';
+          maxPriceFilter = '100000';
+          break;
+        case '100,000–200,000 TZS':
+          minPriceFilter = '100000';
+          maxPriceFilter = '200000';
+          break;
+        case '200,000–500,000 TZS':
+          minPriceFilter = '200000';
+          maxPriceFilter = '500000';
+          break;
+        case '500,000–1,000,000 TZS':
+          minPriceFilter = '500000';
+          maxPriceFilter = '1000000';
+          break;
+        case 'Over 1,000,000 TZS':
+          minPriceFilter = '1000000';
+          maxPriceFilter = '';
+          break;
+      }
+      _budgetController.text = suggestion;
+    });
+  }
+
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
     avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
     label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
@@ -2672,54 +2763,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
       IconButton(tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
-      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),controller:_minBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
-        decoration:InputDecoration(hintText:tr('Min budget (TZS)'),prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
-      const SizedBox(width:8),
-      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),controller:_maxBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
-        decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
-    ]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Wrap(
-      spacing:7, runSpacing:7,
-      children:[
-        ChoiceChip(label:Text(tr('Any budget')),
-          selected:minPriceFilter.isEmpty&&maxPriceFilter.isEmpty,
-          onSelected:(_)=>setState((){
-            minPriceFilter=''; maxPriceFilter='';
-            _minBudgetController.clear(); _maxBudgetController.clear();
-          })),
-        ChoiceChip(label:const Text('0–100k TZS'),
-          selected:minPriceFilter=='0'&&maxPriceFilter=='100000',
-          onSelected:(_)=>setState((){
-            minPriceFilter='0'; maxPriceFilter='100000';
-            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
-          })),
-        ChoiceChip(label:const Text('100k–200k TZS'),
-          selected:minPriceFilter=='100000'&&maxPriceFilter=='200000',
-          onSelected:(_)=>setState((){
-            minPriceFilter='100000'; maxPriceFilter='200000';
-            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
-          })),
-        ChoiceChip(label:const Text('200k–500k TZS'),
-          selected:minPriceFilter=='200000'&&maxPriceFilter=='500000',
-          onSelected:(_)=>setState((){
-            minPriceFilter='200000'; maxPriceFilter='500000';
-            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
-          })),
-        ChoiceChip(label:const Text('500k–1m TZS'),
-          selected:minPriceFilter=='500000'&&maxPriceFilter=='1000000',
-          onSelected:(_)=>setState((){
-            minPriceFilter='500000'; maxPriceFilter='1000000';
-            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
-          })),
-        ChoiceChip(label:const Text('1m+ TZS'),
-          selected:minPriceFilter=='1000000'&&maxPriceFilter.isEmpty,
-          onSelected:(_)=>setState((){
-            minPriceFilter='1000000'; maxPriceFilter='';
-            _minBudgetController.text=minPriceFilter; _maxBudgetController.clear();
-          })),
-      ],
-    ))),
+    SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        child: TextField(
+          key: const ValueKey('sokolink-budget'),
+          controller: _budgetController,
+          keyboardType: TextInputType.text,
+          onChanged: (value) {
+            final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+            setState(() {
+              minPriceFilter = '';
+              maxPriceFilter = digits;
+            });
+          },
+          decoration: InputDecoration(
+            hintText: tr('Budget in TZS (type an amount)'),
+            prefixIcon: const Icon(Icons.payments_outlined, color: green, size: 19),
+            suffixIcon: PopupMenuButton<String>(
+              tooltip: 'Budget suggestions',
+              icon: const Icon(Icons.arrow_drop_down_circle_outlined, color: green),
+              onSelected: _applyBudgetSuggestion,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'Any budget', child: Text('Any budget')),
+                PopupMenuItem(value: 'Up to 100,000 TZS', child: Text('Up to 100,000 TZS')),
+                PopupMenuItem(value: '100,000–200,000 TZS', child: Text('100,000–200,000 TZS')),
+                PopupMenuItem(value: '200,000–500,000 TZS', child: Text('200,000–500,000 TZS')),
+                PopupMenuItem(value: '500,000–1,000,000 TZS', child: Text('500,000–1,000,000 TZS')),
+                PopupMenuItem(value: 'Over 1,000,000 TZS', child: Text('Over 1,000,000 TZS')),
+              ],
+            ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide.none,
+            ),
+          ),
+        ),
+      ),
+    ),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:Autocomplete<String>(
         optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
