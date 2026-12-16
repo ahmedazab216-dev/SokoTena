@@ -2638,8 +2638,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         locationFilter = '';
         minPriceFilter = '';
         maxPriceFilter = '';
-        _minBudgetController.clear();
-        _maxBudgetController.clear();
+        _budgetController.clear();
         final parsedCategory = (data['category'] ?? '').toString();
         if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
           category = cats.indexOf(parsedCategory);
