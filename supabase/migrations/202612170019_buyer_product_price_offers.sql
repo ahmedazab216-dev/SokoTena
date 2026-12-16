@@ -86,7 +86,9 @@ create policy "Buyers withdraw their pending price offers"
   );
 
 revoke all on public.buyer_product_offers from anon, authenticated;
-grant select, insert, update on public.buyer_product_offers to authenticated;
+grant select, insert on public.buyer_product_offers to authenticated;
+grant update (status, seller_response, updated_at)
+  on public.buyer_product_offers to authenticated;
 
 comment on table public.buyer_product_offers is
   'Buyer-to-seller price negotiation. Separate from seller-created promotional offers in product_offers.';
