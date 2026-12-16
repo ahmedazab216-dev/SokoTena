@@ -1,45 +1,63 @@
 # SokoLink marketplace expansion — implementation plan
 
-This plan tracks the approved marketplace improvements for Tanzania. It describes implementation status, not a production release or a claim that every feature has passed real-device testing.
+This plan tracks approved improvements for a Tanzania-first C2C marketplace. Status means merged source code or documented scope, not a claim of production readiness or successful Android-device validation.
 
 ## Implemented in `main`
 
-1. **Condition grading:** listing creation offers New, Like new, Excellent, Good, Fair, and Needs repair. Category-specific inspection prompts are localized, and seller-selected checks are disclosed as seller-reported, not independently verified (PR #73).
-2. **Seller trust profile:** public seller name/business details, seller ratings, rating count, and staff-awarded verified badge are displayed. Account age, completed-order totals on public profiles, and response metrics remain pending a reviewed privacy-safe data contract.
-3. **Social sharing and QR:** product sharing uses the native share sheet, app deep link, and product photo when available. Listing QR codes encode the app deep link and clearly disclose that it is not a public web page (PR #73; localization in PR #74/#75). A verified public web fallback and branded share image remain pending.
-4. **Saved searches and alerts:** saved-search UI, save action, and existing database matching/notification foundations are present. Explicit new-match and price-drop preferences remain pending confirmation of the deployed schema and notification contract.
-5. **Unanswered chat center:** seller inbox groups conversations and provides All / Needs my reply / Waiting for buyer filters based on the latest message. It does not claim read receipts or unread state (PR #73; localization in PR #74).
-6. **Visual search:** app-side photo selection, consent, validation and authenticated visual-search parsing are in `main` (PR #73). The `sokolink-marketplace-ai` Edge Function was separately deployed to production as version 3 with `verify_jwt=true`; signed-in end-to-end behavior and real-device photo selection still require final validation.
-7. **Delivery evidence:** no carrier integration or proof-of-delivery workflow is active. A future optional buyer/seller-agreed delivery record must not imply SokoLink operates or guarantees delivery.
-8. **Same-seller bundle discounts:** tracked in [issue #70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Discounts must be calculated and persisted in a trusted server-side checkout RPC; client totals must never be trusted.
-9. **Seller analytics:** dashboard shows recorded views, received messages, active listings, completed item quantities, featured-listing views and top listings. Paid promotion ROI is not available until payment/ad-spend tracking is implemented.
+1. **Condition grading:** category-specific seller inspection prompts, with seller-reported/not independently verified disclosure (PR #73).
+2. **Seller trust context:** seller profile, ratings and staff-awarded verification badge. Shop-profile creation month/year is shown as shop tenure, not account age. Public completed-order totals and response metrics remain gated on a privacy-safe data contract (PR #77).
+3. **Sharing and QR:** native share, app deep link and QR code; there is no verified public web listing route/domain yet (PR #73–75).
+4. **Saved searches:** existing saved-search and matching-notification foundation. Explicit price-drop preferences and price history remain pending reviewed database work.
+5. **Seller inbox:** All / Needs my reply / Waiting for buyer filters (PR #73–74).
+6. **Visual search:** app-side image picker/consent and parsing handler; production `sokolink-marketplace-ai` Edge Function v3 is deployed with JWT verification. Signed-in end-to-end and device tests remain pending.
+7. **Seller analytics:** recorded views, received messages and top listings; no unsupported paid-ad ROI claim.
+8. **Seller account and buyer protection actions:** order records, receipt confirmation and issue reporting foundations (PR #67); not a wallet, escrow or payment guarantee.
+9. **Recently viewed:** surfaced in Saved tab using device-local history (PR #81).
+10. **Listing comparison:** compare two or three listings using existing seller-supplied facts; condition/authenticity are not independently verified (PR #82).
+11. **AI marketplace tools:** AI-assisted listing, smart search/price guidance and scam warnings (PR #71).
+12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).
 
-10. **Global marketplace benchmark:** reviewed Amazon, eBay, Etsy, Vinted and Jiji Tanzania; findings and Tanzania-fit priorities are recorded in [GLOBAL_MARKETPLACE_BENCHMARK_2026-12-16.md](GLOBAL_MARKETPLACE_BENCHMARK_2026-12-16.md). Recently viewed history was already stored locally; PR in progress surfaces it in the Saved tab.
-11. **Cloud watchlist and price-drop alerts:** not yet implemented. Current saved products are device-local; cloud saved-products, seller follows, alert preferences and price history are tracked in [issue #80](https://github.com/ahmedazab216-dev/SokoTena/issues/80).
+## Approved expansion backlog
 
-## Remaining delivery sequence
+### Discovery and retention
+- **Cloud watchlist, seller follows and opt-in price-drop alerts:** issue [#80](https://github.com/ahmedazab216-dev/SokoTena/issues/80). Requires owner-only RLS, seller self-follow prevention, append-only price history, genuine price-change detection, opt-in and deduplicated notifications.
+- **Public web fallback and branded share image:** wait until a real public listing URL/domain and hosting route exist.
+- **Saved-search alert controls:** distinguish new-match alerts from real price decreases; never alert on initial listing or unchanged price.
 
-### Low-risk app and presentation work
-- Complete the public web fallback and branded share image only after a real public listing URL/domain and hosting route are established.
-- Continue language review for English, Kiswahili, French and Arabic/RTL.
-- Keep QR scanning, native sharing, visual-search photo picker, and listing media upload on the consolidated real-device validation checklist.
+### Revenue and merchant growth
+- **Wanted Marketplace:** issue [#83](https://github.com/ahmedazab216-dev/SokoTena/issues/83). Buyers post what they need and a TZS budget; eligible sellers submit offers. Buyer posting stays free. Test seller lead credits/subscription only after qualified-lead measurement.
+- **SokoLink Business:** issue [#84](https://github.com/ahmedazab216-dev/SokoTena/issues/84). Seller workspace, inventory, leads, bulk listing and analytics. Proposed 5,000 / 15,000 / 35,000 TZS monthly tiers are hypotheses only, not live prices or active charges. Keep first five listings free.
+- **Local Services:** issue [#85](https://github.com/ahmedazab216-dev/SokoTena/issues/85). Repair, installation, cleaning and transport provider listings, quotes and service-area discovery.
+- **Trade-In:** issue [#86](https://github.com/ahmedazab216-dev/SokoTena/issues/86). Buyer describes an old device and merchants make transparent upgrade offers; indicative AI estimates must not be presented as guaranteed valuations.
+- **Price Radar:** issue [#87](https://github.com/ahmedazab216-dev/SokoTena/issues/87). Show asking-price ranges only with adequate timestamped samples, location and sample size; never call asking prices confirmed sold prices.
+- **Local business advertising:** issue [#88](https://github.com/ahmedazab216-dev/SokoTena/issues/88). Clearly labelled sponsored placements, moderation, frequency caps and privacy-safe aggregate reporting.
+- **Same-seller bundle discounts:** issue [#70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Trusted checkout RPC must calculate and persist discounts server-side under locks; never trust client totals.
 
-### Data-backed trust and discovery
-- Add public seller account age and completed-order metrics only through a reviewed privacy-safe database contract.
-- Confirm deployed saved-search schema before adding alert preferences for new matches and price drops.
-- Validate visual search end-to-end with an authenticated account; the production Edge Function is deployed but has not yet been verified with a real user JWT in this workflow.
+## Implementation order
 
-### Transaction and delivery workflows
-- Secure same-seller bundle discounts (issue #70) with server-side calculation, row locking, idempotency and SQL tests.
-- Design optional delivery evidence timeline for buyer/seller-arranged delivery, with reviewed schema/storage policies and clear non-courier disclaimers.
+1. Complete app-only seller workflows and bulk-listing UX without charging or claiming unbuilt billing.
+2. Build Wanted Marketplace data contract and UI together, with moderation, ownership RLS, offer lifecycle and anti-spam controls.
+3. Add Local Services and Trade-In only after clear separation from used-goods checkout and privacy controls.
+4. Build Price Radar only after reliable data volume and transparent sample thresholds are available.
+5. Add monetization after provider-backed billing, reconciliation, receipts, refunds/disputes policy and server-side entitlements are ready.
+6. Return to cloud watchlist, seller follows, price-drop alerts and secure bundle discounts when migration tooling and a safe test/rollback plan are available.
 
-## Safety and release constraints
+## Monetization principles
 
-- No cash on delivery, SMS/Twilio authentication, wallet, escrow, or SokoLink-held funds.
+- Keep buyer browsing and Wanted request creation free to encourage liquidity.
+- Preserve the first five free product listings.
+- Prioritize seller subscriptions, qualified lead credits and clearly labelled sponsored placements as revenue hypotheses.
+- Validate willingness to pay with Tanzanian sellers before publishing or charging the proposed plan prices.
+- Never charge for an unqualified or fabricated lead; measure delivery, buyer response and seller outcomes.
+- Do not claim completed sales unless a reliable confirmation source exists.
+
+## Safety, database and release constraints
+
+- No COD, SMS/Twilio authentication, wallet, escrow, or SokoLink-held customer funds.
 - No automatic payment confirmation without an authorized provider integration.
-- Delivery remains buyer/seller arranged unless a real courier integration is later approved.
+- Delivery remains buyer/seller arranged unless a real courier integration is approved.
 - Never label a seller verified unless staff completed the verification process.
-- Never expose buyer/viewer identities in analytics.
-- No live Supabase migration or schema change is included. Production DB changes require separate review and explicit approval; do not assume a staging environment exists.
-- No APK/AAB build or release is included.
-- Android real-device checks remain pending until the consolidated final review; CI success is not a substitute for device validation.
+- Never expose buyer identities, private phone numbers or precise addresses in analytics or public profiles.
+- No live Supabase migration, schema change or production data change is included. Review migrations, RLS, SQL tests and rollback strategy first; separate explicit approval is required before applying to production.
+- No APK/AAB build or release is included. These require separate explicit approval.
+- Android device checks, live email delivery, visual-search JWT end-to-end, media upload and QR/native sharing checks remain on the consolidated final validation list. CI success is not a substitute for device validation.
