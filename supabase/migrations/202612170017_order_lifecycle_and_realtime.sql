@@ -9,6 +9,17 @@ alter table public.order_items
 create index if not exists order_items_order_seller_fulfillment_idx
   on public.order_items(order_id, seller_id, fulfillment_status);
 
+-- Preserve the progress of orders created before this migration.
+update public.order_items oi
+set fulfillment_status = case
+  when o.status in ('confirmed') then 'confirmed'
+  when o.status in ('preparing') then 'preparing'
+  when o.status in ('out_for_delivery','completed') then 'out_for_delivery'
+  else 'pending'
+end
+from public.orders o
+where o.id = oi.order_id;
+
 do $$
 begin
   if not exists (
