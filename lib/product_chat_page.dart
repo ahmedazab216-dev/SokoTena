@@ -214,7 +214,7 @@ Future<void> _suggestReply() async {
           Expanded(child: TextField(controller: _message, minLines: 1, maxLines: 4, onChanged: (_) { if (_blockedReason != null) setState(() => _blockedReason = null); },
             decoration: const InputDecoration(hintText: 'Message (no phone, email or links)'))),
           IconButton(
-            tooltip: 'Suggest an AI reply',
+            tooltip: 'Suggest a seller reply or buyer question',
             onPressed: _busy || _suggesting || _partnerId == null ? null : _suggestReply,
             icon: _suggesting ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
               : const Icon(Icons.auto_awesome, color: Color(0xFF1EB53A)),
