@@ -2400,7 +2400,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
-      IconButton(tooltip:'Understand this search with AI',onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
+      IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
@@ -4713,7 +4713,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         OutlinedButton.icon(
           onPressed:publishing || photos.isEmpty ? null : generateAiListingDraft,
           icon:const Icon(Icons.auto_awesome_rounded),
-          label:const Text('Create listing with AI from photos'),
+          label:Text(tr('Create listing with AI from photos')),
         ),
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
@@ -4728,7 +4728,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             if(suggestion!=null&&ctx.mounted)setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));
           },
           icon:const Icon(Icons.insights_outlined,size:17),
-          label:const Text('Suggest a fair local price'),
+          label:Text(tr('Suggest a fair local price')),
         )),
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
