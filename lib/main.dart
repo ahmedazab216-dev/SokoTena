@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:cross_file/cross_file.dart';
 import 'order_chat_page.dart';
@@ -5376,6 +5377,79 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     }
   }
 
+  static const _tanzaniaRegions = <String>[
+    'Arusha','Dar es Salaam','Dodoma','Geita','Iringa','Kagera','Katavi',
+    'Kigoma','Kilimanjaro','Lindi','Manyara','Mara','Mbeya','Morogoro',
+    'Mtwara','Mwanza','Njombe','Pemba North','Pemba South','Pwani',
+    'Rukwa','Ruvuma','Shinyanga','Simiyu','Singida','Songwe','Tabora',
+    'Tanga','Zanzibar North','Zanzibar South','Zanzibar West',
+  ];
+
+  static const _areasByRegion = <String, List<String>>{
+    'Dar es Salaam':['Ilala','Kinondoni','Temeke','Ubungo','Kigamboni','Kariakoo','Posta','Sinza','Mbezi','Mikocheni','Masaki','Oysterbay','Kinyerezi','Gongolamboto','Ukonga','Pugu','Tabata','Kimara','Tegeta','Mbagala'],
+    'Arusha':['Arusha City','Meru','Karatu','Longido','Monduli','Ngorongoro'],
+    'Dodoma':['Dodoma City','Bahi','Chamwino','Chemba','Kondoa','Kongwa','Mpwapwa'],
+    'Mwanza':['Nyamagana','Ilemela','Sengerema','Magu','Misungwi','Ukerewe','Kwimba'],
+    'Morogoro':['Morogoro Municipal','Kilosa','Mvomero','Ulanga','Kilombero','Gairo'],
+    'Mbeya':['Mbeya City','Rungwe','Kyela','Mbozi','Chunya','Ileje','Mbarali'],
+    'Tanga':['Tanga City','Muheza','Pangani','Korogwe','Lushoto','Handeni'],
+    'Kilimanjaro':['Moshi Municipal','Moshi District','Hai','Rombo','Same','Mwanga','Siha'],
+    'Zanzibar North':['Kaskazini A','Kaskazini B'],
+    'Zanzibar South':['Kati','Kusini'],
+    'Zanzibar West':['Mjini','Magharibi A','Magharibi B'],
+  };
+
+  Widget _locationAutocomplete({
+    required String label,
+    required TextEditingController value,
+    required List<String> options,
+    required IconData icon,
+  }) => Autocomplete<String>(
+    initialValue: TextEditingValue(text: value.text),
+    optionsBuilder: (text) {
+      final query = text.text.trim().toLowerCase();
+      if (query.isEmpty) return options.take(8);
+      return options.where((item) => item.toLowerCase().contains(query)).take(12);
+    },
+    onSelected: (selection) {
+      value.text = selection;
+      setState(() {});
+    },
+    fieldViewBuilder: (context, controller, focusNode, onEditingComplete) =>
+      TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          helperText: 'Choose a suggested Tanzania location.',
+        ),
+        onEditingComplete: onEditingComplete,
+      ),
+  );
+
+  Future<void> _openGoogleMaps() async {
+    final parts = [_area.text.trim(), _city.text.trim(), 'Tanzania']
+      .where((part) => part.isNotEmpty).toList();
+    if (parts.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a region and enter an area first.')),
+      );
+      return;
+    }
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': parts.join(', '),
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Maps could not be opened on this device.')),
+      );
+    }
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     final user = Supabase.instance.client.auth.currentUser;
@@ -5444,9 +5518,29 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               const SizedBox(height: 10),
               const ListTile(leading:Icon(Icons.flag_rounded,color:green),title:Text('Country'),subtitle:Text('Tanzania only • TZS')),
               const SizedBox(height: 10),
-              TextFormField(controller:_city,decoration:const InputDecoration(labelText:'City / region')),
+              _locationAutocomplete(
+                label: 'Region',
+                value: _city,
+                options: _tanzaniaRegions,
+                icon: Icons.map_outlined,
+              ),
               const SizedBox(height: 10),
-              TextFormField(controller:_area,decoration:const InputDecoration(labelText:'Area / neighbourhood (e.g. Kinyerezi)')),
+              _locationAutocomplete(
+                label: 'City / district / neighbourhood',
+                value: _area,
+                options: (_areasByRegion[_city.text] ?? _areasByRegion.values.expand((v) => v).toSet().toList()),
+                icon: Icons.location_city_outlined,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _openGoogleMaps,
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Open this location in Google Maps'),
+              ),
+              const Text(
+                'Select the suggested region and area, then verify the place in Google Maps. Your public seller profile shows the area, not a private home address.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
               const SizedBox(height: 12),
               SwitchListTile(value:_public,onChanged:(v)=>setState(()=>_public=v),title:const Text('Show my seller profile publicly'),subtitle:const Text('When off, only you can see and edit this profile.')),
               const Divider(),
