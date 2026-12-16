@@ -90,8 +90,11 @@ begin
     raise exception 'This order can no longer be cancelled in the app. Contact SokoLink support for help';
   end if;
 
-  if v_payment_status not in ('pending', 'failed') then
-    raise exception 'Payment is already submitted or verified. Contact SokoLink support before cancelling; cancellation does not issue a refund';
+  -- Fail closed for NULL or unknown payment states. SQL NOT IN alone
+  -- evaluates to NULL for a NULL value and would otherwise skip this guard.
+  if v_payment_status is null
+     or v_payment_status not in ('pending', 'failed') then
+    raise exception 'Payment state is missing, already submitted, or verified. Contact SokoLink support before cancelling; cancellation does not issue a refund';
   end if;
 
   update public.orders
