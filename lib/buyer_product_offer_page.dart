@@ -118,8 +118,10 @@ class _BuyerProductOfferPageState extends State<BuyerProductOfferPage> {
 
   Future<void> _withdraw(Map<String, dynamic> offer) async {
     try {
-      await _db.from('buyer_product_offers').delete()
-          .eq('id', offer['id']).eq('status', 'pending');
+      await _db.from('buyer_product_offers').update({
+        'status': 'withdrawn',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', offer['id']).eq('status', 'pending');
       await _load();
       if (mounted) _notice('Pending offer withdrawn.');
     } catch (e) {
