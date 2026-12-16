@@ -81,6 +81,8 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings':'Matangazo bora','Listing-level activity will appear here when customers view or message about your products.':'Shughuli za tangazo zitaonekana hapa wateja wanapotazama au kutuma ujumbe.',
         'views':'mionekano','buyer messages':'ujumbe wa wanunuzi',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Matangazo bora hupangwa kwa idadi ya mionekano iliyorekodiwa. Idadi ya ujumbe inajumuisha ujumbe uliopokelewa na muuzaji huyu; utambulisho wa wanunuzi hauonyeshwi.',
+        'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Utendaji wa matangazo yaliyoangaziwa huhesabu mionekano wakati tangazo likiwa مفعلة. Hesabu za malipo na عائد الإنفاق ستضاف عند تفعيل تتبع الترويج المدفوع.',
+        'Sign in to view seller analytics.':'Ingia ili kuona takwimu za muuzaji.',
       },
       'fr': {
         'Seller performance':'Performances du vendeur','Your shop at a glance':'Aperçu de votre boutique',
@@ -89,6 +91,8 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings':'Meilleures annonces','Listing-level activity will appear here when customers view or message about your products.':'L’activité des annonces apparaîtra ici lorsque les clients consulteront vos produits ou vous écriront.',
         'views':'vues','buyer messages':'messages d’acheteurs',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'Les annonces sont classées selon les vues enregistrées. Les messages comptabilisés sont ceux reçus par ce vendeur ; aucune identité d’acheteur n’est affichée.',
+        'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'Les performances des annonces mises en avant comptent les vues pendant leur période active. Les calculs de paiement et de retour sur dépenses seront ajoutés lorsque le suivi de promotion payante sera activé.',
+        'Sign in to view seller analytics.':'Connectez-vous pour consulter les statistiques du vendeur.',
       },
       'ar': {
         'Seller performance':'أداء البائع','Your shop at a glance':'نظرة عامة على متجرك',
@@ -97,6 +101,8 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         'Top listings':'أفضل الإعلانات','Listing-level activity will appear here when customers view or message about your products.':'سيظهر نشاط الإعلانات هنا عندما يشاهد العملاء منتجاتك أو يرسلون رسائل بشأنها.',
         'views':'مشاهدة','buyer messages':'رسائل المشترين',
         'Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.':'تُرتب الإعلانات حسب المشاهدات المسجلة. تشمل أعداد الرسائل ما استلمه هذا البائع دون إظهار هويات المشترين.',
+        'Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.':'يُحتسب أداء الإعلانات المميزة من المشاهدات خلال فترة التمييز. ستُضاف حسابات المدفوعات والعائد على الإنفاق عند تفعيل تتبع الترويج المدفوع.',
+        'Sign in to view seller analytics.':'سجّل الدخول لعرض إحصاءات البائع.',
       },
     };
     return translations[widget.languageCode.toLowerCase()]?[key] ?? key;
@@ -106,7 +112,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   Future<void> _load() async {
     try {
       final user = _db.auth.currentUser;
-      if (user == null) throw StateError('Sign in to view seller analytics.');
+      if (user == null) throw StateError(_t('Sign in to view seller analytics.'));
       final products = await _db.from('products').select('id,name,is_active,featured_until').eq('seller_id', user.id);
       final productRows = List<Map<String,dynamic>>.from(products);
       final ids = productRows.map((p) => p['id'].toString()).toSet();
@@ -196,7 +202,7 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
           subtitle: Text('${_t('Views received by featured listings')}: $_featuredViews'),
         )),
         const SizedBox(height: 8),
-        const Text('Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+        Text(_t('Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.'), style: const TextStyle(color: Colors.black54, fontSize: 12)),
         const SizedBox(height: 18),
         Text(_t('Top listings'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
