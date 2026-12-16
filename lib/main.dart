@@ -625,43 +625,54 @@ class SokoCoinIntroPainter extends CustomPainter {
       Paint()..color = Colors.white54,
     );
 
+    // The coin visibly exits the phone, strikes all four screen corners,
+    // then accelerates toward the viewer for the final glass-impact effect.
+    final corners = <Offset>[
+      Offset(w * .50, h * .73), // emerge from the phone screen
+      Offset(w * .40, h * .62), // top-left
+      Offset(w * .60, h * .62), // top-right
+      Offset(w * .60, h * .84), // bottom-right
+      Offset(w * .40, h * .84), // bottom-left
+      Offset(w * .50, h * .73), // rebound from the phone
+      Offset(w * .50, h * .43), // fly toward the viewer
+    ];
     double x;
     double y;
     double angle;
     double radius;
-    if (progress < .34) {
-      final p = progress / .34;
-      x = w * (.5 + .30 * p);
-      y = h * (.68 - .43 * math.sin(math.pi * p * .82));
-      angle = p * math.pi * 5.2;
-      radius = 21 + 6 * p;
-    } else if (progress < .60) {
-      final p = (progress - .34) / .26;
-      x = w * (.80 - .22 * p);
-      y = h * (.26 + .53 * p * p);
-      angle = math.pi * 5.2 + p * math.pi * 3.0;
-      radius = 27 + 5 * p;
-    } else if (progress < .69) {
-      final p = (progress - .60) / .09;
-      x = w * .58;
-      y = groundY - h * .075 * math.sin(math.pi * p);
-      angle = math.pi * 8.2 + p * math.pi * 2.2;
-      radius = 31 - 2 * p;
-    } else if (progress < .80) {
-      final p = (progress - .69) / .11;
-      x = w * (.58 - .09 * p);
-      y = groundY - 7;
-      angle = math.pi * 10.4 + p * math.pi * 5.0;
-      radius = 29;
+    if (progress < .78) {
+      final travel = (progress / .78 * (corners.length - 1))
+          .clamp(0.0, (corners.length - 1).toDouble());
+      final segment = math.min(travel.floor(), corners.length - 2);
+      final local = travel - segment;
+      final eased = 1 - math.pow(1 - local, 2).toDouble();
+      final point = Offset.lerp(corners[segment], corners[segment + 1], eased)!;
+      x = point.dx;
+      y = point.dy;
+      angle = progress * math.pi * 30;
+      radius = 22 + 7 * (progress / .78);
+      // A brief gold pulse at each corner makes the four impacts readable.
+      if (local > .82 && segment >= 1 && segment <= 4) {
+        final hit = ((local - .82) / .18).clamp(0.0, 1.0).toDouble();
+        canvas.drawCircle(
+          corners[segment + 1],
+          12 + 28 * hit,
+          Paint()
+            ..color = const Color(0xFFFFE36B).withOpacity(.50 * (1 - hit))
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.5 * (1 - hit) + .5,
+        );
+      }
     } else {
-      final p = ((progress - .80) / .20).clamp(0.0, 1.0).toDouble();
-      x = w * (.49 + .01 * p);
-      y = groundY - h * (.05 + .30 * p);
-      angle = math.pi * 15.4 + p * math.pi * 1.2;
-      radius = 29 + math.max(w, h) * .31 * p * p;
+      final p = ((progress - .78) / .22).clamp(0.0, 1.0).toDouble();
+      final eased = p * p;
+      x = w * (.50 + .025 * p);
+      y = h * (.43 - .035 * p);
+      angle = math.pi * 30 + p * math.pi * 2.5;
+      radius = 29 + math.max(w, h) * .52 * eased;
     }
 
-    final zoomStarted = progress >= .80;
+    final zoomStarted = progress >= .78;
     _drawCoin(canvas, Offset(x, y), radius, angle, zoom: zoomStarted);
     if (progress > .91) {
       final impact = ((progress - .91) / .09).clamp(0.0, 1.0).toDouble();
