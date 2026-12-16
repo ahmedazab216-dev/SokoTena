@@ -130,10 +130,11 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
       var messages = <Map<String,dynamic>>[];
       var completedItems = <Map<String,dynamic>>[];
       if (ids.isNotEmpty) {
-        views = List<Map<String,dynamic>>.from(await _db.from('product_views').select('id,product_id,created_at').eq('seller_id', user.id));
+        views = List<Map<String,dynamic>>.from(await _db.from('product_views').select('id,product_id,viewed_at').eq('seller_id', user.id));
         messages = List<Map<String,dynamic>>.from(await _db.from('product_chat_messages').select('id,product_id,created_at').eq('recipient_id', user.id));
         completedItems = List<Map<String,dynamic>>.from(await _db.from('order_items').select('id,quantity,product_id,orders!inner(status)').eq('seller_id', user.id).eq('orders.status','completed'));
       }
+      views = views.map((row) => {...row, 'created_at': row['viewed_at']}).toList();
       final cutoff = _rangeDays == 0 ? null : now.subtract(Duration(days: _rangeDays));\n      bool isInSelectedRange(Map<String, dynamic> row) {\n        if (cutoff == null) return true;\n        final createdAt = DateTime.tryParse((row['created_at'] ?? '').toString());\n        return createdAt != null && !createdAt.isBefore(cutoff);\n      }\n      final filteredViews = views.where(isInSelectedRange).toList();\n      final filteredMessages = messages.where(isInSelectedRange).toList();\n      final performanceByProduct = <String, Map<String, dynamic>>{
         for (final product in productRows)
           product['id'].toString(): {
