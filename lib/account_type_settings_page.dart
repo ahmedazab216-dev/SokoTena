@@ -51,11 +51,17 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
     if (selected == null || _saving) return;
     setState(() => _saving = true);
     try {
-      final saved = await Supabase.instance.client.rpc(
-        'set_my_account_type',
-        params: {'p_account_type': selected.storageValue},
-      );
-      if (saved != selected.storageValue) throw StateError('The account type was not saved.');
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to manage your account type.');
+      final saved = await Supabase.instance.client
+          .from('profiles')
+          .update({'account_type': selected.storageValue})
+          .eq('id', user.id)
+          .select('account_type')
+          .maybeSingle();
+      if (saved == null || saved['account_type'] != selected.storageValue) {
+        throw StateError('The account type was not saved.');
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(_copy('Account type saved.', 'Aina ya akaunti imehifadhiwa.', 'Type de compte enregistré.', 'تم حفظ نوع الحساب.')),
