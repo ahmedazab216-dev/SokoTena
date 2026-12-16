@@ -61,7 +61,7 @@ Future<int?> showSmartPriceSuggestion(
     final low = ((prices.first / 1000).floor() * 1000);
     final high = ((prices.last / 1000).ceil() * 1000);
 
-    return showDialog<int>(
+    return await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Row(children: [
