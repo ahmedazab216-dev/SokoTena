@@ -13,7 +13,7 @@ This plan covers the ten approved marketplace improvements for Tanzania. Work is
 7. **Delivery evidence:** checkout already distinguishes buyer pickup from delivery-address selection, but there is no carrier integration or proof-of-delivery workflow. Add an optional buyer/seller-agreed delivery record and evidence timeline; do not imply SokoLink operates or guarantees delivery.
 8. **Same-seller bundle discounts:** tracked in [issue #70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Must calculate and persist discounts in a trusted server-side checkout RPC; never trust client totals.
 9. **Listing QR codes:** not implemented. Add a QR code that resolves to a shareable listing link, with a print/share action.
-10. **Seller analytics:** a dashboard already shows views, messages, active listings, sold item count, and featured-listing views. Next improvement: top listings, saved/favourite counts, and date ranges only where reliable source data exists.
+10. **Seller analytics:** a dashboard already shows views, messages, active listings, sold item count, and featured-listing views. PR #73 adds a top-listings view ranked by recorded views and received messages. Saved/favourite counts and date ranges remain dependent on reliable source data.
 
 ## Delivery sequence
 
