@@ -1637,6 +1637,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Cancel": {'ar': "إلغاء", 'sw': "Ghairi", 'fr': "Annuler"},
       "Send": {'ar': "إرسال", 'sw': "Tuma", 'fr': "Envoyer"},
       "Rate this seller after purchase": {'ar': "قيّم هذا البائع بعد الشراء", 'sw': "Mpe muuzaji alama baada ya kununua", 'fr': "Évaluer ce vendeur après l’achat"},
+      "Shop profile since": {'ar': "تاريخ إنشاء ملف المتجر", 'sw': "Wasifu wa duka tangu", 'fr': "Profil de la boutique depuis"},
       "Chat with seller": {'ar': "محادثة البائع", 'sw': "Zungumza na muuzaji", 'fr': "Discuter avec le vendeur"},
       "Add to cart": {'ar': "أضف إلى السلة", 'sw': "Ongeza kwenye kikapu", 'fr': "Ajouter au panier"},
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
@@ -2603,6 +2604,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     },
   );
 
+  String _formatSellerShopMonth(dynamic raw) {
+    final date = DateTime.tryParse((raw ?? '').toString())?.toLocal();
+    if (date == null) return '';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${months[date.month - 1]} ${date.year}';
+  }
+
   Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
     future: () async {
       if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
@@ -2610,7 +2618,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (product == null) return null;
       final sellerId = product['seller_id'];
       final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
-      final business = await Supabase.instance.client.from('seller_business_profiles').select('business_name,business_category,city,area,avatar_icon').eq('id',sellerId).maybeSingle();
+      final business = await Supabase.instance.client.from('seller_business_profiles').select('business_name,business_category,city,area,avatar_icon,created_at').eq('id',sellerId).maybeSingle();
       final contacts = await Supabase.instance.client.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id',sellerId).maybeSingle();
       final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
       final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
@@ -2621,6 +2629,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'business_category': business == null ? null : business['business_category'],
         'business_area': [business == null ? null : business['area'], business == null ? null : business['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
         'business_icon': business == null ? null : business['avatar_icon'],
+        'shop_profile_created_at': business == null ? null : business['created_at'],
         'phone': contacts == null ? null : contacts['phone'],
         'whatsapp': contacts == null ? null : contacts['whatsapp'],
         'average_stars': rating == null ? null : rating['average_stars'],
@@ -2650,6 +2659,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_category'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
         if ((rating?['business_area'] ?? '').toString().isNotEmpty)
           Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_area'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['shop_profile_created_at'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('${tr('Shop profile since')}: ${_formatSellerShopMonth(rating?['shop_profile_created_at'])}',style:const TextStyle(fontSize:12,color:Colors.black54))),
         if ((rating?['phone'] ?? '').toString().isNotEmpty)
           Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('Phone: ${rating?['phone']}',style:const TextStyle(fontSize:12))),
         if ((rating?['whatsapp'] ?? '').toString().isNotEmpty)
