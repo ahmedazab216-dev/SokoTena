@@ -11,6 +11,7 @@ class SellerInboxPage extends StatefulWidget {
 class _SellerInboxPageState extends State<SellerInboxPage> {
   final _db = Supabase.instance.client;
   String? _error;
+  String _filter = 'all';
 
   @override
   Widget build(BuildContext context) {
@@ -33,34 +34,79 @@ class _SellerInboxPageState extends State<SellerInboxPage> {
             final key = '${row['product_id']}:$other';
             latestByThread.putIfAbsent(key, () => row);
           }
-          if (latestByThread.isEmpty) {
-            return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('No messages yet. When a buyer contacts you about a listing, the conversation will appear here.')));
-          }
           final rows = latestByThread.values.toList()
             ..sort((a, b) => b['created_at'].toString().compareTo(a['created_at'].toString()));
-          return ListView.separated(
-            itemCount: rows.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final row = rows[index];
-              final sender = row['sender_id'].toString();
-              final other = sender == user.id ? row['recipient_id'].toString() : sender;
-              final productId = row['product_id'].toString();
-              final preview = row['message_text']?.toString() ?? '';
-              return ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.chat_bubble_outline)),
-                title: Text('Product chat • ${productId.length > 8 ? productId.substring(0, 8) : productId}'),
-                subtitle: Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => ProductChatPage(
-                    productId: productId,
-                    productName: 'Product conversation',
-                    conversationPartnerId: other,
-                  ),
-                )),
-              );
-            },
+          final filteredRows = rows.where((row) {
+            final lastMessageFromSeller = row['sender_id'].toString() == user.id;
+            if (_filter == 'needs_reply') return !lastMessageFromSeller;
+            if (_filter == 'waiting_buyer') return lastMessageFromSeller;
+            return true;
+          }).toList();
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(label: const Text('All'), selected: _filter == 'all',
+                      onSelected: (_) => setState(() => _filter = 'all')),
+                    ChoiceChip(label: const Text('Needs my reply'), selected: _filter == 'needs_reply',
+                      onSelected: (_) => setState(() => _filter = 'needs_reply')),
+                    ChoiceChip(label: const Text('Waiting for buyer'), selected: _filter == 'waiting_buyer',
+                      onSelected: (_) => setState(() => _filter = 'waiting_buyer')),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: filteredRows.isEmpty
+                  ? Center(child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(rows.isEmpty
+                        ? 'No messages yet. When a buyer contacts you about a listing, the conversation will appear here.'
+                        : _filter == 'needs_reply'
+                          ? 'No conversations currently need your reply.'
+                          : _filter == 'waiting_buyer'
+                            ? 'No conversations are waiting for a buyer response.'
+                            : 'No conversations match this filter.'),
+                    ))
+                  : ListView.separated(
+                      itemCount: filteredRows.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final row = filteredRows[index];
+                        final sender = row['sender_id'].toString();
+                        final other = sender == user.id ? row['recipient_id'].toString() : sender;
+                        final productId = row['product_id'].toString();
+                        final preview = row['message_text']?.toString() ?? '';
+                        final lastMessageFromSeller = sender == user.id;
+                        return ListTile(
+                          leading: CircleAvatar(child: Icon(lastMessageFromSeller
+                            ? Icons.outgoing_mail : Icons.mark_chat_unread_outlined)),
+                          title: Text('Product chat • ${productId.length > 8 ? productId.substring(0, 8) : productId}'),
+                          subtitle: Text(preview, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          trailing: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(lastMessageFromSeller ? 'Waiting for buyer' : 'Needs reply',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700,
+                                  color: lastMessageFromSeller ? Colors.blueGrey : Colors.deepOrange)),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => ProductChatPage(
+                              productId: productId,
+                              productName: 'Product conversation',
+                              conversationPartnerId: other,
+                            ),
+                          )),
+                        );
+                      },
+                    ),
+              ),
+            ],
           );
         },
       ),
