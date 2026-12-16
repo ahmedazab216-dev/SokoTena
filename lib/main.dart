@@ -34,6 +34,7 @@ import 'order_protection_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
+import 'listing_qr_dialog.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -2725,6 +2726,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onPressed:()=>_shareProduct(p),
           icon:const Icon(Icons.share_outlined),
           label:const Text('Share product • WhatsApp and more'),
+        )),
+      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name),
+          icon:const Icon(Icons.qr_code_2_outlined),
+          label:const Text('Show listing QR code'),
         )),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:TextButton.icon(
