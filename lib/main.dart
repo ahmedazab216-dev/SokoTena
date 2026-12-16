@@ -4327,8 +4327,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                                     const DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
                                                     const DropdownMenuItem(value: 'completed', child: Text('Completed')),
                                                     const DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
-                                                    const DropdownMenuItem(value: 'returned', child: Text('Returned')),
-                                                    const DropdownMenuItem(value: 'refunded', child: Text('Refunded')),
                                                   ],
                                                   onChanged: (value) => setDialog(() => nextStatus = value ?? status),
                                                 ),
