@@ -867,24 +867,34 @@ class NotificationDetailsPage extends StatelessWidget {
 }
 /// Live order status shared by buyer and seller detail views.
 class OrderLiveStatus extends StatelessWidget {
-  const OrderLiveStatus({super.key, required this.orderId, required this.initialStatus});
-  final String? orderId;
-  final String initialStatus;
+  const OrderLiveStatus({super.key, required this.order, required this.language});
+  final Map<String, dynamic> order;
+  final String language;
   @override
   Widget build(BuildContext context) {
-    if (orderId == null || orderId!.isEmpty) return Chip(label: Text(initialStatus.replaceAll('_', ' ').toUpperCase()));
+    final orderId = order['id']?.toString();
+    final initialStatus = (order['status'] ?? 'pending').toString();
+    if (orderId == null || orderId.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Chip(label: Text(initialStatus.replaceAll('_', ' ').toUpperCase())),
+        OrderCancellationActions(order: order, language: language),
+        BuyerConfirmReceiptAction(order: order, language: language),
+      ]);
+    }
     final stream = Supabase.instance.client.from('orders')
-        .stream(primaryKey: ['id']).eq('id', orderId!).limit(1);
+        .stream(primaryKey: ['id']).eq('id', orderId).limit(1);
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: stream,
       builder: (context, snapshot) {
-        final current = snapshot.data?.isNotEmpty == true
-            ? (snapshot.data!.first['status'] ?? initialStatus).toString()
-            : initialStatus;
+        final liveRow = snapshot.data?.isNotEmpty == true ? snapshot.data!.first : <String, dynamic>{};
+        final currentOrder = <String, dynamic>{...order, ...liveRow};
+        final currentStatus = (currentOrder['status'] ?? initialStatus).toString();
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Chip(avatar: const Icon(Icons.sync, size: 16), label: Text(current.replaceAll('_', ' ').toUpperCase())),
+          Chip(avatar: const Icon(Icons.sync, size: 16), label: Text(currentStatus.replaceAll('_', ' ').toUpperCase())),
           if (snapshot.hasError) Text('Live updates unavailable. Reopen or refresh this order.',
             style: Theme.of(context).textTheme.bodySmall),
+          OrderCancellationActions(order: currentOrder, language: language),
+          BuyerConfirmReceiptAction(order: currentOrder, language: language),
         ]);
       },
     );
@@ -900,7 +910,7 @@ class OrderDetailsPage extends StatelessWidget {
     String amount(dynamic v) => formatTzs(v);
     return Scaffold(appBar:AppBar(title:Text(translate('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
-      const SizedBox(height:8),OrderLiveStatus(orderId: order['id']?.toString(), initialStatus: status),
+      const SizedBox(height:8),OrderLiveStatus(order: order, language: language),
       _row(Icons.calendar_today_outlined,translate('Order date'),created?.toString().substring(0,16)??'Not available'),
       _row(Icons.person_outline,translate('Customer'),(order['customer_name']??'Not available').toString()),
       _row(Icons.phone_outlined,translate('Contact'),(order['customer_phone']??'Not available').toString()),
@@ -922,8 +932,6 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
-      OrderCancellationActions(order: order, language: language),
-      BuyerConfirmReceiptAction(order: order, language: language),
       OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
