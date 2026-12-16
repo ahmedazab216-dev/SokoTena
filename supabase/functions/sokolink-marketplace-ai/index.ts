@@ -117,23 +117,51 @@ Rules: describe only visible product characteristics; do not infer condition, fu
     return respond({ error: "Unsupported AI task." }, 400);
   }
 
+  const model = (Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna").trim() || "gpt-6-luna";
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { Authorization: `Bearer ${providerKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6.3-astra",
+        model,
         instructions,
         input,
         max_output_tokens: mode === "listing_draft" ? 500 : 300,
         text: { format: { type: "json_object" } },
         store: false,
       }),
+      signal: AbortSignal.timeout(25_000),
     });
-    const result = await response.json() as Json;
+    const raw = await response.text();
+    let result: Json = {};
+    try {
+      const decoded = JSON.parse(raw);
+      if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) result = decoded as Json;
+    } catch {
+      // Keep the raw provider body out of client responses; log only a short diagnostic below.
+    }
+
     if (!response.ok) {
-      console.error("Marketplace AI provider error", response.status, (result.error as Json | undefined)?.type ?? "unknown");
-      return respond({ error: "AI assistance is temporarily unavailable. Please try again." }, 502);
+      const providerError = result.error && typeof result.error === "object" ? result.error as Json : {};
+      const providerCode = String(providerError.code ?? providerError.type ?? "unknown").slice(0, 100);
+      const providerMessage = String(providerError.message ?? "").replace(/\s+/g, " ").slice(0, 240);
+      console.error("Marketplace AI upstream rejected request", {
+        status: response.status,
+        model,
+        code: providerCode,
+        message: providerMessage,
+      });
+      if (response.status === 401 || response.status === 403) {
+        return respond({ error: "The AI service credentials or model access need attention. Please contact SokoLink support." }, 503);
+      }
+      if (response.status === 429 || response.status === 503 || response.status === 504) {
+        return respond({ error: "The AI service is busy or temporarily rate-limited. Please try again shortly." }, 503);
+      }
+      return respond({ error: "The AI service could not process this request. Please try again or use regular search." }, 502);
+    }
+    if (!raw.trim() || Object.keys(result).length === 0) {
+      console.error("Marketplace AI returned a non-JSON response", { status: response.status, model, contentType: response.headers.get("content-type") });
+      return respond({ error: "The AI service returned an unreadable response. Please try again." }, 502);
     }
     const parsed = parseJson(outputText(result));
     if (!parsed) return respond({ error: "AI returned an unreadable draft. Please try again." }, 502);
@@ -161,7 +189,12 @@ Rules: describe only visible product characteristics; do not infer condition, fu
     if (min !== null && max !== null && min > max) return respond({ error: "The interpreted price range was invalid. Please edit your search manually." }, 422);
     return respond({ search_text: searchText, location, min_price_tzs: min, max_price_tzs: max, category });
   } catch (error) {
-    console.error("Marketplace AI request failed", error);
-    return respond({ error: "AI assistance is temporarily unavailable." }, 502);
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Marketplace AI request failed before a valid provider response", { model, message: message.slice(0, 300) });
+    if (message.toLowerCase().includes("timed out") || message.toLowerCase().includes("abort")) {
+      return respond({ error: "The AI service took too long to respond. Please try again." }, 504);
+    }
+    return respond({ error: "The AI service could not be reached. Please try again or use regular search." }, 503);
+  }
   }
 });
