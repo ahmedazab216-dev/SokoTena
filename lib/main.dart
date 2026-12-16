@@ -1790,7 +1790,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Backward-compatible Tanzania read while the country/currency migration
       // is awaiting deployment. Kenya requires the new schema and never falls
       // back to TZS products.
-      {
+      if (countryCode == 'TZ') {
         try {
           const pageSize = 40;
           final start = loadMore ? productsOffset : 0;
