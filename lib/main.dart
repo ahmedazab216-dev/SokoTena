@@ -3764,14 +3764,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         future:_currentUserRole(),
         builder:(context,snapshot){
           final role=snapshot.data??'';
-          if(role=='customer') return Padding(
-            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
-            child:SizedBox(width:double.infinity,child:FilledButton.icon(
-              onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
-              label:const Text('Become a seller • Request access')))),
+          if(role=='customer') return Column(children:[
+            Padding(
+              padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+              child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
+                label:const Text('Become a seller • Request access')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
               onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerApplicationStatusPage(languageCode: appLanguage))),
               icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
+          ]);
           if(role=='seller') return Column(children:[
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
