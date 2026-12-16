@@ -125,7 +125,9 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
                 AccountTypeSelector(
                   value: selected,
                   languageCode: widget.languageCode,
-                  onChanged: (value) => setState(() => _selected = value),
+                  onChanged: (value) {
+                    if (!_saving) setState(() => _selected = value);
+                  },
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
