@@ -87,6 +87,27 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
     if (totalChars > 12_000_000) return respond({ error: "The selected photos are too large. Choose fewer or smaller photos." }, 413);
     instructions = "You are a careful listing assistant. Never guess facts. Output valid JSON only.";
     input = [{ role: "user", content }];
+  } else if (mode === "visual_search_parse") {
+    const image = body.image;
+    if (!image || typeof image !== "object") return respond({ error: "Choose one product photo for visual search." }, 400);
+    const item = image as Json;
+    const mime = String(item.mime ?? "");
+    const data = String(item.data ?? "");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime) || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+      return respond({ error: "Visual search accepts JPG, PNG or WebP photos only." }, 400);
+    }
+    if (data.length > 5_600_000) return respond({ error: "The selected photo must be smaller than 4 MB." }, 413);
+    const content: Json[] = [
+      {
+        type: "input_text",
+        text: `Identify the main visible second-hand product in this photo for a local Tanzania marketplace search. Reply in language ${language}. Allowed categories: ${categories.join(" | ")}.
+Return JSON only with keys search_text and category.
+Rules: describe only visible product characteristics; do not infer condition, functionality, authenticity, age, ownership, or hidden specifications. Do not guess a brand/model unless clearly legible. Use concise product keywords suitable for text search. Category must exactly match an allowed category or null.`,
+      },
+      { type: "input_image", image_url: `data:${mime};base64,${data}`, detail: "high" },
+    ];
+    instructions = "You are a cautious visual product-search assistant. Do not infer hidden facts. Output valid JSON only.";
+    input = [{ role: "user", content }];
   } else if (mode === "search_parse") {
     const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
     if (query.length < 2) return respond({ error: "Enter a longer search request." }, 400);
@@ -123,6 +144,13 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
       const category = typeof parsed.category === "string" && categories.includes(parsed.category) ? parsed.category : "";
       if (title.length < 3 || !description || !category) return respond({ error: "AI could not prepare a complete listing draft. Please enter the details yourself." }, 502);
       return respond({ title, description, category, review_required: true });
+    }
+
+    if (mode === "visual_search_parse") {
+      const searchText = typeof parsed.search_text === "string" ? parsed.search_text.trim().slice(0, 120) : "";
+      const category = typeof parsed.category === "string" && categories.includes(parsed.category) ? parsed.category : null;
+      if (searchText.length < 2) return respond({ error: "The photo did not reveal a clear product. Try a closer photo or use text search." }, 422);
+      return respond({ search_text: searchText, category, review_required: true });
     }
 
     const searchText = typeof parsed.search_text === "string" ? parsed.search_text.trim().slice(0, 120) : "";
