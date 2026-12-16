@@ -8,7 +8,7 @@ The app includes a visible AI Help screen and optional AI reply suggestions in p
 2. Open the SokoTena Supabase Edge Function secrets page: https://supabase.com/dashboard/project/iwduulyrenqssxxiseix/functions/secrets
 3. Add a secret named `OPENAI_API_KEY` and paste the key into the Supabase secret value field.
 4. Do not put this key in Flutter, GitHub source files, screenshots, or customer messages.
-5. Optional: add `OPENAI_MODEL` with a model enabled for the Responses API. The default in the function is `gpt-6-luna`.
+5. Optional: add `OPENAI_MODEL` with a model enabled for the Responses API. The current function default is `gpt-6.3-astra`; setting `OPENAI_MODEL` overrides it.
 
 The Edge Function `sokotena-ai-assistant` is deployed with JWT verification enabled and checks the signed-in Supabase user before calling the OpenAI Responses API.
 
