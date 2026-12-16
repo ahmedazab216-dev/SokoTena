@@ -2771,13 +2771,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           keyboardType: TextInputType.text,
           onChanged: (value) {
             final normalized = value.replaceAll(',', '').replaceAll(' TZS', '').trim();
-            final range = RegExp(r'^([0-9]+)\s*[–-]\s*([0-9]+)$').firstMatch(normalized);
+            final rangeParts = normalized.split(RegExp(r'[–-]'));
+            final hasRange = rangeParts.length == 2 && rangeParts.every((part) => int.tryParse(part.trim()) != null);
             final isOverBudget = normalized.toLowerCase().startsWith('over ');
             final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
             setState(() {
-              if (range != null) {
-                minPriceFilter = range.group(1)!;
-                maxPriceFilter = range.group(2)!;
+              if (hasRange) {
+                minPriceFilter = rangeParts[0].trim();
+                maxPriceFilter = rangeParts[1].trim();
               } else if (isOverBudget) {
                 minPriceFilter = digits;
                 maxPriceFilter = '';
