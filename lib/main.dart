@@ -2355,11 +2355,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final consent = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Search using a product photo?'),
-        content: const Text('The photo you choose will be sent to SokoLink\'s AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.'),
-        actions: [
+        title: Text(tr('Search using a product photo?')),        content: Text(tr("The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.")),: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -2489,7 +2487,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
-      IconButton(tooltip:'Search by photo',onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
+      IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
