@@ -29,6 +29,7 @@ import 'ai_assistant_page.dart';
 import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
 import 'product_offers_page.dart';
+import 'buyer_product_offer_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'tanzania_location_data.dart';
@@ -3109,6 +3110,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          icon:const Icon(Icons.local_offer_outlined),
+          label:const Text('Make an offer / View offers'),
+          onPressed:(){
+            Navigator.pop(ctx);
+            Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>BuyerProductOfferPage(productId:p.id)));
+          },
+        )),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
           icon:const Icon(Icons.chat_bubble_outline),
           label:Text(tr('Chat with seller')),
           onPressed:(){
@@ -3822,6 +3832,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ]);
           return const SizedBox.shrink();
         },
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuyerProductOfferPage())),
+          icon: const Icon(Icons.local_offer_outlined),
+          label: const Text('My price offers'),
+        ),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(
