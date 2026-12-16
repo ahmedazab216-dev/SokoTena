@@ -5484,7 +5484,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
           _privateLongitude = (privateLocation['longitude'] as num).toDouble();
         }
       } catch (error) {
-        // The private-location migration is intentionally draft-only until approved.
+        // The private-location table is deployed; keep a graceful fallback for accounts without a saved pin.
         debugPrint('SokoLink private seller pin is not available yet: $error');
       }
       if (!mounted) return;
