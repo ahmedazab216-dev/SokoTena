@@ -31,11 +31,11 @@ const Map<String, List<String>> tanzaniaCouncilsByRegion = {
   'Songwe': ['Momba', 'Tunduma Town', 'Songwe', 'Mbozi', 'Ileje'],
   // Keep the app's existing English Zanzibar region labels for compatibility
   // with saved seller profiles while offering current council suggestions.
-  'Zanzibar North': ['Kaskazini A', 'Kaskazini B', 'Kaskazini B Town'],
-  'Zanzibar South': ['Kati', 'Kusini'],
-  'Zanzibar West': ['Mjini', 'Magharibi A', 'Magharibi B'],
-  'Pemba North': ['Wete', 'Wete Town', 'Micheweni'],
-  'Pemba South': ['Chake Chake', 'Mkoani'],
+  'Kaskazini Unguja': ['Kaskazini A', 'Kaskazini B', 'Kaskazini B Town'],
+  'Kusini Unguja': ['Kati', 'Kusini'],
+  'Mjini Magharibi': ['Mjini', 'Magharibi A', 'Magharibi B'],
+  'Kaskazini Pemba': ['Wete', 'Wete Town', 'Micheweni'],
+  'Kusini Pemba': ['Chake Chake', 'Mkoani'],
 };
 
 /// Region labels used by the existing seller profile form. These retain the
@@ -43,7 +43,18 @@ const Map<String, List<String>> tanzaniaCouncilsByRegion = {
 const List<String> tanzaniaSellerRegions = [
   'Arusha', 'Dar es Salaam', 'Dodoma', 'Geita', 'Iringa', 'Kagera', 'Katavi',
   'Kigoma', 'Kilimanjaro', 'Lindi', 'Manyara', 'Mara', 'Mbeya', 'Morogoro',
-  'Mtwara', 'Mwanza', 'Njombe', 'Pemba North', 'Pemba South', 'Pwani',
+  'Mtwara', 'Mwanza', 'Njombe', 'Kaskazini Pemba', 'Kusini Pemba', 'Pwani',
   'Rukwa', 'Ruvuma', 'Shinyanga', 'Simiyu', 'Singida', 'Songwe', 'Tabora',
-  'Tanga', 'Zanzibar North', 'Zanzibar South', 'Zanzibar West',
+  'Tanga', 'Kaskazini Unguja', 'Kusini Unguja', 'Mjini Magharibi',
 ];
+
+/// Convert the app's previous English Zanzibar labels to the official NBS
+/// region names while reading existing seller profiles.
+String normalizeTanzaniaSellerRegion(String value) => switch (value.trim()) {
+  'Zanzibar North' => 'Kaskazini Unguja',
+  'Zanzibar South' => 'Kusini Unguja',
+  'Zanzibar West' => 'Mjini Magharibi',
+  'Pemba North' => 'Kaskazini Pemba',
+  'Pemba South' => 'Kusini Pemba',
+  _ => value.trim(),
+};
