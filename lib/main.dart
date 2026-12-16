@@ -5424,6 +5424,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       return options.where((item) => item.toLowerCase().contains(query)).take(12);
     },
     onSelected: (selection) {
+      onChanged?.call(selection);
       value.text = selection;
       setState(() {});
     },
@@ -5438,8 +5439,8 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
           helperText: 'Choose a suggested Tanzania location.',
         ),
         onChanged: (text) {
-          value.text = text;
           onChanged?.call(text);
+          value.text = text;
         },
         onEditingComplete: onEditingComplete,
       ),
