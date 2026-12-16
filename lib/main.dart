@@ -5478,6 +5478,9 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         onChanged: (text) {
           onChanged?.call(text);
           value.text = text;
+          // Rebuild dependent fields so the district suggestions follow the
+          // currently typed/selected Tanzania region immediately.
+          setState(() {});
         },
         onEditingComplete: onEditingComplete,
       ),
