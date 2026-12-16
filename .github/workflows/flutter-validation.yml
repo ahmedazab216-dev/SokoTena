@@ -63,6 +63,18 @@ jobs:
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - name: Run automated tests
         run: flutter test --no-pub
+      - name: Generate SokoLink launcher PNG from SVG
+        run: |
+          python3 -m pip install --quiet cairosvg
+          python3 - <<'PY'
+          import cairosvg
+          cairosvg.svg2png(
+              url="assets/branding/sokolink_logo.svg",
+              write_to="assets/branding/sokolink_logo.png",
+              output_width=1024,
+              output_height=1024,
+          )
+          PY
       - name: Generate launcher icons
         run: dart run flutter_launcher_icons
       - name: Compile Android debug APK (verification only)
