@@ -31,6 +31,7 @@ import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'order_protection_actions.dart';
+import 'smart_price_guidance.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -4644,6 +4645,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(
+          onPressed:publishing?null:() async {
+            final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition);
+            if(suggestion!=null&&ctx.mounted)setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));
+          },
+          icon:const Icon(Icons.insights_outlined,size:17),
+          label:const Text('Suggest a fair local price'),
+        )),
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
