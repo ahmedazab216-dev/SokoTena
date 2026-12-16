@@ -684,7 +684,7 @@ class _SellerApplicationStatusPageState extends State<SellerApplicationStatusPag
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) throw StateError('Sign in to view your seller request.');
     final rows = await Supabase.instance.client.from('seller_applications')
-        .select('business_name,status,admin_note,admin_reply,created_at,reviewed_at')
+        .select('business_name,status,admin_note,created_at,reviewed_at')
         .eq('user_id', user.id).order('created_at', ascending: false).limit(1);
     if (rows.isEmpty) return null;
     return Map<String, dynamic>.from(rows.first);
@@ -716,7 +716,7 @@ class _SellerApplicationStatusPageState extends State<SellerApplicationStatusPag
             : isRejected
                 ? _copy('Not approved','Haijaidhinishwa','Refusée','لم تتم الموافقة')
                 : _copy('Awaiting review','Inasubiri ukaguzi','En attente de vérification','قيد المراجعة');
-        final note = (row['admin_reply'] ?? row['admin_note'] ?? '').toString().trim();
+        final note = (row['admin_note'] ?? '').toString().trim();
         return ListView(padding: const EdgeInsets.all(20), children: [
           Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
             Icon(isApproved ? Icons.verified : isRejected ? Icons.info_outline : Icons.hourglass_top,
