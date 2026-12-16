@@ -270,106 +270,32 @@ class ThousandsSeparatorInputFormatter extends TextInputFormatter {
 
 class TanzaniaFlagBackgroundPainter extends CustomPainter {
   final int style;
-  const TanzaniaFlagBackgroundPainter(this.style);
-
+  final bool darkMode;
+  const TanzaniaFlagBackgroundPainter(this.style, {this.darkMode = false});
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF14291D),
-            Color(0xFF30432A),
-            Color(0xFF182D22),
-            Color(0xFF3D4827),
-          ],
-          stops: [0, .38, .72, 1],
-        ).createShader(rect),
-    );
-
-    final glowRect = Rect.fromCircle(
-      center: Offset(size.width * .82, size.height * .18),
-      radius: size.width * .78,
-    );
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            const Color(0xFFB7A35A).withOpacity(.22),
-            const Color(0xFFB7A35A).withOpacity(.04),
-            Colors.transparent,
-          ],
-        ).createShader(glowRect),
-    );
-
-    final coinCenter = Offset(size.width * .12, size.height * .72);
-    final coinRadius = size.width * .48;
-    final coinRect = Rect.fromCircle(center: coinCenter, radius: coinRadius);
-    canvas.drawShadow(Path()..addOval(coinRect), const Color(0x77000000), 28, true);
-    canvas.drawCircle(
-      coinCenter,
-      coinRadius,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.35, -.4),
-          colors: [Color(0x665C7445), Color(0x22202F21), Color(0x00101B16)],
-          stops: [0, .58, 1],
-        ).createShader(coinRect),
-    );
-
-    final linePaint = Paint()
-      ..color = const Color(0x44E3CB82)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    for (var i = 0; i < 5; i++) {
-      final radius = size.width * (.22 + i * .055);
-      canvas.drawArc(
-        Rect.fromCircle(
-          center: Offset(size.width * .92, size.height * .82),
-          radius: radius,
-        ),
-        math.pi * 1.05,
-        math.pi * .72,
-        false,
-        linePaint,
-      );
-    }
-
-    final diagonal = Paint()
-      ..color = const Color(0x18FFFFFF)
-      ..strokeWidth = 1;
-    for (var i = -3; i < 9; i++) {
-      final x = i * size.width / 6;
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height * .42, 0),
-        diagonal,
-      );
-    }
-
-    final orbCenter = Offset(size.width * .78, size.height * .18);
-    final orbRect = Rect.fromCircle(center: orbCenter, radius: size.width * .19);
-    canvas.drawShadow(Path()..addOval(orbRect), const Color(0x55000000), 24, true);
-    canvas.drawCircle(
-      orbCenter,
-      size.width * .19,
-      Paint()
-        ..shader = const RadialGradient(
-          center: Alignment(-.4, -.5),
-          colors: [Color(0x335C8A52), Color(0x0D0A1710), Color(0x00304025)],
-        ).createShader(orbRect),
-    );
+    final colors = darkMode
+      ? const <Color>[Color(0xFF101923), Color(0xFF172A24), Color(0xFF101923)]
+      : switch (style) {
+          1 => const <Color>[Color(0xFFFFFFFF), Color(0xFFF1F5F8), Color(0xFFE8EEF3)],
+          2 => const <Color>[Color(0xFFE8F5E9), Color(0xFFCDEBD2), Color(0xFFF2FAF3)],
+          _ => const <Color>[Color(0xFFFFFDE7), Color(0xFFFFF59D), Color(0xFFFFF8D6)],
+        };
+    canvas.drawRect(rect, Paint()..shader=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:colors).createShader(rect));
+    final accent = darkMode ? const Color(0xFF6FAF78) : style==1 ? const Color(0xFF8BA6B8) : style==2 ? const Color(0xFF1EB53A) : const Color(0xFFD6B900);
+    final glow=Rect.fromCircle(center:Offset(size.width*.84,size.height*.16),radius:size.width*.72);
+    canvas.drawRect(rect,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.15),accent.withOpacity(.03),Colors.transparent]).createShader(glow));
+    final coin=Offset(size.width*.1,size.height*.76), radius=size.width*.4;
+    final coinRect=Rect.fromCircle(center:coin,radius:radius);
+    canvas.drawCircle(coin,radius,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.1),accent.withOpacity(.02),Colors.transparent]).createShader(coinRect));
+    final line=Paint()..color=accent.withOpacity(.1)..style=PaintingStyle.stroke..strokeWidth=1;
+    for(var i=0;i<4;i++){final r=size.width*(.22+i*.055);canvas.drawArc(Rect.fromCircle(center:Offset(size.width*.94,size.height*.82),radius:r),math.pi*1.05,math.pi*.72,false,line);}
   }
-
   @override
-  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate) =>
-      oldDelegate.style != style;
+  bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style||oldDelegate.darkMode!=darkMode;
 }
+
 final ValueNotifier<ThemeMode> sokolinkThemeMode = ValueNotifier<ThemeMode>(ThemeMode.light);
 
 class SokoLinkApp extends StatelessWidget {
@@ -2404,23 +2330,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         body:Stack(children:[
-          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle))),
+          Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'sokotena_ai_assistant',
-          tooltip: 'SokoLink AI assistant • Ask anything',
-          backgroundColor: green,
-          foregroundColor: Colors.white,
+        floatingActionButton: FloatingActionButton.small(
+          heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
+          backgroundColor: green, foregroundColor: Colors.white,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
-          icon: const Icon(Icons.auto_awesome_rounded, size: 24),
-          label: Text(tr('AI Help')),
+          child: const Icon(Icons.auto_awesome_rounded, size: 20),
         ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
-          margin:const EdgeInsets.fromLTRB(12,4,12,8),
-          padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+          margin:const EdgeInsets.fromLTRB(8,2,8,4),
+          padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
           decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
           child:Row(children:[
             _bottomNavItem(0,Icons.home_outlined,Icons.home_rounded,tr('Home')),
@@ -2441,56 +2364,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(()=>tab=index); _saveShoppingState(); } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
-          Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:22),
+          Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
           if(badge>0)Positioned(right:-9,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Colors.red,shape:BoxShape.circle),child:Text('$badge',style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900)))),
         ]),
-        const SizedBox(height:3),
-        Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,fontWeight:selected?FontWeight.w900:FontWeight.w600,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant)),
-        Icon(Icons.keyboard_arrow_up_rounded,size:13,color:selected?Theme.of(context).colorScheme.primary:Colors.transparent),
+        const SizedBox(height:1),
+        Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.w900:FontWeight.w600,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant)),
       ])),
     ));
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+    padding: const EdgeInsets.fromLTRB(12, 3, 12, 2),
     child: Row(children: [
-      Container(
-        width: 76, height: 62,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE6EDE8)),
-          boxShadow: [BoxShadow(color: ink.withOpacity(.10), blurRadius: 8, offset: const Offset(0, 3))],
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: const Center(
-          child: SokoLinkLogo(size: 74),
-        ),
-      ),
-      const SizedBox(width: 11),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('SokoLink', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
-        Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 11, color: Colors.black54)),
+      const SokoLinkLogo(size: 38), const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        const Text('SokoLink', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: ink)),
+        Text(tr('Your market. Your choice.'), style: const TextStyle(fontSize: 9, color: Colors.black54)),
       ])),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFD8E2EF))),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('🇹🇿', style: TextStyle(fontSize: 17)),
-          SizedBox(width: 6),
-          Text('Tanzania', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: green)),
-        ]),
-      ),
-      const SizedBox(width: 4),
-      IconButton(
-        tooltip: 'Notifications',
-        onPressed: _showNotifications,
-        icon: Badge(
-          isLabelVisible: _unreadNotifications > 0,
-          label: Text(_unreadNotifications > 99 ? '99+' : '$_unreadNotifications'),
-          child: const Icon(Icons.notifications_none_rounded, color: ink, size: 25),
-        ),
-      ),
+      const Text('🇹🇿', style: TextStyle(fontSize: 15)), const SizedBox(width: 4),
+      IconButton(constraints: const BoxConstraints.tightFor(width: 36,height: 36),padding:EdgeInsets.zero,
+        tooltip:'Notifications',onPressed:_showNotifications,
+        icon:Badge(isLabelVisible:_unreadNotifications>0,label:Text(_unreadNotifications>99?'99+':'$_unreadNotifications'),
+          child:const Icon(Icons.notifications_none_rounded,color:ink,size:20))),
     ]),
   );
 
@@ -2732,8 +2627,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
-    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
-    label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+    avatar: Icon(icon,size:12,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
+    label: Text(label,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:discoveryMode==value?Colors.white:ink)),
     selected: discoveryMode==value,
     onSelected: (_) {
       if (value == 1) {
@@ -2747,140 +2644,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
   );
 
-  Widget _shop() => CustomScrollView(controller:_shopScrollController,slivers:[
-    SliverToBoxAdapter(child:_header()),
-    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:12,vertical:9)),
-      onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
-      icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
-    )))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
-      Expanded(child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
-        decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
+  Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
+    SliverToBoxAdapter(child: _header()),
+    SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(12,2,12,4), child: Row(children: [
+      Expanded(child: SizedBox(height:40,child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
+        style:const TextStyle(fontSize:12),
+        decoration:InputDecoration(hintText:tr('Search products...'),hintStyle:const TextStyle(fontSize:11),
+          prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Colors.white,
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
+      SizedBox(width:31,height:36,child:VoiceSearchButton(languageCode:appLanguage,onText:(v)=>setState(()=>search=v))),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(children:[
+      Expanded(child:SizedBox(height:36,child:TextField(controller:_budgetController,style:const TextStyle(fontSize:10),
+        onChanged:(v){final n=v.replaceAll(',','').replaceAll(' TZS','').trim();final parts=n.split(RegExp(r'[–-]'));final range=parts.length==2&&parts.every((x)=>int.tryParse(x.trim())!=null);final digits=n.replaceAll(RegExp(r'[^0-9]'),'');setState((){if(range){minPriceFilter=parts[0].trim();maxPriceFilter=parts[1].trim();}else if(n.toLowerCase().startsWith('over ')){minPriceFilter=digits;maxPriceFilter='';}else{minPriceFilter='';maxPriceFilter=digits;}});},
+        decoration:InputDecoration(hintText:tr('Budget in TZS'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.payments_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none))))),
       const SizedBox(width:5),
-      VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
-      IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
-      IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
-      IconButton(tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+      Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
+        optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
+        onSelected:(v)=>setState(()=>locationFilter=v),
+        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
+        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
+      ))),
+      SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
+        PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
+      ],child:const Icon(Icons.tune_rounded,color:green,size:19))),
     ]))),
-    SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: TextField(
-          key: const ValueKey('sokolink-budget'),
-          controller: _budgetController,
-          keyboardType: TextInputType.text,
-          onChanged: (value) {
-            final normalized = value.replaceAll(',', '').replaceAll(' TZS', '').trim();
-            final rangeParts = normalized.split(RegExp(r'[–-]'));
-            final hasRange = rangeParts.length == 2 && rangeParts.every((part) => int.tryParse(part.trim()) != null);
-            final isOverBudget = normalized.toLowerCase().startsWith('over ');
-            final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
-            setState(() {
-              if (hasRange) {
-                minPriceFilter = rangeParts[0].trim();
-                maxPriceFilter = rangeParts[1].trim();
-              } else if (isOverBudget) {
-                minPriceFilter = digits;
-                maxPriceFilter = '';
-              } else {
-                minPriceFilter = '';
-                maxPriceFilter = digits;
-              }
-            });
-          },
-          decoration: InputDecoration(
-            hintText: tr('Budget in TZS (type an amount)'),
-            prefixIcon: const Icon(Icons.payments_outlined, color: green, size: 19),
-            suffixIcon: PopupMenuButton<String>(
-              tooltip: 'Budget suggestions',
-              icon: const Icon(Icons.arrow_drop_down_circle_outlined, color: green),
-              onSelected: _applyBudgetSuggestion,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'Any budget', child: Text('Any budget')),
-                PopupMenuItem(value: 'Up to 100,000 TZS', child: Text('Up to 100,000 TZS')),
-                PopupMenuItem(value: '100,000–200,000 TZS', child: Text('100,000–200,000 TZS')),
-                PopupMenuItem(value: '200,000–500,000 TZS', child: Text('200,000–500,000 TZS')),
-                PopupMenuItem(value: '500,000–1,000,000 TZS', child: Text('500,000–1,000,000 TZS')),
-                PopupMenuItem(value: 'Over 1,000,000 TZS', child: Text('Over 1,000,000 TZS')),
-              ],
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-      ),
-    ),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
-      Expanded(child:Autocomplete<String>(
-        optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
-        onSelected:(value)=>setState(()=>locationFilter=value),
-        fieldViewBuilder:(context,controller,focusNode,onSubmit){
-          if(controller.text!=locationFilter){
-            controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));
-          }
-          return TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)));
-        },
-        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
-      )),
-      const SizedBox(width:8),
-      PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
-        itemBuilder:(_)=>[
-          PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),
-          PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),
-          PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),
-          PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),
-          PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
-        ],child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.tune_rounded,color:green))),
+    SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
+      _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Wrap(spacing:8,runSpacing:8,children:[
-      _discoveryChip('All',0,Icons.storefront_outlined),
-      _discoveryChip('Offers',1,Icons.local_offer_outlined),
-      _discoveryChip('Trending',2,Icons.trending_up_rounded),
-      _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Colors.white,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+      Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
+      TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
+      TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
     ]))),
-    if (compareSelection.isNotEmpty)
-      SliverToBoxAdapter(child:Padding(
-        padding:const EdgeInsets.fromLTRB(18,4,18,10),
-        child:Row(children:[
-          Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',
-            style:const TextStyle(fontWeight:FontWeight.w800,color:ink))),
-          TextButton.icon(
-            onPressed:compareSelection.length>=2?_openCompare:null,
-            icon:const Icon(Icons.compare_arrows_rounded),
-            label:Text(tr('Compare')),
-          ),
-          TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
-        ]),
-      )),
-    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
-    if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:212,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:154,child:_card(recentlyViewedProducts[index])))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      const Text('Popular near you',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:ink)),
+      Text('${shown.length} items',style:const TextStyle(fontSize:10,color:Colors.black54)),
     ]))),
-    if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Picked for you'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(personalizedProducts[index])))),
+    SliverPadding(padding:const EdgeInsets.fromLTRB(9,0,9,8),sliver:SliverGrid(
+      delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
+      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:MediaQuery.of(context).size.width>=700?4:MediaQuery.of(context).size.width>=480?3:2,mainAxisSpacing:7,crossAxisSpacing:7,childAspectRatio:.80))),
+    if(supabaseReady&&hasMoreProducts) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Center(child:OutlinedButton.icon(onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),icon:loadingMoreProducts?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more,size:16),label:Text(loadingMoreProducts?'Loading...':'Load more products',style:const TextStyle(fontSize:10)))))),
+    if(recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Recently viewed'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:185,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:136,child:_card(recentlyViewedProducts[i])))),
+    ]))),
+    if(personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Picked for you'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:195,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:142,child:_card(personalizedProducts[i])))),
     ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
-    SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
-      separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
-      selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
-    SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:.94))),
-    if (supabaseReady && hasMoreProducts)
-      SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
-        onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
-        icon:loadingMoreProducts?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more),
-        label:Text(loadingMoreProducts?'Loading...':'Load more products')))))
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
+    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
   ]);
 
   Widget _productVisual(Product p) => ProductCardMedia(product:p);
