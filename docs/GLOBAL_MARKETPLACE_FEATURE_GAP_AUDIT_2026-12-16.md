@@ -75,8 +75,9 @@ These figures describe the cited surveys and markets; they are not Tanzania-spec
 
 ## Current immediate blockers that remain ahead of feature expansion
 
-- Persist and safely wire the five account types without using user-editable metadata for authorization.
-- Finish the in-app Tanzania map pin/GPS capture and authoritative region/district suggestions.
+- **Account types:** implemented in draft PR #108 (five localized choices, registration and account settings); protected `profiles.account_type` migration remains unapplied to live Supabase and real-device switching/confirmation tests remain open.
+- **Seller location:** all 31 Tanzania regions and council suggestions are integrated into PR #105. An in-app Google Maps tap-to-pin/current-GPS picker is now implemented, with a draft owner-only `seller_private_locations` table migration. The migration has not been applied; Android Google Maps API key secret is not yet confirmed; physical GPS/permission tests remain open.
 - Verify seller approval persistence, email login and password recovery on a real Android device.
 - Resolve the pending live-schema gap for buyer-protection and cancellation/return workflows through separately reviewed deployment approval.
 - Complete media upload, notification delivery, Smart Search and four-language/RTL device checks.
+- Latest location-autocomplete validation run #170 passed. Validation for the subsequent Maps/geolocator integration is pending; no APK/AAB build, live schema change or merge has occurred.
