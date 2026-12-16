@@ -674,8 +674,8 @@ class SokoCoinIntroPainter extends CustomPainter {
 
     final zoomStarted = progress >= .78;
     _drawCoin(canvas, Offset(x, y), radius, angle, zoom: zoomStarted);
-    if (progress > .91) {
-      final impact = ((progress - .91) / .09).clamp(0.0, 1.0).toDouble();
+    if (progress > .84) {
+      final impact = ((progress - .84) / .16).clamp(0.0, 1.0).toDouble();
       _drawScreenCracks(canvas, size, Offset(w * .5, h * .43), impact);
     }
   }
