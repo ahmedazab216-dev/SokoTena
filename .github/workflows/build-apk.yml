@@ -128,13 +128,13 @@ jobs:
           from xml.sax.saxutils import escape
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          marker = "    <application"
+          marker = '            android:icon="@mipmap/ic_launcher">'
           metadata = '        <meta-data android:name="com.google.android.geo.API_KEY" android:value="' + escape(os.environ["GOOGLE_MAPS_API_KEY"]) + '" />\n'
           if "com.google.android.geo.API_KEY" in s:
               raise SystemExit("Google Maps API key metadata already exists; refusing duplicate insertion.")
           if marker not in s:
-              raise SystemExit("Could not find application tag for Google Maps API key.")
-          s = s.replace(marker, marker + "\n" + metadata, 1)
+              raise SystemExit("Could not find the completed application opening tag for Google Maps API key.")
+          s = s.replace(marker, marker + "\n" + metadata.rstrip(), 1)
           p.write_text(s)
           PY
           grep -q 'com.google.android.geo.API_KEY' android/app/src/main/AndroidManifest.xml
