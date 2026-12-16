@@ -42,14 +42,14 @@ jobs:
           if marker not in s:
               raise SystemExit("Could not locate Android compileOptions.")
           if "isCoreLibraryDesugaringEnabled = true" not in s:
-              s = s.replace(marker, marker + "\\n        isCoreLibraryDesugaringEnabled = true", 1)
+              s = s.replace(marker, marker + "\n        isCoreLibraryDesugaringEnabled = true", 1)
           dependencies_marker = "dependencies {"
           if "coreLibraryDesugaring(" not in s:
               line = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
               if dependencies_marker in s:
-                  s = s.replace(dependencies_marker, dependencies_marker + "\\n" + line, 1)
+                  s = s.replace(dependencies_marker, dependencies_marker + "\n" + line, 1)
               else:
-                  s += "\\n\\ndependencies {\\n" + line + "\\n}\\n"
+                  s += "\n\ndependencies {\n" + line + "\n}\n"
           p.write_text(s)
           PY
       - name: Resolve dependencies
