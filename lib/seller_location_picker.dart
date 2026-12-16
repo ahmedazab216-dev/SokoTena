@@ -5,8 +5,9 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 /// Private seller-location picker. Coordinates are returned to the caller and
 /// must only be persisted in the owner-only seller_private_locations table.
 class SellerLocationPickerPage extends StatefulWidget {
-  const SellerLocationPickerPage({super.key, this.initialLatitude, this.initialLongitude});
+  const SellerLocationPickerPage({super.key, this.initialLatitude, this.initialLongitude, this.languageCode = 'en'});
 
+  final String languageCode;
   final double? initialLatitude;
   final double? initialLongitude;
 
@@ -19,6 +20,18 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
   GoogleMapController? _mapController;
   LatLng? _selected;
   bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialLatitude != null && widget.initialLongitude != null) {
+      _selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
+    }
+  }
+
+  String _text(String en, String sw, String fr, String ar) => switch (widget.languageCode) {
+    'sw' => sw, 'fr' => fr, 'ar' => ar, _ => en,
+  };
 
   LatLng get _initial => widget.initialLatitude != null && widget.initialLongitude != null
       ? LatLng(widget.initialLatitude!, widget.initialLongitude!)
@@ -62,10 +75,10 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
     final marker = _selected;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pin your seller location'),
+        title: Text(_text('Pin your seller location', 'Weka alama ya eneo la biashara', 'Épinglez votre emplacement vendeur', 'حدد موقع متجرك على الخريطة')),
         actions: [
           IconButton(
-            tooltip: 'Use current GPS location',
+            tooltip: _text('Use current GPS location', 'Tumia eneo la sasa la GPS', 'Utiliser la position GPS actuelle', 'استخدم موقع GPS الحالي'),
             onPressed: _locating ? null : _useCurrentLocation,
             icon: _locating
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
@@ -78,8 +91,7 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-              'Move the map and tap the exact point for your shop or pickup area. '
-              'Your precise pin is private and is not shown on your public profile.',
+              _text('Move the map and tap the exact point for your shop or pickup area. Your precise pin is private and is not shown on your public profile.', 'Sogeza ramani na uguse eneo halisi la duka au sehemu ya kuchukulia bidhaa. Alama yako kamili ni ya faragha na haitaonekana kwenye wasifu wa umma.', 'Déplacez la carte et touchez le point exact de votre boutique ou du lieu de retrait. Votre position précise reste privée et invisible sur votre profil public.', 'حرّك الخريطة واضغط على الموقع الدقيق لمتجرك أو نقطة الاستلام. موقعك الدقيق خاص ولن يظهر في ملفك العام.'),
               textAlign: TextAlign.center,
             ),
           ),
@@ -106,7 +118,7 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
                 child: FilledButton.icon(
                   onPressed: marker == null ? null : () => Navigator.of(context).pop(marker),
                   icon: const Icon(Icons.check_circle_outline),
-                  label: const Text('Use this private location'),
+                  label: Text(_text('Use this private location', 'Tumia eneo hili la faragha', 'Utiliser cet emplacement privé', 'استخدم هذا الموقع الخاص')),
                 ),
               ),
             ),
@@ -121,12 +133,14 @@ Future<LatLng?> showSellerLocationPicker(
   BuildContext context, {
   double? initialLatitude,
   double? initialLongitude,
+  String languageCode = 'en',
 }) {
   return Navigator.of(context).push<LatLng>(
     MaterialPageRoute(
       builder: (_) => SellerLocationPickerPage(
         initialLatitude: initialLatitude,
         initialLongitude: initialLongitude,
+        languageCode: languageCode,
       ),
     ),
   );
