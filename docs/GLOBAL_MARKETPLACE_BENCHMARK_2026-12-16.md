@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-Reviewed current official product/help pages and store listings for Amazon Shopping, eBay, Etsy, Vinted and Jiji Tanzania. The purpose is to identify repeatable buyer/seller workflows that fit a Tanzania-first peer-to-peer used-goods marketplace, not to copy features that depend on escrow, large courier networks, or unsupported payment infrastructure.
+Reviewed current official product/help pages and store listings for Amazon Shopping, eBay, Etsy, Vinted, OfferUp, AliExpress, Shopee and Jiji Tanzania. The purpose is to identify repeatable buyer/seller workflows that fit a Tanzania-first peer-to-peer used-goods marketplace, not to copy features that depend on escrow, large courier networks, or unsupported payment infrastructure.
 
 ## What strong marketplace apps do well
 
@@ -12,6 +12,9 @@ Reviewed current official product/help pages and store listings for Amazon Shopp
 | eBay | Saved searches and seller/watch alerts, image search, real-time activity alerts, seller listing/order tools | Saved searches, image search, notifications, QR/share, seller inbox and analytics are present. | Add cloud watchlist, followed sellers and granular alert preferences. |
 | Etsy | Recommendations use listing quality, images, price, location, recent activity and user engagement; curated visual discovery | SokoLink has related listings, AI search, visual search and top-listing analytics. | Improve ranking with transparent relevance signals; do not infer authenticity or condition from images. |
 | Vinted | Favorites, seller reviews, make-an-offer, bundles, tracking and issue reporting | Saved products are local; seller ratings, offer chat, bundle-discount issue, buyer protection actions and issue reporting exist. | Cloud favorites and seller follow are high priority. Bundle discounts remain gated on trusted server-side checkout. Do not copy escrow/held-money/refund-transfer mechanics. |
+| OfferUp | Local-first pickup, seller reputation, member tenure, ratings, followers/following, nearby discovery and in-app messaging | Local listings, seller ratings and local search exist; no cloud follow graph. | Strong fit: seller follows/new-listing alerts and clearer local pickup arrangements. OfferUp is US-only, so copy the workflow pattern, not its market assumptions. |
+| AliExpress | Visual search, wish-list price-drop alerts, order tracking, buyer protection and product comparisons | Visual search and order updates exist; no cloud wish-list/price history. | Reuse visual discovery and opt-in price-drop ideas; do not copy coins/gamification or escrow-like payment handling. |
+| Shopee | Seller vouchers, bundle deals, follower engagement, seller marketing tools and live shopping | Featured listings and bundle discounts are partially planned; no seller follower graph or live shopping. | Prioritize simple seller-defined bundles only after trusted checkout; defer live shopping and reward mechanics. |
 | Jiji Tanzania | Fast listing, direct seller chat, premium promotion, unanswered-chat center, typing indicators, similar ads, social sharing | Listing creation, paid featured foundation, chat, unanswered-chat filters, similar listings and native sharing exist. | Continue local-language polish and reliable chat notifications. Add cloud watchlist and better saved-search controls before growth gimmicks. |
 
 ## Current SokoLink foundation verified against repository and live schema
@@ -72,5 +75,9 @@ Production guardrail: this review used read-only queries on the live database. N
 - Vinted buying basics: https://www.vinted.com/help/25
 - Vinted how it works: https://www.vinted.com/how_it_works
 - Vinted safety: https://www.vinted.com/safety
+- OfferUp reputation and follower/following features: https://help.offerup.com/hc/en-us/articles/360032336491-About-your-reputation
+- OfferUp local transaction model: https://help.offerup.com/hc/en-us/articles/360031989092-What-is-OfferUp
+- AliExpress app features: https://play.google.com/store/apps/details?id=com.alibaba.aliexpresshd
+- Shopee seller marketing and bundle tools: https://cdngarenanow-a.akamaihd.net/shopee/seller/seller_cms/beec7c8bc7f99d7ea759cb8cec6cc6c4/%5BMY%5D%20Seller%20Coins%20User%20Guide_%20Livestream.pdf
 - Jiji Tanzania app listing and recent version history: https://apps.apple.com/tz/app/jiji-tanzania/id1037699627
 - Jiji Tanzania Google Play listing: https://play.google.com/store/apps/details?id=com.olx.ssa
