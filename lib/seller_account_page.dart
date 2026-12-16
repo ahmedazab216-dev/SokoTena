@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'money_formatter.dart';
@@ -60,8 +62,26 @@ class SellerAccountPage extends StatefulWidget {
 
 class _SellerAccountPageState extends State<SellerAccountPage> {
   late Future<_SellerAccountSnapshot> _snapshot;
+  StreamSubscription<List<Map<String, dynamic>>>? _orderUpdates;
   @override
-  void initState() { super.initState(); _snapshot = _load(); }
+  void initState() {
+    super.initState();
+    _snapshot = _load();
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId != null) {
+      _orderUpdates = Supabase.instance.client.from('orders')
+          .stream(primaryKey: ['id']).listen((_) {
+        if (mounted) setState(() => _snapshot = _load());
+      }, onError: (Object error) {
+        debugPrint('SokoLink seller order realtime unavailable: $error');
+      });
+    }
+  }
+  @override
+  void dispose() {
+    _orderUpdates?.cancel();
+    super.dispose();
+  }
 
   Future<_SellerAccountSnapshot> _load() async {
     final client = Supabase.instance.client;
@@ -633,4 +653,84 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
           },
         ),
       );
+}
+
+
+/// Shows the signed-in customer's seller-application decision from the server.
+/// This page never grants seller privileges; only the approval trigger changes profiles.role.
+class SellerApplicationStatusPage extends StatefulWidget {
+  const SellerApplicationStatusPage({super.key, this.languageCode = 'en'});
+  final String languageCode;
+  @override
+  State<SellerApplicationStatusPage> createState() => _SellerApplicationStatusPageState();
+}
+
+class _SellerApplicationStatusPageState extends State<SellerApplicationStatusPage> {
+  late Future<Map<String, dynamic>?> _application;
+  @override
+  void initState() { super.initState(); _application = _load(); }
+
+  Future<Map<String, dynamic>?> _load() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) throw StateError('Sign in to view your seller request.');
+    final rows = await Supabase.instance.client.from('seller_applications')
+        .select('business_name,status,admin_note,admin_reply,created_at,reviewed_at')
+        .eq('user_id', user.id).order('created_at', ascending: false).limit(1);
+    if (rows.isEmpty) return null;
+    return Map<String, dynamic>.from(rows.first);
+  }
+
+  String _copy(String en, String sw, String fr, String ar) => switch (widget.languageCode) {
+    'sw' => sw, 'fr' => fr, 'ar' => ar, _ => en,
+  };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(_copy('Seller request status','Hali ya ombi la muuzaji','État de la demande vendeur','حالة طلب البائع')), actions: [
+      IconButton(onPressed: () => setState(() => _application = _load()), icon: const Icon(Icons.refresh)),
+    ]),
+    body: FutureBuilder<Map<String, dynamic>?>(
+      future: _application,
+      builder: (context, state) {
+        if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+        if (state.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
+          _copy('Could not load your request. Please try again.','Imeshindikana kupakia ombi lako. Jaribu tena.','Impossible de charger votre demande. Réessayez.','تعذر تحميل طلبك. حاول مرة أخرى.') + '\n${state.error}', textAlign: TextAlign.center)));
+        final row = state.data;
+        if (row == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
+          _copy('You have not submitted a seller request yet.','Bado hujatuma ombi la kuwa muuzaji.','Vous n’avez pas encore envoyé de demande vendeur.','لم تقدم طلب بائع بعد.'), textAlign: TextAlign.center)));
+        final status = (row['status'] ?? 'pending').toString();
+        final isApproved = status == 'approved';
+        final isRejected = status == 'rejected';
+        final title = isApproved
+            ? _copy('Approved','Imeidhinishwa','Approuvée','تمت الموافقة')
+            : isRejected
+                ? _copy('Not approved','Haijaidhinishwa','Refusée','لم تتم الموافقة')
+                : _copy('Awaiting review','Inasubiri ukaguzi','En attente de vérification','قيد المراجعة');
+        final note = (row['admin_reply'] ?? row['admin_note'] ?? '').toString().trim();
+        return ListView(padding: const EdgeInsets.all(20), children: [
+          Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [
+            Icon(isApproved ? Icons.verified : isRejected ? Icons.info_outline : Icons.hourglass_top,
+              size: 54, color: isApproved ? Colors.green : isRejected ? Colors.red : Colors.orange),
+            const SizedBox(height: 12),
+            Text(title, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Text('${row['business_name'] ?? ''}', style: Theme.of(context).textTheme.titleMedium),
+            if (note.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Align(alignment: Alignment.centerLeft, child: Text(
+                _copy('Message from SokoLink','Ujumbe kutoka SokoLink','Message de SokoLink','رسالة من SokoLink'),
+                style: const TextStyle(fontWeight: FontWeight.w700))),
+              const SizedBox(height: 4), Text(note),
+            ],
+          ]))),
+          const SizedBox(height: 12),
+          Text(_copy(
+            'Seller access is granted only after approval is recorded by SokoLink. Choosing a seller account type does not grant selling permissions.',
+            'Ruhusa ya kuuza hutolewa baada ya SokoLink kurekodi idhini. Kuchagua aina ya akaunti ya muuzaji hakutoi ruhusa ya kuuza.',
+            'L’accès vendeur est accordé uniquement après validation par SokoLink. Choisir le type de compte vendeur ne donne pas les autorisations.',
+            'تُمنح صلاحية البيع بعد تسجيل موافقة SokoLink فقط. اختيار نوع حساب البائع لا يمنح صلاحيات البيع.')),
+        ]);
+      },
+    ),
+  );
 }
