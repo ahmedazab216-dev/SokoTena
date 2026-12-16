@@ -37,3 +37,13 @@ const Map<String, List<String>> tanzaniaCouncilsByRegion = {
   'Pemba North': ['Wete', 'Wete Town', 'Micheweni'],
   'Pemba South': ['Chake Chake', 'Mkoani'],
 };
+
+/// Region labels used by the existing seller profile form. These retain the
+/// app's current English Zanzibar names to avoid rewriting saved profile data.
+const List<String> tanzaniaSellerRegions = [
+  'Arusha', 'Dar es Salaam', 'Dodoma', 'Geita', 'Iringa', 'Kagera', 'Katavi',
+  'Kigoma', 'Kilimanjaro', 'Lindi', 'Manyara', 'Mara', 'Mbeya', 'Morogoro',
+  'Mtwara', 'Mwanza', 'Njombe', 'Pemba North', 'Pemba South', 'Pwani',
+  'Rukwa', 'Ruvuma', 'Shinyanga', 'Simiyu', 'Singida', 'Songwe', 'Tabora',
+  'Tanga', 'Zanzibar North', 'Zanzibar South', 'Zanzibar West',
+];
