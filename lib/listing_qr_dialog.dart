@@ -81,7 +81,7 @@ class ListingQrDialog {
             onPressed: () async {
               await SharePlus.instance.share(ShareParams(
                 title: 'SokoLink • $productName',
-                text: '$productName\nOpen in SokoLink: $deepLink',
+                text: '$productName\n${t('Open in SokoLink')}: $deepLink',
               ));
             },
             icon: const Icon(Icons.share_outlined),
