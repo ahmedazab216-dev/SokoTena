@@ -1,5 +1,7 @@
 name: Flutter validation
 on:
+  push:
+    branches: [release-readiness/order-lifecycle-seller-status]
   pull_request:
     branches: [main, tanzania-3d-marketplace-polish]
   workflow_dispatch:
@@ -17,14 +19,46 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
+      - name: Generate Android project files
+        run: flutter create . --platforms=android --project-name=sokotena --org=com.automanbey
+      - name: Configure Android notification compatibility
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          s = s.replace("compileSdk = flutter.compileSdkVersion", "compileSdk = maxOf(flutter.compileSdkVersion, 35)")
+          marker = "    compileOptions {"
+          if marker not in s:
+              raise SystemExit("Could not locate Android compileOptions.")
+          if "isCoreLibraryDesugaringEnabled = true" not in s:
+              s = s.replace(marker, marker + "\\n        isCoreLibraryDesugaringEnabled = true", 1)
+          dependencies_marker = "dependencies {"
+          if "coreLibraryDesugaring(" not in s:
+              line = '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+              if dependencies_marker in s:
+                  s = s.replace(dependencies_marker, dependencies_marker + "\\n" + line, 1)
+              else:
+                  s += "\\n\\ndependencies {\\n" + line + "\\n}\\n"
+          p.write_text(s)
+          PY
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Dart and Flutter code
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - name: Run automated tests
         run: flutter test --no-pub
+      - name: Generate launcher icons
+        run: dart run flutter_launcher_icons
+      - name: Compile Android debug APK (verification only)
+        run: flutter build apk --debug
