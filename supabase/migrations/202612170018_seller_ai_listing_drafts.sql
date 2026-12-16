@@ -97,6 +97,10 @@ create policy "Sellers create their own AI listing drafts"
   with check (
     (select auth.uid()) = seller_id
     and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
+    and not exists (
+      select 1 from unnest(source_image_paths) as paths(path)
+      where split_part(paths.path, '/', 1) <> (select auth.uid())::text
+    )
     and (
       published_product_id is null
       or exists (
@@ -117,6 +121,10 @@ create policy "Sellers update their own AI listing drafts"
   with check (
     (select auth.uid()) = seller_id
     and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
+    and not exists (
+      select 1 from unnest(source_image_paths) as paths(path)
+      where split_part(paths.path, '/', 1) <> (select auth.uid())::text
+    )
     and (
       published_product_id is null
       or exists (
