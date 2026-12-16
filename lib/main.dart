@@ -2343,6 +2343,69 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _applyVisualSearch() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in to use visual search.')));
+      return;
+    }
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 82,
+        maxWidth: 1400,
+      );
+      if (photo == null) return;
+      final extension = photo.path.split('.').last.toLowerCase();
+      if (!['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        throw FormatException('Choose a JPG, PNG or WebP photo.');
+      }
+      final bytes = await File(photo.path).readAsBytes();
+      if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) {
+        throw FormatException('Choose a photo smaller than 4 MB.');
+      }
+      final result = await Supabase.instance.client.functions.invoke(
+        'sokolink-marketplace-ai',
+        body: {
+          'mode': 'visual_search_parse',
+          'language': appLanguage,
+          'categories': cats.where((value) => value != 'All').toList(),
+          'image': {
+            'mime': _imageMimeTypeForExtension(extension),
+            'data': base64Encode(bytes),
+          },
+        },
+      );
+      final data = result.data;
+      if (data is! Map) throw StateError('Visual search returned an unexpected response.');
+      final query = (data['search_text'] ?? '').toString().trim();
+      if (query.length < 2) throw StateError('No clear product was found in this photo.');
+      setState(() {
+        search = query;
+        locationFilter = '';
+        minPriceFilter = '';
+        maxPriceFilter = '';
+        _minBudgetController.clear();
+        _maxBudgetController.clear();
+        final parsedCategory = (data['category'] ?? '').toString();
+        if (parsedCategory.isNotEmpty && cats.contains(parsedCategory)) {
+          category = cats.indexOf(parsedCategory);
+        }
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Visual search prepared. Review the keywords and adjust filters as needed.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Visual search is temporarily unavailable: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _shareProduct(Product p) async {
     if (p.id.isEmpty || p.id.startsWith('user-')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
@@ -2411,6 +2474,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
+      IconButton(tooltip:'Search by photo',onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
