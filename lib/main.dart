@@ -5522,6 +5522,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
     setState(() => _saving = true);
+    var sellerProfileSaved = false;
     try {
       final client = Supabase.instance.client;
       await client.from('seller_business_profiles').upsert({
@@ -5543,6 +5544,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         'contact_visible': _contactsPublic,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
+      sellerProfileSaved = true;
       if (_privateLatitude != null && _privateLongitude != null) {
         await client.from('seller_private_locations').upsert({
           'seller_id': user.id,
@@ -5554,7 +5556,13 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save seller profile: $e')));
+      debugPrint('SokoLink seller profile save failed: $e');
+      if (mounted) {
+        final message = sellerProfileSaved
+            ? 'Seller profile details were saved, but the private map pin could not be saved. The secure location database update must be enabled first.'
+            : 'Could not save seller profile. Please try again.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
