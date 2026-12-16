@@ -2770,10 +2770,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           controller: _budgetController,
           keyboardType: TextInputType.text,
           onChanged: (value) {
-            final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+            final normalized = value.replaceAll(',', '').replaceAll(' TZS', '').trim();
+            final range = RegExp(r'^([0-9]+)\\s*[–-]\\s*([0-9]+)$').firstMatch(normalized);
+            final isOverBudget = normalized.toLowerCase().startsWith('over ');
+            final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
             setState(() {
-              minPriceFilter = '';
-              maxPriceFilter = digits;
+              if (range != null) {
+                minPriceFilter = range.group(1)!;
+                maxPriceFilter = range.group(2)!;
+              } else if (isOverBudget) {
+                minPriceFilter = digits;
+                maxPriceFilter = '';
+              } else {
+                minPriceFilter = '';
+                maxPriceFilter = digits;
+              }
             });
           },
           decoration: InputDecoration(
