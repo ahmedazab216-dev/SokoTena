@@ -4631,6 +4631,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
     Future<void> generateAiListingDraft() async {
       if (photos.isEmpty || publishing) return;
+      if (Supabase.instance.client.auth.currentUser == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in with email before using AI listing assistance.')));
+        return;
+      }
       final selected = <Map<String,String>>[];
       try {
         for (final photo in photos.take(3)) {
