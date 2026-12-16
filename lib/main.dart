@@ -33,6 +33,7 @@ import 'seller_account_page.dart';
 import 'order_protection_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
+import 'condition_checklist.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -4611,6 +4612,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
     String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    final conditionChecks = <String>{
+      if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
+    };
     final photos=<XFile>[];
     if (restoreDraft && draft?['photoPaths'] is List) {
       for (final path in (draft!['photoPaths'] as List)) {
@@ -4636,7 +4640,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
         'name': name.text, 'price': price.text, 'description': description.text,
         'location': location, 'category': category, 'condition': condition,
-        'photoPaths': savedPhotos, 'videoPath': savedVideo,
+        'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
@@ -4745,11 +4749,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
         DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
+        const SizedBox(height:10),
+        Text(tr('Condition checks (seller reported)'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+        const SizedBox(height:4),
+        Text(tr('Select only checks you personally completed. These are seller statements, not independent verification.'),style:const TextStyle(fontSize:11,color:Colors.black54)),
+        Wrap(spacing:6,runSpacing:4,children:ConditionChecklist.prompts(category:category,languageCode:appLanguage).map((prompt)=>FilterChip(label:Text(prompt,style:const TextStyle(fontSize:11)),selected:conditionChecks.contains(prompt),onSelected:publishing?null:(selected)=>setDialog(()=>selected?conditionChecks.add(prompt):conditionChecks.remove(prompt)))).toList()),
       ]))),
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
-        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:description.text);
+        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\\n\\n');
+        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {
           final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
             title:const Text('Please review this listing'),
@@ -4793,13 +4803,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':description.text.trim(),'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
             final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
             final paths=await Future.wait(photos.map(_persistPickedImage));
-            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,description.text.trim(),imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
