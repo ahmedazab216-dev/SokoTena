@@ -15,7 +15,13 @@ void main() {
       expect(tanzaniaCouncilsByRegion['Dar es Salaam'], contains('Ubungo'));
       expect(tanzaniaCouncilsByRegion['Tanga'], contains('Bumbuli'));
       expect(tanzaniaCouncilsByRegion['Mwanza'], contains('Buchosa'));
-      expect(tanzaniaCouncilsByRegion['Pemba North'], contains('Micheweni'));
+      expect(tanzaniaCouncilsByRegion['Kaskazini Pemba'], contains('Micheweni'));
+      expect(tanzaniaCouncilsByRegion['Kusini Pemba'], contains('Mkoani'));
+      expect(normalizeTanzaniaSellerRegion('Zanzibar North'), 'Kaskazini Unguja');
+      expect(normalizeTanzaniaSellerRegion('Zanzibar South'), 'Kusini Unguja');
+      expect(normalizeTanzaniaSellerRegion('Zanzibar West'), 'Mjini Magharibi');
+      expect(normalizeTanzaniaSellerRegion('Pemba North'), 'Kaskazini Pemba');
+      expect(normalizeTanzaniaSellerRegion('Pemba South'), 'Kusini Pemba');
     });
 
     test('does not include Kenya as a seller region or council', () {
