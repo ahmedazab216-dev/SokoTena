@@ -37,6 +37,7 @@ import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
 import 'listing_qr_dialog.dart';
+import 'account_types.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -4810,6 +4811,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool busy = false;
     bool showPassword = false;
     String? authError;
+    SokoAccountType selectedAccountType = SokoAccountType.individual;
+    String? accountPreferenceWarning;
+    Future<void> persistAccountType(String userId, SokoAccountType type) async {
+      final saved = await Supabase.instance.client
+          .from('profiles')
+          .update({'account_type': type.storageValue})
+          .eq('id', userId)
+          .select('account_type')
+          .maybeSingle();
+      if (saved == null || saved['account_type'] != type.storageValue) {
+        throw StateError('The account preference was not saved to your profile.');
+      }
+    }
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialog) => AlertDialog(
         title: Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
@@ -4843,6 +4857,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               validator: (v) => v == null || v.length < 6 ? 'Use at least 6 characters' : null,
               onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
             ),
+            if (createAccount) ...[
+              const SizedBox(height: 14),
+              Align(alignment: Alignment.centerLeft, child: Text('Choose your account type', style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              const SizedBox(height: 8),
+              AccountTypeSelector(value: selectedAccountType, languageCode: appLanguage,
+                onChanged: (value) => setDialog(() => selectedAccountType = value)),
+            ],
             if (authError != null) ...[
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft, child: Text(authError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
@@ -4902,6 +4923,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     emailRedirectTo: 'sokolink://login-callback/',
                   );
                   _roleFuture = null;
+                  if (response.session != null && response.user != null) {
+                    try {
+                      await persistAccountType(response.user!.id, selectedAccountType);
+                    } catch (error) {
+                      accountPreferenceWarning = 'Your account was created, but the account type could not be saved. Please try again from account settings.';
+                      debugPrint('SokoLink account type save after registration failed: $error');
+                    }
+                  } else {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('sokolink_pending_account_type_$address', selectedAccountType.storageValue);
+                  }
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     await _loadOnlineProducts();
@@ -4909,20 +4941,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     setState(() {});
                     final needsEmailConfirmation = response.session == null;
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(needsEmailConfirmation
+                      content: Text(accountPreferenceWarning ?? (needsEmailConfirmation
                         ? 'Account created. Check your email to confirm it, then sign in.'
-                        : 'Your SokoLink account has been created and you are signed in.'),
+                        : 'Your SokoLink account has been created and you are signed in.')),
                     ));
                   }
                 } else {
-                  await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
+                  final authResponse = await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
                   _roleFuture = null;
+                  final prefs = await SharedPreferences.getInstance();
+                  final pendingType = SokoAccountTypeValues.fromStorageValue(prefs.getString('sokolink_pending_account_type_$address'));
+                  if (pendingType != null && authResponse.user != null) {
+                    try {
+                      await persistAccountType(authResponse.user!.id, pendingType);
+                      await prefs.remove('sokolink_pending_account_type_$address');
+                    } catch (error) {
+                      accountPreferenceWarning = 'You are signed in, but your saved account type could not be applied yet.';
+                      debugPrint('SokoLink pending account type save failed: $error');
+                    }
+                  }
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     await _loadOnlineProducts();
                     await _loadOnlineOrders();
                     setState(() {});
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are signed in to SokoLink.')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountPreferenceWarning ?? 'You are signed in to SokoLink.')));
                   }
                 }
               } catch (e) {
