@@ -746,7 +746,7 @@ class _SellerApplicationStatusPageState extends State<SellerApplicationStatusPag
 }
 
 
-/// Seller fulfillment queue. Server-side RPC validation is authoritative.
+/// Seller fulfillment queue. Each seller advances only their own order items.
 class SellerOrdersPage extends StatefulWidget {
   const SellerOrdersPage({super.key});
   @override
@@ -766,7 +766,7 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
         .stream(primaryKey: ['id']).listen((_) {
       if (mounted) setState(() => _orders = _load());
     }, onError: (Object error) {
-      debugPrint('SokoLink seller order queue realtime unavailable: $error');
+      debugPrint('SokoLink seller order realtime unavailable: $error');
     });
   }
 
@@ -780,7 +780,7 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) throw StateError('Sign in to manage seller orders.');
     final rows = await Supabase.instance.client.from('orders')
-        .select('id,order_number,status,payment_status,total_tzs,created_at,order_items!inner(seller_id,product_name,quantity,line_total_tzs)')
+        .select('id,order_number,status,payment_status,total_tzs,created_at,order_items!inner(seller_id,product_name,quantity,line_total_tzs,fulfillment_status)')
         .eq('order_items.seller_id', user.id)
         .order('created_at', ascending: false).limit(100);
     return rows.map((row) => Map<String, dynamic>.from(row)).toList();
@@ -794,11 +794,20 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
   };
 
   String _label(String status) => switch (status) {
-    'confirmed' => 'Confirm order',
-    'preparing' => 'Mark as preparing',
-    'out_for_delivery' => 'Mark out for delivery',
+    'confirmed' => 'Confirm my items',
+    'preparing' => 'Mark my items as preparing',
+    'out_for_delivery' => 'Mark my items out for delivery',
     _ => status.replaceAll('_', ' '),
   };
+
+  String _sellerStatus(List<dynamic> items) {
+    final statuses = items.map((raw) =>
+      (raw as Map)['fulfillment_status']?.toString() ?? 'pending').toSet();
+    const rank = {'pending': 0, 'confirmed': 1, 'preparing': 2, 'out_for_delivery': 3};
+    if (statuses.isEmpty) return 'pending';
+    return statuses.reduce((a, b) =>
+      (rank[a] ?? 0) <= (rank[b] ?? 0) ? a : b);
+  }
 
   Future<void> _advance(Map<String, dynamic> order, String next) async {
     setState(() => _busy = true);
@@ -808,11 +817,12 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
         'p_new_status': next,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Order status updated. The buyer will see the update.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Your items were updated. The buyer sees the combined order progress.')));
       setState(() => _orders = _load());
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update order: ${error.toString().replaceFirst('Exception: ', '')}')));
+        SnackBar(content: Text('Could not update your items: ${error.toString().replaceFirst('Exception: ', '')}')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -828,7 +838,7 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
       builder: (context, state) {
         if (state.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (state.hasError) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(
-          'Could not load orders. Confirm seller access and the order lifecycle migration.\n${state.error}', textAlign: TextAlign.center)));
+          'Could not load orders. Confirm seller access and apply the order lifecycle migration.\\n${state.error}', textAlign: TextAlign.center)));
         final rows = state.data ?? const [];
         if (rows.isEmpty) return const Center(child: Text('No customer orders yet.'));
         return ListView.builder(
@@ -836,25 +846,26 @@ class _SellerOrdersPageState extends State<SellerOrdersPage> {
           itemCount: rows.length,
           itemBuilder: (context, index) {
             final order = rows[index];
-            final status = (order['status'] ?? 'pending').toString();
             final payment = (order['payment_status'] ?? 'pending').toString();
-            final next = _next(status);
-            final items = (order['order_items'] as List? ?? const [])
-                .map((raw) => '${raw['product_name'] ?? 'Item'} × ${raw['quantity'] ?? 1}')
-                .join('\n');
+            final items = (order['order_items'] as List? ?? const []);
+            final ownStatus = _sellerStatus(items);
+            final next = _next(ownStatus);
+            final itemText = items.map((raw) =>
+              '${raw['product_name'] ?? 'Item'} × ${raw['quantity'] ?? 1}').join('\\n');
             return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(
               crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Order #${order['order_number'] ?? order['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 const SizedBox(height: 6),
-                Text(items),
+                Text(itemText),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, children: [
-                  Chip(label: Text(status.replaceAll('_', ' ').toUpperCase())),
+                  Chip(label: Text('MY ITEMS: ${ownStatus.replaceAll('_', ' ').toUpperCase()}')),
+                  Chip(label: Text('WHOLE ORDER: ${(order['status'] ?? 'pending').toString().replaceAll('_', ' ').toUpperCase()}')),
                   Chip(label: Text('PAYMENT: ${payment.toUpperCase()}')),
                 ]),
-                Text('Total: ${formatTzs(order['total_tzs'])}'),
-                if (status == 'out_for_delivery')
-                  const Padding(padding: EdgeInsets.only(top: 8), child: Text('Waiting for the buyer to confirm receipt.')),
+                Text('Order total: ${formatTzs(order['total_tzs'])}'),
+                if (next == null && ownStatus == 'out_for_delivery')
+                  const Padding(padding: EdgeInsets.only(top: 8), child: Text('Your items are dispatched. The buyer confirms receipt after all sellers deliver.')),
                 if (next != null) Align(alignment: Alignment.centerRight, child: FilledButton(
                   onPressed: _busy || payment != 'paid' ? null : () => _advance(order, next),
                   child: Text(_label(next)),
