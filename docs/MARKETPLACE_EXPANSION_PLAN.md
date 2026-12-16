@@ -15,7 +15,12 @@ This plan tracks approved improvements for a Tanzania-first C2C marketplace. Sta
 9. **Recently viewed:** surfaced in Saved tab using device-local history (PR #81).
 10. **Listing comparison:** compare two or three listings using existing seller-supplied facts; condition/authenticity are not independently verified (PR #82).
 11. **AI marketplace tools:** AI-assisted listing, smart search/price guidance and scam warnings (PR #71).
-12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).\n13. **Account type selector foundation:** five distinct account intents with EN/SW/FR/AR labels and Arabic RTL; selector does not grant seller authorization (PR #92). Registration/settings wiring and persistence are still pending.\n14. **SokoLink Business inventory foundation:** seller dashboard reads the signed-in seller's own listings, shows active/paused/featured counts and filters the inventory (PR #93). This is read-only inventory visibility; bulk publishing, lead management and subscriptions are not active.
+12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).
+13. **Account type selector foundation:** five distinct account intents with EN/SW/FR/AR labels and Arabic RTL; selector does not grant seller authorization (PR #92). Registration/settings wiring and persistence are still pending.
+14. **SokoLink Business inventory foundation:** seller dashboard reads the signed-in seller's own listings, shows active/paused/featured counts and filters inventory (PR #93). Read-only inventory visibility; bulk publishing, lead management and subscriptions are not active.
+15. **Local Services and Trade-In contracts:** documented separate provider/request/quote and approved-merchant/device-offer workflows, including privacy, RLS, moderation and no-wallet safeguards. Design only; no backend or user-facing workflows are enabled.
+16. **Business Advertising contract:** documented sponsored campaign approvals, TZS budgets/caps, labels, frequency limits and aggregate reporting. Design only; no ad delivery or billing is enabled.
+17. **Seller analytics date ranges:** PR #97 adds 7/30/90-day and all-time engagement filters, pending final CI confirmation; active listing counts remain current and completed sales remain lifetime totals.
 
 ## Approved expansion backlog
 
@@ -27,15 +32,15 @@ This plan tracks approved improvements for a Tanzania-first C2C marketplace. Sta
 ### Revenue and merchant growth
 - **Wanted Marketplace:** issue [#83](https://github.com/ahmedazab216-dev/SokoTena/issues/83); secure data/RLS/RPC contract documented in PR #94. Buyer request UI, seller offers and database implementation remain pending. Buyer posting stays free; test seller lead credits/subscription only after qualified-lead measurement.
 - **SokoLink Business:** issue [#84](https://github.com/ahmedazab216-dev/SokoTena/issues/84). Inventory visibility foundation is merged (PR #93); leads, bulk listing and deeper analytics remain pending. Proposed 5,000 / 15,000 / 35,000 TZS monthly tiers are hypotheses only, not live prices or active charges. Keep first five listings free.
-- **Local Services:** issue [#85](https://github.com/ahmedazab216-dev/SokoTena/issues/85). Repair, installation, cleaning and transport provider listings, quotes and service-area discovery.
-- **Trade-In:** issue [#86](https://github.com/ahmedazab216-dev/SokoTena/issues/86). Buyer describes an old device and merchants make transparent upgrade offers; indicative AI estimates must not be presented as guaranteed valuations.
+- **Local Services:** issue [#85](https://github.com/ahmedazab216-dev/SokoTena/issues/85); secure provider/request/quote contract documented. UI and backend remain pending.
+- **Trade-In:** issue [#86](https://github.com/ahmedazab216-dev/SokoTena/issues/86); secure phone/tablet request and approved-merchant offer contract documented. UI, backend and partner pilot remain pending.
 - **Price Radar:** issue [#87](https://github.com/ahmedazab216-dev/SokoTena/issues/87). A read-only production check found only 17 active TZ listings across six category labels; largest group has 8 listings in one location. This is insufficient for reliable price ranges. Normalize categories and wait for at least 20 active listings per category/location segment; label all values as asking prices, never confirmed sale prices.
-- **Local business advertising:** issue [#88](https://github.com/ahmedazab216-dev/SokoTena/issues/88). Clearly labelled sponsored placements, moderation, frequency caps and privacy-safe aggregate reporting.
+- **Local business advertising:** issue [#88](https://github.com/ahmedazab216-dev/SokoTena/issues/88); campaign security/monetization contract merged in PR #98. Sponsored placements, payment and billing are not active.
 - **Same-seller bundle discounts:** issue [#70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Trusted checkout RPC must calculate and persist discounts server-side under locks; never trust client totals.
 
 ## Implementation order
 
-1. Complete app-only seller workflows and bulk-listing UX without charging or claiming unbuilt billing.
+1. Extend SokoLink Business inventory with seller lead inbox and bulk-listing preparation without charging or claiming unbuilt billing.
 2. Build Wanted Marketplace data contract and UI together, with moderation, ownership RLS, offer lifecycle and anti-spam controls.
 3. Add Local Services and Trade-In only after clear separation from used-goods checkout and privacy controls.
 4. Build Price Radar only after reliable data volume and transparent sample thresholds are available.
