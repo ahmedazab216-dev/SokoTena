@@ -1,7 +1,11 @@
 name: Build SokoLink Android APK and AAB
 # Android release artifacts are produced only after an explicit manual dispatch.
 on:
-  # APK/AAB builds are manual-only; pull requests never start this workflow.
+  # Automatically build and publish when this workflow is updated on main.
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
     inputs:
       publish_release:
@@ -334,7 +338,7 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery')
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
