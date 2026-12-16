@@ -56,6 +56,7 @@ create policy "Support updates return requests"
     )
   );
 
+revoke all on public.buyer_order_return_requests from anon, authenticated;
 grant select on public.buyer_order_return_requests to authenticated;
 
 -- Review attribution and timestamps are server-controlled, not client supplied.
