@@ -4813,7 +4813,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String? authError;
     SokoAccountType selectedAccountType = SokoAccountType.individual;
     String? accountPreferenceWarning;
-    Future<void> persistAccountType(String userId, SokoAccountType type) async {
+    Future<void> persistAccountType(SokoAccountType type) async {
       final saved = await Supabase.instance.client.rpc(
         'set_my_account_type',
         params: {'p_account_type': type.storageValue},
@@ -4923,7 +4923,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   _roleFuture = null;
                   if (response.session != null && response.user != null) {
                     try {
-                      await persistAccountType(response.user!.id, selectedAccountType);
+                      await persistAccountType(selectedAccountType);
                     } catch (error) {
                       accountPreferenceWarning = 'Your account was created, but the account type could not be saved. Please try again from account settings.';
                       debugPrint('SokoLink account type save after registration failed: $error');
@@ -4951,7 +4951,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   final pendingType = SokoAccountTypeValues.fromStorageValue(prefs.getString('sokolink_pending_account_type_$address'));
                   if (pendingType != null && authResponse.user != null) {
                     try {
-                      await persistAccountType(authResponse.user!.id, pendingType);
+                      await persistAccountType(pendingType);
                       await prefs.remove('sokolink_pending_account_type_$address');
                     } catch (error) {
                       accountPreferenceWarning = 'You are signed in, but your saved account type could not be applied yet.';
