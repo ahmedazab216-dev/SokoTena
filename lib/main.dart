@@ -1556,6 +1556,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Category:": {'ar': "الفئة:", 'sw': "Aina:", 'fr': "Catégorie :"},
       "Condition:": {'ar': "الحالة:", 'sw': "Hali:", 'fr': "État :"},
       "Condition checks (seller reported)": {'ar': 'فحوصات يذكرها البائع', 'sw': 'Ukaguzi ulioripotiwa na muuzaji', 'fr': 'Contrôles déclarés par le vendeur'},
+      "Search by photo": {'ar': 'البحث بالصورة', 'sw': 'Tafuta kwa picha', 'fr': 'Rechercher par photo'},
+      "Search using a product photo?": {'ar': 'البحث باستخدام صورة المنتج؟', 'sw': 'Kutafuta kwa picha ya bidhaa?', 'fr': 'Rechercher avec une photo du produit ?'},
+      "The photo you choose will be sent to SokoLink's AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.": {'ar': 'سيتم إرسال الصورة التي تختارها إلى خدمة الذكاء الاصطناعي في SokoLink لتحديد كلمات تصف المنتج الظاهر والعثور على إعلانات مشابهة. لا تختر صوراً تحتوي على أشخاص أو مستندات أو معلومات خاصة.', 'sw': 'Picha utakayochagua itatumwa kwa huduma ya AI ya SokoLink ili kutambua bidhaa inayoonekana na kutafuta matangazo yanayofanana. Usichague picha zenye watu, nyaraka au taarifa binafsi.', 'fr': 'La photo choisie sera envoyée au service IA de SokoLink pour identifier les mots-clés visibles du produit et trouver des annonces similaires. Ne choisissez pas de photo contenant des personnes, des documents ou des informations privées.'},
       "Select only checks you personally completed. These are seller statements, not independent verification.": {'ar': 'حدد الفحوصات التي أجريتها بنفسك فقط. هذه إفادات البائع وليست تحققاً مستقلاً.', 'sw': 'Chagua ukaguzi uliofanya mwenyewe tu. Haya ni maelezo ya muuzaji, si uthibitisho huru.', 'fr': 'Sélectionnez uniquement les contrôles que vous avez réellement effectués. Ce sont des déclarations du vendeur, pas une vérification indépendante.'},
       "Not specified": {'ar': "غير محدد", 'sw': "Haijabainishwa", 'fr': "Non précisé"},
       "Safety notice": {'ar': "تنبيه أمان", 'sw': "TAARIFA YA USALAMA", 'fr': "AVIS DE SÉCURITÉ"},
@@ -2349,6 +2352,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in to use visual search.')));
       return;
     }
+    final consent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Search using a product photo?'),
+        content: const Text('The photo you choose will be sent to SokoLink\'s AI service to identify visible product keywords and find similar listings. Do not select photos containing people, documents or private information.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (consent != true) return;
     try {
       final photo = await ImagePicker().pickImage(
         source: ImageSource.gallery,
