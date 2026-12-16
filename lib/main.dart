@@ -367,6 +367,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   bool showHome = false;
   bool soundEnabled = true;
   bool _introChecked = false;
+  bool _homeReady = false;
 
   @override
   void initState() {
@@ -380,20 +381,18 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   }
 
   Future<void> _prepareIntro() async {
-    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    if (prefs.getBool('sokolink_intro_seen_v1') == true) {
-      setState(() { showHome = true; _introChecked = true; });
-      return;
-    }
+    // Play the complete branded coin intro on every fresh app launch.
     setState(() => _introChecked = true);
     _controller.forward();
     Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 3400), () async {
-      if (!mounted) return;
-      await prefs.setBool('sokolink_intro_seen_v1', true);
+    Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
+  }
+
+  void _onHomeReady() {
+    if (mounted && !_homeReady) setState(() => _homeReady = true);
   }
 
   Future<void> _loadSoundPreference() async {
@@ -484,7 +483,44 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
 
   @override
   Widget build(BuildContext context) {
-    if (showHome) return const HomePage();
+    if (showHome) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          HomePage(onReady: _onHomeReady),
+          if (!_homeReady)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF071B38), Color(0xFF123D72), Color(0xFF071B38)],
+                ),
+              ),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SokoLinkLogo(size: 154),
+                    SizedBox(height: 12),
+                    Text('SokoLink', style: TextStyle(
+                      fontSize: 30, fontWeight: FontWeight.w900,
+                      letterSpacing: 1.2, color: Colors.white,
+                    )),
+                    SizedBox(height: 7),
+                    Text('Your market. Your choice.',
+                      style: TextStyle(color: Colors.white70, fontSize: 13)),
+                    SizedBox(height: 18),
+                    SizedBox(width: 22, height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2, color: Colors.white70)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     if (!_introChecked) return const Scaffold(body: Center(child: CircularProgressIndicator()));
     return Scaffold(
       body: Stack(
@@ -913,7 +949,8 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final VoidCallback? onReady;
+  const HomePage({super.key, this.onReady});
   @override State<HomePage> createState() => _HomePageState();
 }
 
@@ -1348,14 +1385,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _initializeApp() async {
-    await _loadPreferences();
-    await _loadShoppingState();
-    await _loadProducts();
-    await _configureNotificationListener();
-    final initialAuthLink = pendingInitialAuthLink;
-    pendingInitialAuthLink = null;
-    if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
-    if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
+    try {
+      await _loadPreferences();
+      await _loadShoppingState();
+      await _loadProducts();
+      await _configureNotificationListener();
+      final initialAuthLink = pendingInitialAuthLink;
+      pendingInitialAuthLink = null;
+      if (initialAuthLink != null) await _handleAuthLink(initialAuthLink);
+      if (pendingPasswordRecovery && mounted) _openPasswordRecoveryScreen();
+    } catch (error, stackTrace) {
+      // A secondary startup service must not leave the branded splash visible forever.
+      debugPrint('SokoLink startup initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (mounted) widget.onReady?.call();
+    }
   }
 
   @override
@@ -1467,6 +1512,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Filter by area (e.g. Kinyerezi, Kariakoo)": {'ar': "تصفية حسب المنطقة (مثل Kinyerezi أو Kariakoo)", 'sw': "Chuja kwa eneo (mf. Kinyerezi, Kariakoo)", 'fr': "Filtrer par quartier (ex. Kinyerezi, Kariakoo)"},
       "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
       "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
+      "Any budget": {'ar': "أي ميزانية", 'sw': "Bajeti yoyote", 'fr': "Tout budget"},
+      "All Tanzania": {'ar': "كل تنزانيا", 'sw': "Tanzania yote", 'fr': "Toute la Tanzanie"},
       "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
       "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
       "Highest price first": {'ar': "الأعلى سعرًا أولًا", 'sw': "Bei ya juu kwanza", 'fr': "Prix décroissant"},
@@ -1665,7 +1712,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Exit": {'ar': "خروج", 'sw': "Toka", 'fr': "Quitter"},
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
-      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
+      'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
@@ -2519,6 +2566,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),controller:_maxBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Wrap(
+      spacing:7, runSpacing:7,
+      children:[
+        ChoiceChip(label:Text(tr('Any budget')),
+          selected:minPriceFilter.isEmpty&&maxPriceFilter.isEmpty,
+          onSelected:(_)=>setState((){
+            minPriceFilter=''; maxPriceFilter='';
+            _minBudgetController.clear(); _maxBudgetController.clear();
+          })),
+        ChoiceChip(label:const Text('0–100k TZS'),
+          selected:minPriceFilter=='0'&&maxPriceFilter=='100000',
+          onSelected:(_)=>setState((){
+            minPriceFilter='0'; maxPriceFilter='100000';
+            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
+          })),
+        ChoiceChip(label:const Text('100k–200k TZS'),
+          selected:minPriceFilter=='100000'&&maxPriceFilter=='200000',
+          onSelected:(_)=>setState((){
+            minPriceFilter='100000'; maxPriceFilter='200000';
+            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
+          })),
+        ChoiceChip(label:const Text('200k–500k TZS'),
+          selected:minPriceFilter=='200000'&&maxPriceFilter=='500000',
+          onSelected:(_)=>setState((){
+            minPriceFilter='200000'; maxPriceFilter='500000';
+            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
+          })),
+        ChoiceChip(label:const Text('500k–1m TZS'),
+          selected:minPriceFilter=='500000'&&maxPriceFilter=='1000000',
+          onSelected:(_)=>setState((){
+            minPriceFilter='500000'; maxPriceFilter='1000000';
+            _minBudgetController.text=minPriceFilter; _maxBudgetController.text=maxPriceFilter;
+          })),
+        ChoiceChip(label:const Text('1m+ TZS'),
+          selected:minPriceFilter=='1000000'&&maxPriceFilter.isEmpty,
+          onSelected:(_)=>setState((){
+            minPriceFilter='1000000'; maxPriceFilter='';
+            _minBudgetController.text=minPriceFilter; _maxBudgetController.clear();
+          })),
+      ],
+    ))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
       Expanded(child:Autocomplete<String>(
         optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
@@ -2618,7 +2706,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
-  Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
+  Widget _card(Product p) {
+    final hasPhotoList = p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty;
+    final hasSinglePhoto = (p.imagePath?.isNotEmpty ?? false) || (p.imageUrl?.isNotEmpty ?? false);
+    final photoCount = hasPhotoList ? p.imagePaths.length + p.imageUrls.length : (hasSinglePhoto ? 1 : 0);
+    return InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
@@ -2627,12 +2719,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
           decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
-          child:Text('${p.imagePaths.length+p.imageUrls.length==0?1:p.imagePaths.length+p.imageUrls.length} ${p.imagePaths.length+p.imageUrls.length==1?'photo':'photos'}',
+          child:Text(photoCount == 0 ? tr('No photo') : '$photoCount ${tr(photoCount == 1 ? 'photo' : 'photos')}',
             style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)))),
         if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
           Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
             decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
-            child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text('Video',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
+            child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.videocam,size:13,color:Colors.white),const SizedBox(width:3),Text(tr('Video'),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
         Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
           icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink))),
         Positioned(left:5,top:5,child:IconButton(
@@ -2651,6 +2743,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
     ])));
+
+  }
 
   Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
     future: () async {
@@ -4887,6 +4981,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
+    Timer? draftSaveTimer;
+    void scheduleDraftSave() {
+      if (publishing) return;
+      draftSaveTimer?.cancel();
+      draftSaveTimer = Timer(const Duration(milliseconds:700), () {
+        saveDraft().catchError((error) {
+          debugPrint('SokoLink automatic draft save failed: $error');
+        });
+      });
+    }
     Future<void> generateAiListingDraft(BuildContext dialogContext, StateSetter setDialog) async {
       if (photos.isEmpty || publishing) return;
       if (Supabase.instance.client.auth.currentUser == null) {
@@ -4922,6 +5026,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         description.text = data['description'].toString();
         if (cats.contains(data['category'].toString())) category = data['category'].toString();
         setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        scheduleDraftSave();
         if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft ready. Review and correct every detail before publishing.')));
       } catch (error) {
         if (dialogContext.mounted) setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
@@ -4967,7 +5072,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty)setDialog(()=>photos.addAll(files.take(10-photos.length)));},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
         OutlinedButton.icon(
           onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
           icon:const Icon(Icons.auto_awesome_rounded),
@@ -4975,28 +5080,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
-        if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:()=>setDialog(()=>photos.removeAt(i)),child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null)setDialog(()=>video=f);},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
+        if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:(){setDialog(()=>photos.removeAt(i));scheduleDraftSave();},child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
-        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
-        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         Align(alignment:Alignment.centerRight,child:TextButton.icon(
           onPressed:publishing?null:() async {
             final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition);
-            if(suggestion!=null&&ctx.mounted)setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));
+            if(suggestion!=null&&ctx.mounted){setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));scheduleDraftSave();}
           },
           icon:const Icon(Icons.insights_outlined,size:17),
           label:Text(tr('Suggest a fair local price')),
         )),
-        DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>location=v??'Dar es Salaam')),
-        TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description')),
-        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>condition=v??'Used - Good condition')),
-        DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v)=>setDialog(()=>category=v??'Other')),
+        DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>location=v??'Dar es Salaam');scheduleDraftSave();}),
+        TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
+        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
+        DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>category=v??'Other');scheduleDraftSave();}),
         const SizedBox(height:10),
         Text(tr('Condition checks (seller reported)'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
         const SizedBox(height:4),
         Text(tr('Select only checks you personally completed. These are seller statements, not independent verification.'),style:const TextStyle(fontSize:11,color:Colors.black54)),
-        Wrap(spacing:6,runSpacing:4,children:ConditionChecklist.prompts(category:category,languageCode:appLanguage).map((prompt)=>FilterChip(label:Text(prompt,style:const TextStyle(fontSize:11)),selected:conditionChecks.contains(prompt),onSelected:publishing?null:(selected)=>setDialog(()=>selected?conditionChecks.add(prompt):conditionChecks.remove(prompt)))).toList()),
+        Wrap(spacing:6,runSpacing:4,children:ConditionChecklist.prompts(category:category,languageCode:appLanguage).map((prompt)=>FilterChip(label:Text(prompt,style:const TextStyle(fontSize:11)),selected:conditionChecks.contains(prompt),onSelected:publishing?null:(selected){setDialog(()=>selected?conditionChecks.add(prompt):conditionChecks.remove(prompt));scheduleDraftSave();})).toList()),
       ]))),
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
@@ -5065,6 +5170,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
     ))));
+    draftSaveTimer?.cancel();
   }}
 
 // Supabase recovery links open this page after the recovery session is exchanged.
