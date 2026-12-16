@@ -1,6 +1,8 @@
 name: Android debug build verification
 
 on:
+  push:
+    branches: [release-readiness/order-lifecycle-seller-status]
   pull_request:
     branches: [tanzania-3d-marketplace-polish]
   workflow_dispatch:
