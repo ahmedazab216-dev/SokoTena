@@ -3785,7 +3785,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage())),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerBusinessProfilePage(languageCode: appLanguage))),
                 icon: const Icon(Icons.store_mall_directory_outlined),
                 label: const Text('My public seller profile'),
               ),
@@ -5332,7 +5332,8 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
 // Optional public storefront for approved SokoLink sellers.
 // Contact details are stored separately and only readable when the seller opts in.
 class SellerBusinessProfilePage extends StatefulWidget {
-  const SellerBusinessProfilePage({super.key});
+  const SellerBusinessProfilePage({super.key, this.languageCode = 'en'});
+  final String languageCode;
   @override
   State<SellerBusinessProfilePage> createState() => _SellerBusinessProfilePageState();
 }
@@ -5487,7 +5488,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       context,
       initialLatitude: _privateLatitude,
       initialLongitude: _privateLongitude,
-      languageCode: appLanguage,
+      languageCode: widget.languageCode,
     );
     if (!mounted || selected == null) return;
     setState(() {
