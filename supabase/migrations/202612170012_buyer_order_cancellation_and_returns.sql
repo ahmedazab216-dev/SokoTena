@@ -90,8 +90,8 @@ begin
     raise exception 'This order can no longer be cancelled in the app. Contact SokoLink support for help';
   end if;
 
-  if v_payment_status = 'paid' then
-    raise exception 'Payment has already been verified. Contact SokoLink support; cancellation does not issue a refund';
+  if v_payment_status not in ('pending', 'failed') then
+    raise exception 'Payment is already submitted or verified. Contact SokoLink support before cancelling; cancellation does not issue a refund';
   end if;
 
   update public.orders
