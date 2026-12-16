@@ -78,6 +78,8 @@ jobs:
           grep -n 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO"/>' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACCESS_FINE_LOCATION' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACCESS_COARSE_LOCATION' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
@@ -92,6 +94,30 @@ jobs:
               s = s.replace("<application", queries + "    <application", 1)
           p.write_text(s)
           PY
+      - name: Configure Google Maps Android API key
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then
+            echo "::error::GOOGLE_MAPS_API_KEY is required for the in-app seller map picker. Add it as a GitHub Actions secret before building Android."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from xml.sax.saxutils import escape
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          marker = "    <application"
+          metadata = '        <meta-data android:name="com.google.android.geo.API_KEY" android:value="' + escape(os.environ["GOOGLE_MAPS_API_KEY"]) + '" />\\n'
+          if "com.google.android.geo.API_KEY" in s:
+              raise SystemExit("Google Maps API key metadata already exists; refusing duplicate insertion.")
+          if marker not in s:
+              raise SystemExit("Could not find application tag for Google Maps API key.")
+          s = s.replace(marker, marker + "\\n" + metadata, 1)
+          p.write_text(s)
+          PY
+          grep -q 'com.google.android.geo.API_KEY' android/app/src/main/AndroidManifest.xml
       - name: Configure SokoLink email confirmation deep link
         run: |
           python3 - <<'PY'
