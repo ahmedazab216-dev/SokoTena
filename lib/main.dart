@@ -5387,14 +5387,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
     }
   }
 
-  static const _tanzaniaRegions = <String>[
-    'Arusha','Dar es Salaam','Dodoma','Geita','Iringa','Kagera','Katavi',
-    'Kigoma','Kilimanjaro','Lindi','Manyara','Mara','Mbeya','Morogoro',
-    'Mtwara','Mwanza','Njombe','Pemba North','Pemba South','Pwani',
-    'Rukwa','Ruvuma','Shinyanga','Simiyu','Singida','Songwe','Tabora',
-    'Tanga','Zanzibar North','Zanzibar South','Zanzibar West',
-  ];
-
+  static const _tanzaniaRegions = tanzaniaSellerRegions;
   static const _areasByRegion = <String, List<String>>{
     'Dar es Salaam':['Ilala','Kinondoni','Temeke','Ubungo','Kigamboni','Kariakoo','Posta','Sinza','Mbezi','Mikocheni','Masaki','Oysterbay','Kinyerezi','Gongolamboto','Ukonga','Pugu','Tabata','Kimara','Tegeta','Mbagala'],
     'Arusha':['Arusha City','Meru','Karatu','Longido','Monduli','Ngorongoro'],
