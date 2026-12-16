@@ -69,13 +69,14 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   bool _loading = true;
   String? _error;
   int _active = 0, _sold = 0, _views = 0, _messages = 0, _featured = 0, _featuredViews = 0;
+  List<Map<String, dynamic>> _topProducts = [];
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     try {
       final user = _db.auth.currentUser;
       if (user == null) throw StateError('Sign in to view seller analytics.');
-      final products = await _db.from('products').select('id,is_active,featured_until').eq('seller_id', user.id);
+      final products = await _db.from('products').select('id,name,is_active,featured_until').eq('seller_id', user.id);
       final productRows = List<Map<String,dynamic>>.from(products);
       final ids = productRows.map((p) => p['id'].toString()).toSet();
       final active = productRows.where((p) => p['is_active'] == true).length;
@@ -92,8 +93,35 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         messages = List<Map<String,dynamic>>.from(await _db.from('product_chat_messages').select('id,product_id').eq('recipient_id', user.id));
         completedItems = List<Map<String,dynamic>>.from(await _db.from('order_items').select('id,quantity,product_id,orders!inner(status)').eq('seller_id', user.id).eq('orders.status','completed'));
       }
+      final performanceByProduct = <String, Map<String, dynamic>>{
+        for (final product in productRows)
+          product['id'].toString(): {
+            'name': (product['name'] ?? 'Listing').toString(),
+            'views': 0,
+            'messages': 0,
+          },
+      };
+      for (final view in views) {
+        final id = view['product_id'].toString();
+        if (performanceByProduct.containsKey(id)) {
+          performanceByProduct[id]!['views'] = (performanceByProduct[id]!['views'] as int) + 1;
+        }
+      }
+      for (final message in messages) {
+        final id = message['product_id'].toString();
+        if (performanceByProduct.containsKey(id)) {
+          performanceByProduct[id]!['messages'] = (performanceByProduct[id]!['messages'] as int) + 1;
+        }
+      }
+      final topProducts = performanceByProduct.entries.map((entry) => {
+        'id': entry.key,
+        ...entry.value,
+      }).toList()
+        ..sort((a, b) => (b['views'] as int).compareTo(a['views'] as int));
+
       if (!mounted) return;
       setState(() {
+        _topProducts = topProducts.take(5).toList();
         _active = active;
         _sold = completedItems.fold<int>(0, (sum, row) => sum + (int.tryParse((row['quantity'] ?? 1).toString()) ?? 1));
         _views = views.length;
@@ -138,6 +166,20 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         )),
         const SizedBox(height: 8),
         const Text('Featured performance counts views while a listing has an active featured period. Payment and ad-spend return calculations will be added when paid promotion tracking is enabled.', style: TextStyle(color: Colors.black54, fontSize: 12)),
+        const SizedBox(height: 18),
+        const Text('Top listings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        if (_topProducts.isEmpty)
+          const Text('Listing-level activity will appear here when customers view or message about your products.', style: TextStyle(color: Colors.black54))
+        else
+          ..._topProducts.map((item) => Card(
+            child: ListTile(
+              leading: const Icon(Icons.inventory_2_outlined, color: Color(0xFF1EB53A)),
+              title: Text(item['name'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${item['views']} views • ${item['messages']} buyer messages'),
+            ),
+          )),
+        const Text('Top listings are ranked by recorded product views. Message counts include messages received by this seller; no buyer identities are shown.', style: TextStyle(color: Colors.black54, fontSize: 12)),
       ]),
   );
 }
