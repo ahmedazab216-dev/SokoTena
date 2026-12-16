@@ -14,6 +14,9 @@ This plan tracks the approved marketplace improvements for Tanzania. It describe
 8. **Same-seller bundle discounts:** tracked in [issue #70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Discounts must be calculated and persisted in a trusted server-side checkout RPC; client totals must never be trusted.
 9. **Seller analytics:** dashboard shows recorded views, received messages, active listings, completed item quantities, featured-listing views and top listings. Paid promotion ROI is not available until payment/ad-spend tracking is implemented.
 
+10. **Global marketplace benchmark:** reviewed Amazon, eBay, Etsy, Vinted and Jiji Tanzania; findings and Tanzania-fit priorities are recorded in [GLOBAL_MARKETPLACE_BENCHMARK_2026-12-16.md](GLOBAL_MARKETPLACE_BENCHMARK_2026-12-16.md). Recently viewed history was already stored locally; PR in progress surfaces it in the Saved tab.
+11. **Cloud watchlist and price-drop alerts:** not yet implemented. Current saved products are device-local; cloud saved-products, seller follows, alert preferences and price history are tracked in [issue #80](https://github.com/ahmedazab216-dev/SokoTena/issues/80).
+
 ## Remaining delivery sequence
 
 ### Low-risk app and presentation work
