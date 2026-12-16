@@ -16,11 +16,13 @@ This plan tracks approved improvements for a Tanzania-first C2C marketplace. Sta
 10. **Listing comparison:** compare two or three listings using existing seller-supplied facts; condition/authenticity are not independently verified (PR #82).
 11. **AI marketplace tools:** AI-assisted listing, smart search/price guidance and scam warnings (PR #71).
 12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).
-13. **Account type selector foundation:** five distinct account intents with EN/SW/FR/AR labels and Arabic RTL; selector does not grant seller authorization (PR #92). Registration/settings wiring and persistence are still pending.
+13. **Account type selector foundation:** five distinct account intents with EN/SW/FR/AR labels and Arabic RTL; selector does not grant seller authorization (PR #92, merged via PR #95). Registration/settings wiring and persistence are still pending.
 14. **SokoLink Business inventory foundation:** seller dashboard reads the signed-in seller's own listings, shows active/paused/featured counts and filters inventory (PR #93). Read-only inventory visibility; bulk publishing, lead management and subscriptions are not active.
-15. **Local Services and Trade-In contracts:** documented separate provider/request/quote and approved-merchant/device-offer workflows, including privacy, RLS, moderation and no-wallet safeguards. Design only; no backend or user-facing workflows are enabled.
-16. **Business Advertising contract:** documented sponsored campaign approvals, TZS budgets/caps, labels, frequency limits and aggregate reporting. Design only; no ad delivery or billing is enabled.
-17. **Seller analytics date ranges:** PR #97 adds 7/30/90-day and all-time engagement filters, pending final CI confirmation; active listing counts remain current and completed sales remain lifetime totals.
+15. **Seller account localization:** seller dashboard, financial-record disclosures, order metrics, reward-point labels, protection-case entry and featured status are localized in EN/SW/FR/AR (PR #100).
+16. **Seller analytics date ranges:** 7/30/90-day and all-time engagement filters, using recorded view/message timestamps; active listing counts remain current and completed sales remain lifetime totals (PR #97).
+17. **Final Android validation checklist:** consolidated release-gate checklist for startup, auth, listings/media, discovery, QR/share, visual search, seller tools, analytics, checkout, buyer protection, AI, languages and accessibility (PR #101). Checklist items remain unpassed until actually tested.
+18. **Local Services and Trade-In contracts:** documented separate provider/request/quote and approved-merchant/device-offer workflows, including privacy, RLS, moderation and no-wallet safeguards. Design only; no backend or user-facing workflows are enabled.
+19. **Business Advertising contract:** documented sponsored campaign approvals, TZS budgets/caps, labels, frequency limits and aggregate reporting. Design only; no ad delivery or billing is enabled.
 
 ## Approved expansion backlog
 
