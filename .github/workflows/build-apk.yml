@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-apk.yml"
+      - "lib/**"
+      - "test/**"
+      - "assets/**"
+      - "pubspec.yaml"
   workflow_dispatch:
     inputs:
       publish_release:
