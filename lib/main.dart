@@ -30,6 +30,7 @@ import 'marketplace_growth_pages.dart';
 import 'voice_search_button.dart';
 import 'product_offers_page.dart';
 import 'buyer_product_offer_page.dart';
+import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'tanzania_location_data.dart';
@@ -3832,6 +3833,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ]);
           return const SizedBox.shrink();
         },
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => SellerAiListingAssistantPage(languageCode: appLanguage),
+          )),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          label: const Text('Create listing with AI from photos'),
+        ),
       ),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
       Padding(
