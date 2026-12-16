@@ -4846,7 +4846,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
-        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\\n\\n');
+        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
         final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {
           final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
