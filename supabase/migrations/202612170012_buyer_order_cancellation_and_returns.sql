@@ -57,8 +57,60 @@ create policy "Support updates return requests"
   );
 
 grant select on public.buyer_order_return_requests to authenticated;
-grant update (status, reviewed_at, reviewed_by)
-  on public.buyer_order_return_requests to authenticated;
+
+-- Review attribution and timestamps are server-controlled, not client supplied.
+create or replace function public.review_buyer_order_return_request(
+  p_request_id uuid,
+  p_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor_id uuid := auth.uid();
+  v_role text;
+  v_current_status text;
+begin
+  if v_actor_id is null then
+    raise exception 'Authentication is required';
+  end if;
+
+  select p.role into v_role
+  from public.profiles p
+  where p.id = v_actor_id;
+
+  if v_role is null or v_role not in ('owner', 'admin', 'support') then
+    raise exception 'Only authorized support staff can review return requests';
+  end if;
+
+  if p_status is null or p_status not in ('under_review', 'approved', 'declined', 'closed') then
+    raise exception 'Invalid return-request status';
+  end if;
+
+  select r.status into v_current_status
+  from public.buyer_order_return_requests r
+  where r.id = p_request_id
+  for update;
+
+  if not found then
+    raise exception 'Return request not found';
+  end if;
+  if v_current_status not in ('received', 'under_review') then
+    raise exception 'This return request has already been decided';
+  end if;
+
+  update public.buyer_order_return_requests
+  set status = p_status,
+      reviewed_at = now(),
+      reviewed_by = v_actor_id
+  where id = p_request_id;
+end;
+$function$;
+
+revoke all on function public.review_buyer_order_return_request(uuid, text) from public, anon;
+grant execute on function public.review_buyer_order_return_request(uuid, text) to authenticated;
 
 create or replace function public.buyer_cancel_marketplace_order(p_order_id uuid)
 returns text
