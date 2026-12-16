@@ -1016,6 +1016,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String locationFilter = '';
   String minPriceFilter = '';
   String maxPriceFilter = '';
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _shopScrollController = ScrollController();
   final TextEditingController _minBudgetController = TextEditingController();
   final TextEditingController _maxBudgetController = TextEditingController();
   String sortMode = 'recommended';
@@ -1470,6 +1472,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
     _fcmOpenedSubscription?.cancel();
+    _searchController.dispose();
+    _shopScrollController.dispose();
     _minBudgetController.dispose();
     _maxBudgetController.dispose();
     final channel = _notificationChannel;
@@ -1766,7 +1770,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},
+      'Home':{'ar':'الرئيسية','sw':'Nyumbani','fr':'Accueil'},
+      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -1785,6 +1791,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Future<void> _loadOnlineProducts({bool loadMore = false}) async {
+    if (!loadMore) { productsOffset = 0; hasMoreProducts = true; }
     if (!supabaseReady || (loadMore && (loadingMoreProducts || !hasMoreProducts))) return;
     if (loadMore && mounted) setState(() => loadingMoreProducts = true);
     try {
@@ -1873,6 +1880,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
       if (mounted) setState(() => loadingMoreProducts = false);
       debugPrint('SokoLink online products: $e');
+    }
+  }
+
+  Future<void> _returnHomeAndRefresh() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      tab = 0;
+      search = '';
+      locationFilter = '';
+      minPriceFilter = '';
+      maxPriceFilter = '';
+      category = 0;
+      discoveryMode = 0;
+      sortMode = 'recommended';
+      compareSelection.clear();
+      _searchController.clear();
+      _minBudgetController.clear();
+      _maxBudgetController.clear();
+    });
+    if (_shopScrollController.hasClients) {
+      await _shopScrollController.animateTo(0,
+        duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+    }
+    await _loadOnlineProducts();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Home page refreshed'))),
+      );
     }
   }
 
@@ -2331,7 +2366,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
           decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
           child:Row(children:[
-            _bottomNavItem(0,Icons.storefront_outlined,Icons.storefront,tr('Shop')),
+            _bottomNavItem(0,Icons.home_outlined,Icons.home_rounded,tr('Home')),
             _bottomNavItem(1,Icons.favorite_border,Icons.favorite,tr('Saved')),
             _bottomNavItem(2,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
             _bottomNavItem(3,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
@@ -2346,7 +2381,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){setState(()=>tab=index);_saveShoppingState();},
+      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(()=>tab=index); _saveShoppingState(); } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:22),
@@ -2620,7 +2655,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
   );
 
-  Widget _shop() => CustomScrollView(slivers:[
+  Widget _shop() => CustomScrollView(controller:_shopScrollController,slivers:[
     SliverToBoxAdapter(child:_header()),
     SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
@@ -2629,7 +2664,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
     )))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
-      Expanded(child:TextField(onChanged:(v)=>setState(()=>search=v),
+      Expanded(child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
         decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
       const SizedBox(width:5),
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
