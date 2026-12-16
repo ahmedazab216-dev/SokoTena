@@ -125,3 +125,69 @@ class _OrderCancellationActionsState extends State<OrderCancellationActions> {
     );
   }
 }
+
+
+/// Buyer-controlled receipt confirmation. It is the only normal path to completed.
+class BuyerConfirmReceiptAction extends StatefulWidget {
+  const BuyerConfirmReceiptAction({super.key, required this.order, required this.language});
+  final Map<String, dynamic> order;
+  final String language;
+  @override
+  State<BuyerConfirmReceiptAction> createState() => _BuyerConfirmReceiptActionState();
+}
+
+class _BuyerConfirmReceiptActionState extends State<BuyerConfirmReceiptAction> {
+  bool _busy = false;
+  String _copy(String en, String sw, String fr, String ar) => switch (widget.language) {
+    'sw' => sw, 'fr' => fr, 'ar' => ar, _ => en,
+  };
+
+  Future<void> _confirm() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(_copy('Confirm you received the order?','Thibitisha kuwa umepokea oda?','Confirmer la réception ?','هل تؤكد استلام الطلب؟')),
+      content: Text(_copy(
+        'Only confirm after you have physically received and checked the items.',
+        'Thibitisha tu baada ya kupokea na kukagua bidhaa.',
+        'Confirmez uniquement après avoir reçu et vérifié les articles.',
+        'لا تؤكد إلا بعد استلام المنتجات وفحصها فعلياً.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_copy('Not yet','Bado','Pas encore','ليس بعد'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_copy('Confirm receipt','Thibitisha kupokea','Confirmer la réception','تأكيد الاستلام'))),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await Supabase.instance.client.rpc('buyer_confirm_marketplace_order_received', params: {
+        'p_order_id': widget.order['id'].toString(),
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_copy(
+        'Receipt confirmed. Thank you.','Umethibitisha kupokea. Asante.','Réception confirmée. Merci.','تم تأكيد الاستلام. شكراً لك.'))));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        error.toString().replaceFirst('Exception: ', ''))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = Supabase.instance.client.auth.currentUser;
+    final eligible = user != null && user.id == widget.order['customer_id']
+        && widget.order['status'] == 'out_for_delivery';
+    if (!eligible) return const SizedBox.shrink();
+    return Card(margin: const EdgeInsets.only(top: 12), child: Padding(
+      padding: const EdgeInsets.all(12), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_copy('Confirm only after the goods arrive.','Thibitisha bidhaa zikishafika.','Confirmez après la livraison.','أكد الاستلام بعد وصول المنتجات.')),
+          const SizedBox(height: 8),
+          FilledButton.icon(onPressed: _busy ? null : _confirm,
+            icon: const Icon(Icons.task_alt),
+            label: Text(_copy('I received the order','Nimepokea oda','J’ai reçu la commande','استلمت الطلب'))),
+          if (_busy) const LinearProgressIndicator(),
+        ],
+      ),
+    ));
+  }
+}
