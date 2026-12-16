@@ -31,6 +31,7 @@ import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'order_protection_actions.dart';
+import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
@@ -881,6 +882,7 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
+      OrderCancellationActions(order: order, language: language),
       OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
@@ -3374,6 +3376,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 order.online ? 'Order submitted — payment status is shown in order details.' : 'Local draft — not submitted.',
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
+              if (order.online && order.id != null &&
+                  const ['awaiting_payment','pending','confirmed'].contains(order.status) &&
+                  (order.details?['payment_status'] ?? '') != 'paid')
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderDetailsPage(
+                        order: order.details ?? {'order_number':order.number,'customer_name':order.customer,'customer_phone':order.phone,'delivery_address':order.address,'total_tzs':order.total,'status':order.status},
+                        translate: tr,
+                        language: appLanguage,
+                      ),
+                    )).then((_) => _loadOnlineOrders()),
+                    icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                    label: const Text('Cancel order', style: TextStyle(color: Colors.red)),
+                  ),
+                ),
               if (order.online && order.id != null &&
                   const ['confirmed','preparing','out_for_delivery','completed'].contains(order.status))
                 Align(
