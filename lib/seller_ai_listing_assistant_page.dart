@@ -140,7 +140,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
           await photo.readAsBytes(),
           fileOptions: FileOptions(contentType: _mime(photo.name), upsert: false),
         );
-        urls.add(_db.storage.from('sokotena-products').getPublicUrl(objectPath));
+        paths.add(objectPath);
       }
       await _db.from('seller_ai_listing_drafts').insert({
         'seller_id': user.id,
