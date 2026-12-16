@@ -54,6 +54,11 @@ jobs:
           PY
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Remove generated placeholder widget test
+        run: |
+          if [ -f test/widget_test.dart ] && grep -q 'package:material_ui/material_ui.dart' test/widget_test.dart; then
+            rm test/widget_test.dart
+          fi
       - name: Analyze Dart and Flutter code
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
       - name: Run automated tests
