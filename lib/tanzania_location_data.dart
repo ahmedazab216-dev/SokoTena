@@ -29,8 +29,7 @@ const Map<String, List<String>> tanzaniaCouncilsByRegion = {
   'Simiyu': ['Bariadi', 'Bariadi Town', 'Itilima', 'Meatu', 'Maswa', 'Busega'],
   'Geita': ['Geita', 'Geita Town', "Nyang'hwale", 'Mbogwe', 'Bukombe', 'Chato'],
   'Songwe': ['Momba', 'Tunduma Town', 'Songwe', 'Mbozi', 'Ileje'],
-  // Keep the app's existing English Zanzibar region labels for compatibility
-  // with saved seller profiles while offering current council suggestions.
+  // Use the official five Zanzibar region names from the NBS 2022 report.
   'Kaskazini Unguja': ['Kaskazini A', 'Kaskazini B', 'Kaskazini B Town'],
   'Kusini Unguja': ['Kati', 'Kusini'],
   'Mjini Magharibi': ['Mjini', 'Magharibi A', 'Magharibi B'],
@@ -38,8 +37,8 @@ const Map<String, List<String>> tanzaniaCouncilsByRegion = {
   'Kusini Pemba': ['Chake Chake', 'Mkoani'],
 };
 
-/// Region labels used by the existing seller profile form. These retain the
-/// app's current English Zanzibar names to avoid rewriting saved profile data.
+/// Official 31-region selector list. Legacy English Zanzibar labels are
+/// normalized on read by [normalizeTanzaniaSellerRegion].
 const List<String> tanzaniaSellerRegions = [
   'Arusha', 'Dar es Salaam', 'Dodoma', 'Geita', 'Iringa', 'Kagera', 'Katavi',
   'Kigoma', 'Kilimanjaro', 'Lindi', 'Manyara', 'Mara', 'Mbeya', 'Morogoro',
