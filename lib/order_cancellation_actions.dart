@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'order_cancellation_rules.dart';
+
 /// Buyer actions for cancelling an eligible order or requesting a return.
 /// Cancellation is a status change only; it never initiates a payment refund.
 class OrderCancellationActions extends StatefulWidget {
@@ -19,11 +21,12 @@ class _OrderCancellationActionsState extends State<OrderCancellationActions> {
   };
   bool get _isBuyer => Supabase.instance.client.auth.currentUser?.id == widget.order['customer_id'];
   String get _status => (widget.order['status'] ?? '').toString();
-  // Keep the button aligned with the server-side cancellation RPC.
-  // Orders with submitted/manual-review payments must go through support.
-  bool get _canCancel => const ['pending', 'confirmed'].contains(_status)
-      && const ['pending', 'failed'].contains((widget.order['payment_status'] ?? '').toString());
-  bool get _canRequestReturn => _status == 'completed';
+  // The database RPC remains authoritative; these rules only control UI visibility.
+  bool get _canCancel => isBuyerOrderCancellationEligible(
+    status: _status,
+    paymentStatus: (widget.order['payment_status'] ?? '').toString(),
+  );
+  bool get _canRequestReturn => isBuyerOrderReturnEligible(_status);
 
   Future<void> _cancelOrder() async {
     final confirmed = await showDialog<bool>(
