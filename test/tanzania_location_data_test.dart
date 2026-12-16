@@ -4,7 +4,9 @@ import 'package:sokotena/tanzania_location_data.dart';
 void main() {
   group('Tanzania seller location suggestions', () {
     test('covers all 31 Tanzania regions', () {
+      expect(tanzaniaSellerRegions, hasLength(31));
       expect(tanzaniaCouncilsByRegion, hasLength(31));
+      expect(tanzaniaCouncilsByRegion.keys.toSet(), tanzaniaSellerRegions.toSet());
       expect(tanzaniaCouncilsByRegion.values.every((items) => items.isNotEmpty), isTrue);
     });
 
