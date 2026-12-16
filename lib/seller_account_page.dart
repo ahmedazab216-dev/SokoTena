@@ -543,14 +543,13 @@ class _ReturnRequestReviewPageState extends State<ReturnRequestReviewPage> {
     );
     if (chosen != true || !mounted) return;
     try {
-      await Supabase.instance.client
-          .from('buyer_order_return_requests')
-          .update({
-            'status': status,
-            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-            'reviewed_by': current.id,
-          })
-          .eq('id', item['id'].toString());
+      await Supabase.instance.client.rpc(
+        'review_buyer_order_return_request',
+        params: {
+          'p_request_id': item['id'].toString(),
+          'p_status': status,
+        },
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Return request review saved.')),
