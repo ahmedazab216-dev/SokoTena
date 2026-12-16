@@ -1,7 +1,9 @@
 name: Build SokoLink Android APK and AAB
 # Android release artifacts are produced only after an explicit manual dispatch.
 on:
-  # APK/AAB builds are manual-only; pull requests never start this workflow.
+  # One controlled release-candidate build; later builds remain manual-only.
+  push:
+    branches: [release-candidate-build-1]
   workflow_dispatch:
     inputs:
       publish_release:
