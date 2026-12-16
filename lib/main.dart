@@ -2628,8 +2628,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
-    avatar: Icon(icon,size:17,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
-    label: Text(label,style:TextStyle(fontWeight:FontWeight.w800,color:discoveryMode==value?Colors.white:ink)),
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+    avatar: Icon(icon,size:12,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
+    label: Text(label,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:discoveryMode==value?Colors.white:ink)),
     selected: discoveryMode==value,
     onSelected: (_) {
       if (value == 1) {
@@ -2643,140 +2645,64 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
   );
 
-  Widget _shop() => CustomScrollView(controller:_shopScrollController,slivers:[
-    SliverToBoxAdapter(child:_header()),
-    SliverToBoxAdapter(child:MarketplacePromoBanner(language:appLanguage,onTap:(index)=>_handlePromoAction(index))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,10,20,4),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-      style:FilledButton.styleFrom(backgroundColor:const Color(0xFF1EB53A),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:12,vertical:9)),
-      onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),
-      icon:const Icon(Icons.auto_awesome_rounded,size:18),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:12,fontWeight:FontWeight.w800)), 
-    )))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,4,20,8),child:Row(children:[
-      Expanded(child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
-        decoration:InputDecoration(hintText:tr('Search products...'),prefixIcon:const Icon(Icons.search,color:green),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)))),
+  Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
+    SliverToBoxAdapter(child: _header()),
+    SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(12,2,12,4), child: Row(children: [
+      Expanded(child: SizedBox(height:40,child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
+        style:const TextStyle(fontSize:12),
+        decoration:InputDecoration(hintText:tr('Search products...'),hintStyle:const TextStyle(fontSize:11),
+          prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Colors.white,
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
+      SizedBox(width:31,height:36,child:VoiceSearchButton(languageCode:appLanguage,onText:(v)=>setState(()=>search=v))),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(children:[
+      Expanded(child:SizedBox(height:36,child:TextField(controller:_budgetController,style:const TextStyle(fontSize:10),
+        onChanged:(v){final n=v.replaceAll(',','').replaceAll(' TZS','').trim();final parts=n.split(RegExp(r'[–-]'));final range=parts.length==2&&parts.every((x)=>int.tryParse(x.trim())!=null);final digits=n.replaceAll(RegExp(r'[^0-9]'),'');setState((){if(range){minPriceFilter=parts[0].trim();maxPriceFilter=parts[1].trim();}else if(n.toLowerCase().startsWith('over ')){minPriceFilter=digits;maxPriceFilter='';}else{minPriceFilter='';maxPriceFilter=digits;}});},
+        decoration:InputDecoration(hintText:tr('Budget in TZS'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.payments_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none))))),
       const SizedBox(width:5),
-      VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
-      IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
-      IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
-      IconButton(tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+      Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
+        optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
+        onSelected:(v)=>setState(()=>locationFilter=v),
+        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
+        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
+      ))),
+      SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(()=>{sortMode=v;discoveryMode=0;}),itemBuilder:(_)=>[
+        PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
+      ],child:const Icon(Icons.tune_rounded,color:green,size:19))),
     ]))),
-    SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-        child: TextField(
-          key: const ValueKey('sokolink-budget'),
-          controller: _budgetController,
-          keyboardType: TextInputType.text,
-          onChanged: (value) {
-            final normalized = value.replaceAll(',', '').replaceAll(' TZS', '').trim();
-            final rangeParts = normalized.split(RegExp(r'[–-]'));
-            final hasRange = rangeParts.length == 2 && rangeParts.every((part) => int.tryParse(part.trim()) != null);
-            final isOverBudget = normalized.toLowerCase().startsWith('over ');
-            final digits = normalized.replaceAll(RegExp(r'[^0-9]'), '');
-            setState(() {
-              if (hasRange) {
-                minPriceFilter = rangeParts[0].trim();
-                maxPriceFilter = rangeParts[1].trim();
-              } else if (isOverBudget) {
-                minPriceFilter = digits;
-                maxPriceFilter = '';
-              } else {
-                minPriceFilter = '';
-                maxPriceFilter = digits;
-              }
-            });
-          },
-          decoration: InputDecoration(
-            hintText: tr('Budget in TZS (type an amount)'),
-            prefixIcon: const Icon(Icons.payments_outlined, color: green, size: 19),
-            suffixIcon: PopupMenuButton<String>(
-              tooltip: 'Budget suggestions',
-              icon: const Icon(Icons.arrow_drop_down_circle_outlined, color: green),
-              onSelected: _applyBudgetSuggestion,
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'Any budget', child: Text('Any budget')),
-                PopupMenuItem(value: 'Up to 100,000 TZS', child: Text('Up to 100,000 TZS')),
-                PopupMenuItem(value: '100,000–200,000 TZS', child: Text('100,000–200,000 TZS')),
-                PopupMenuItem(value: '200,000–500,000 TZS', child: Text('200,000–500,000 TZS')),
-                PopupMenuItem(value: '500,000–1,000,000 TZS', child: Text('500,000–1,000,000 TZS')),
-                PopupMenuItem(value: 'Over 1,000,000 TZS', child: Text('Over 1,000,000 TZS')),
-              ],
-            ),
-            filled: true,
-            fillColor: Colors.white,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(14),
-              borderSide: BorderSide.none,
-            ),
-          ),
-        ),
-      ),
-    ),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
-      Expanded(child:Autocomplete<String>(
-        optionsBuilder:(value){final query=value.text.trim().toLowerCase();if(query.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((area)=>area.toLowerCase().contains(query)).take(8);},
-        onSelected:(value)=>setState(()=>locationFilter=value),
-        fieldViewBuilder:(context,controller,focusNode,onSubmit){
-          if(controller.text!=locationFilter){
-            controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));
-          }
-          return TextField(controller:controller,focusNode:focusNode,onChanged:(value)=>setState(()=>locationFilter=value),decoration:InputDecoration(hintText:tr('Filter by area (e.g. Kinyerezi, Kariakoo)'),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:19),suffixIcon:locationFilter.isEmpty?null:IconButton(icon:const Icon(Icons.close,size:18),onPressed:(){controller.clear();setState(()=>locationFilter='');}),filled:true,fillColor:Colors.white,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:11),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)));
-        },
-        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:5,borderRadius:BorderRadius.circular(12),child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:220),child:ListView(shrinkWrap:true,padding:const EdgeInsets.symmetric(vertical:6),children:options.map((area)=>ListTile(dense:true,leading:const Icon(Icons.location_on_outlined,size:17,color:green),title:Text(area,style:const TextStyle(fontSize:13)),onTap:()=>onSelected(area))).toList())))),
-      )),
-      const SizedBox(width:8),
-      PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(value)=>setState(() { sortMode=value; discoveryMode=0; }),
-        itemBuilder:(_)=>[
-          PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),
-          PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),
-          PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),
-          PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),
-          PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
-        ],child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.tune_rounded,color:green))),
+    SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
+      _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Wrap(spacing:8,runSpacing:8,children:[
-      _discoveryChip('All',0,Icons.storefront_outlined),
-      _discoveryChip('Offers',1,Icons.local_offer_outlined),
-      _discoveryChip('Trending',2,Icons.trending_up_rounded),
-      _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Colors.white,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+      Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
+      TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
+      TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
     ]))),
-    if (compareSelection.isNotEmpty)
-      SliverToBoxAdapter(child:Padding(
-        padding:const EdgeInsets.fromLTRB(18,4,18,10),
-        child:Row(children:[
-          Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',
-            style:const TextStyle(fontWeight:FontWeight.w800,color:ink))),
-          TextButton.icon(
-            onPressed:compareSelection.length>=2?_openCompare:null,
-            icon:const Icon(Icons.compare_arrows_rounded),
-            label:Text(tr('Compare')),
-          ),
-          TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
-        ]),
-      )),
-    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
-    if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:212,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:154,child:_card(recentlyViewedProducts[index])))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      const Text('Popular near you',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:ink)),
+      Text('${shown.length} items',style:const TextStyle(fontSize:10,color:Colors.black54)),
     ]))),
-    if (personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Picked for you'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
-      SizedBox(height:238,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index)=>SizedBox(width:168,child:_card(personalizedProducts[index])))),
+    SliverPadding(padding:const EdgeInsets.fromLTRB(9,0,9,8),sliver:SliverGrid(
+      delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
+      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:MediaQuery.of(context).size.width>=700?4:MediaQuery.of(context).size.width>=480?3:2,mainAxisSpacing:7,crossAxisSpacing:7,childAspectRatio:.80))),
+    if(supabaseReady&&hasMoreProducts) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Center(child:OutlinedButton.icon(onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),icon:loadingMoreProducts?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more,size:16),label:Text(loadingMoreProducts?'Loading...':'Load more products',style:const TextStyle(fontSize:10)))))),
+    if(recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Recently viewed'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:185,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:136,child:_card(recentlyViewedProducts[i])))),
+    ]))),
+    if(personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Picked for you'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:195,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:142,child:_card(personalizedProducts[i])))),
     ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
-    SliverToBoxAdapter(child:SizedBox(height:76,child:ListView.separated(padding:const EdgeInsets.fromLTRB(20,18,20,4),scrollDirection:Axis.horizontal,itemCount:cats.length,
-      separatorBuilder:(_,__)=>const SizedBox(width:9),itemBuilder:(c,i)=>ChoiceChip(label:Text(cats[i]),selected:category==i,onSelected:(_)=>setState(()=>category=i),
-      selectedColor:green,backgroundColor:Colors.white,labelStyle:TextStyle(color:category==i?Colors.white:ink,fontWeight:FontWeight.w600),side:BorderSide.none)))),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-      const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
-    SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:.94))),
-    if (supabaseReady && hasMoreProducts)
-      SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
-        onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
-        icon:loadingMoreProducts?const SizedBox(width:16,height:16,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more),
-        label:Text(loadingMoreProducts?'Loading...':'Load more products')))))
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
+    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
   ]);
 
   Widget _productVisual(Product p) => ProductCardMedia(product:p);
