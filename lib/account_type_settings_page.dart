@@ -19,6 +19,13 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
 
   bool get _isArabic => widget.languageCode == 'ar';
 
+  String _copy(String en, String sw, String fr, String ar) => switch (widget.languageCode) {
+    'sw' => sw,
+    'fr' => fr,
+    'ar' => ar,
+    _ => en,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -48,20 +55,16 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
         'set_my_account_type',
         params: {'p_account_type': selected.storageValue},
       );
-      if (saved != selected.storageValue) {
-        throw StateError('The account type was not saved.');
-      }
+      if (saved != selected.storageValue) throw StateError('The account type was not saved.');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_isArabic ? 'تم حفظ نوع الحساب.' : 'Account type saved.'),
+        content: Text(_copy('Account type saved.', 'Aina ya akaunti imehifadhiwa.', 'Type de compte enregistré.', 'تم حفظ نوع الحساب.')),
       ));
       setState(() => _accountTypeFuture = Future.value(selected));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(_isArabic
-            ? 'تعذر حفظ نوع الحساب. حاول مرة أخرى.'
-            : 'Could not save the account type. Please try again.'),
+        content: Text(_copy('Could not save the account type. Please try again.', 'Aina ya akaunti haikuweza kuhifadhiwa. Jaribu tena.', 'Impossible d’enregistrer le type de compte. Réessayez.', 'تعذر حفظ نوع الحساب. حاول مرة أخرى.')),
       ));
       debugPrint('SokoLink account type settings save failed: $error');
     } finally {
@@ -75,7 +78,7 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
       textDirection: _isArabic ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_isArabic ? 'نوع الحساب' : 'Account type'),
+          title: Text(_copy('Account type', 'Aina ya akaunti', 'Type de compte', 'نوع الحساب')),
         ),
         body: FutureBuilder<SokoAccountType>(
           future: _accountTypeFuture,
@@ -88,9 +91,12 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    _isArabic
-                        ? 'تعذر تحميل نوع الحساب. تأكد من تفعيل تحديث الحساب ثم أعد المحاولة.'
-                        : 'Could not load your account type. Make sure the account-type update is enabled, then try again.',
+                    _copy(
+                      'Could not load your account type. Make sure the account-type update is enabled, then try again.',
+                      'Aina ya akaunti haikuweza kupakiwa. Hakikisha sasisho limewashwa, kisha ujaribu tena.',
+                      'Impossible de charger votre type de compte. Vérifiez que la mise à jour est activée, puis réessayez.',
+                      'تعذر تحميل نوع الحساب. تأكد من تفعيل تحديث الحساب ثم أعد المحاولة.',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -101,9 +107,12 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
               padding: const EdgeInsets.all(20),
               children: [
                 Text(
-                  _isArabic
-                      ? 'يمكنك تغيير نوع حسابك في أي وقت.'
-                      : 'You can change your marketplace account type at any time.',
+                  _copy(
+                    'You can change your marketplace account type at any time.',
+                    'Unaweza kubadilisha aina ya akaunti yako wakati wowote.',
+                    'Vous pouvez modifier votre type de compte à tout moment.',
+                    'يمكنك تغيير نوع حسابك في أي وقت.',
+                  ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 16),
@@ -116,14 +125,17 @@ class _AccountTypeSettingsPageState extends State<AccountTypeSettingsPage> {
                 FilledButton(
                   onPressed: _saving || selected == snapshot.data ? null : _save,
                   child: Text(_saving
-                      ? (_isArabic ? 'جارٍ الحفظ...' : 'Saving...')
-                      : (_isArabic ? 'حفظ التغيير' : 'Save changes')),
+                      ? _copy('Saving...', 'Inahifadhi...', 'Enregistrement...', 'جارٍ الحفظ...')
+                      : _copy('Save changes', 'Hifadhi mabadiliko', 'Enregistrer', 'حفظ التغيير')),
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  _isArabic
-                      ? 'تغيير نوع الحساب لا يمنح صلاحية البيع أو صلاحيات الإدارة تلقائياً. طلب اعتماد البائع منفصل.'
-                      : 'Changing your account type does not grant seller or admin permissions. Seller approval remains a separate process.',
+                  _copy(
+                    'Changing your account type does not grant seller or admin permissions. Seller approval remains a separate process.',
+                    'Kubadilisha aina ya akaunti hakukupi ruhusa ya kuuza au kusimamia moja kwa moja. Uidhinishaji wa muuzaji ni mchakato tofauti.',
+                    'Changer de type de compte ne donne pas automatiquement les droits de vente ou d’administration. L’approbation vendeur reste séparée.',
+                    'تغيير نوع الحساب لا يمنح صلاحية البيع أو صلاحيات الإدارة تلقائياً. طلب اعتماد البائع منفصل.',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
