@@ -44,6 +44,10 @@ create policy "Buyers make offers on active listings"
     buyer_id = (select auth.uid())
     and buyer_id <> seller_id
     and status = 'pending'
+    and seller_response = ''
+    and created_at between now() - interval '1 minute' and now() + interval '1 minute'
+    and expires_at > now()
+    and expires_at <= now() + interval '48 hours'
     and exists (
       select 1
       from public.products p
