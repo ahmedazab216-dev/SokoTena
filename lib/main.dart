@@ -2810,7 +2810,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name,languageCode:appLanguage),
           icon:const Icon(Icons.qr_code_2_outlined),
-          label:const Text('Show listing QR code'),
+          label: Text(appLanguage == 'ar' ? 'عرض رمز QR للإعلان' : appLanguage == 'sw' ? 'Onyesha msimbo wa QR wa tangazo' : appLanguage == 'fr' ? 'Afficher le code QR de l’annonce' : 'Show listing QR code'),
         )),
       if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:TextButton.icon(
