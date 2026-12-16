@@ -1,5 +1,63 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'product_chat_page.dart';
+import 'marketplace_report_dialog.dart';
+
+class SavedSearchesPage extends StatefulWidget {
+  const SavedSearchesPage({super.key});
+  @override
+  State<SavedSearchesPage> createState() => _SavedSearchesPageState();
+}
+class _SavedSearchesPageState extends State<SavedSearchesPage> {
+  final _db = Supabase.instance.client;
+  bool _loading = true;
+  String? _error;
+  List<Map<String,dynamic>> _rows = [];
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final user = _db.auth.currentUser;
+      if (user == null) throw StateError('Sign in to view saved searches.');
+      final rows = await _db.from('saved_searches').select().eq('user_id', user.id).order('created_at', ascending: false);
+      if (!mounted) return;
+      setState(() { _rows = List<Map<String,dynamic>>.from(rows); _loading = false; });
+    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+  }
+  Future<void> _delete(String id) async {
+    try {
+      await _db.from('saved_searches').delete().eq('id', id).eq('user_id', _db.auth.currentUser!.id);
+      if (mounted) setState(() => _rows.removeWhere((row) => row['id'].toString() == id));
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not delete this saved search.'))); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Saved searches')),
+    body: _loading ? const Center(child: CircularProgressIndicator())
+      : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
+      : _rows.isEmpty ? const Center(child: Text('No saved searches yet. Save a search from the marketplace to receive matching-product alerts.'))
+      : ListView.separated(
+        padding: const EdgeInsets.all(16), itemCount: _rows.length,
+        separatorBuilder: (_,__) => const Divider(),
+        itemBuilder: (context, index) {
+          final row = _rows[index];
+          final parts = <String>[
+            if ((row['query_text'] ?? '').toString().trim().isNotEmpty) '"${row['query_text']}"',
+            if ((row['category'] ?? '').toString().trim().isNotEmpty) row['category'].toString(),
+            if ((row['location'] ?? '').toString().trim().isNotEmpty) row['location'].toString(),
+            if (row['max_price_tzs'] != null) 'Up to TZS ${row['max_price_tzs']}',
+          ];
+          return ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.notifications_active_outlined)),
+            title: Text(parts.join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: const Text('Alerts when a matching item is published'),
+            trailing: IconButton(tooltip: 'Delete saved search', onPressed: () => _delete(row['id'].toString()), icon: const Icon(Icons.delete_outline, color: Colors.red)),
+          );
+        },
+      ),
+  );
+}
 
 class SellerAnalyticsPage extends StatefulWidget {
   final String languageCode;
@@ -7,7 +65,6 @@ class SellerAnalyticsPage extends StatefulWidget {
   @override
   State<SellerAnalyticsPage> createState() => _SellerAnalyticsPageState();
 }
-
 class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
   final _db = Supabase.instance.client;
   bool _loading = true;
@@ -226,7 +283,7 @@ class _MarketplaceReportsPageState extends State<MarketplaceReportsPage> {
             subtitle: Text('${row['target_type']} • ${row['details'] ?? ''}', maxLines: 3, overflow: TextOverflow.ellipsis),
             onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text(row['reason'].toString()), content: Text('Report type: ${row['target_type']}\nDetails: ${row['details'] ?? 'None'}\nStatus: ${row['status']}'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))])),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(tooltip: 'Reply to report', onPressed: () => _reply(row), icon: const Icon(Icons.reply_outlined)),
+              IconButton(tooltip: 'Reply to customer', onPressed: () => _reply(row), icon: const Icon(Icons.reply_outlined)),
               PopupMenuButton<String>(onSelected: (v) => _setStatus(row['id'].toString(), v), itemBuilder: (_) => const [
                 PopupMenuItem(value: 'under_review', child: Text('Under review')),
                 PopupMenuItem(value: 'resolved', child: Text('Resolved')),
@@ -247,23 +304,226 @@ class _VerifiedSellersAdminPageState extends State<VerifiedSellersAdminPage> {
   final _db = Supabase.instance.client;
   bool _loading = true;
   String? _error;
+  List<Map<String,dynamic>> _applications = [];
+  Set<String> _verified = {};
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final apps = await _db.from('seller_applications').select('user_id,business_name,location,status').eq('status','approved').order('reviewed_at', ascending: false);
+      final badges = await _db.from('seller_verified_badges').select('seller_id');
+      if (!mounted) return;
+      setState(() {
+        _applications = List<Map<String,dynamic>>.from(apps);
+        _verified = List<Map<String,dynamic>>.from(badges).map((r) => r['seller_id'].toString()).toSet();
+        _loading = false;
+      });
+    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+  }
+  Future<void> _toggle(String sellerId, bool add) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text(add ? 'Award Verified Seller badge?' : 'Remove Verified Seller badge?'),
+      content: Text(add
+        ? 'Confirm that the seller identity and business details have been checked by SokoLink staff. Approval of seller registration alone is not enough.'
+        : 'The public Verified Seller badge will be removed.'),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm'))],
+    ));
+    if (ok != true) return;
+    try {
+      if (add) {
+        await _db.from('seller_verified_badges').insert({'seller_id': sellerId});
+      } else {
+        await _db.from('seller_verified_badges').delete().eq('seller_id', sellerId);
+      }
+      await _load();
+    } catch (_) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not update seller verification.'))); }
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Verified seller review'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    body: _loading ? const Center(child: CircularProgressIndicator())
+      : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
+      : _applications.isEmpty ? const Center(child: Text('No approved seller applications yet.'))
+      : ListView.separated(padding: const EdgeInsets.all(12), itemCount: _applications.length, separatorBuilder: (_,__) => const Divider(),
+        itemBuilder: (context, i) {
+          final row = _applications[i]; final id = row['user_id'].toString(); final verified = _verified.contains(id);
+          return ListTile(
+            leading: Icon(verified ? Icons.verified : Icons.storefront_outlined, color: verified ? Color(0xFF0B5D1E) : Colors.grey),
+            title: Text(row['business_name']?.toString() ?? 'Seller'),
+            subtitle: Text('${row['location'] ?? ''} • Seller ID: ${id.substring(0, 8)}'),
+            trailing: TextButton(onPressed: () => _toggle(id, !verified), child: Text(verified ? 'Remove badge' : 'Verify seller')),
+          );
+        }),
+  );
+}
+
+class SharedProductPage extends StatefulWidget {
+  const SharedProductPage({super.key, required this.productId});
+  final String productId;
+  @override
+  State<SharedProductPage> createState() => _SharedProductPageState();
+}
+class _SharedProductPageState extends State<SharedProductPage> {
+  bool _loading = true;
+  String? _error;
+  Map<String,dynamic>? _product;
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final db = Supabase.instance.client;
+      final rows = await db.from('marketplace_products').select('id,name,category,description,price_amount,price_currency,location,image_url,image_urls,video_url,condition,seller_id').eq('id', widget.productId).maybeSingle();
+      if (rows == null) throw StateError('This listing is no longer available.');
+      if (mounted) setState(() { _product = Map<String,dynamic>.from(rows); _loading = false; });
+      if (Supabase.instance.client.auth.currentUser != null) {
+        await db.rpc('record_product_view', params: {'p_product_id': widget.productId});
+      }
+    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    final p = _product;
+    final image = (p?['image_urls'] as List?)?.isNotEmpty == true ? (p!['image_urls'] as List).first.toString() : p?['image_url']?.toString();
+    return Scaffold(
+      appBar: AppBar(title: const Text('SokoLink product')),
+      body: _loading ? const Center(child: CircularProgressIndicator())
+        : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!)))
+        : ListView(padding: const EdgeInsets.all(18), children: [
+          if (image != null && image.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(18), child: Image.network(image, height: 240, fit: BoxFit.cover, errorBuilder: (_,__,___) => const SizedBox(height: 150, child: Icon(Icons.broken_image_outlined)))),
+          const SizedBox(height: 16),
+          Text(p!['name'].toString(), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          Text('TZS ${p['price_amount'] ?? 0} • ${p['location'] ?? ''}', style: const TextStyle(color: Color(0xFF1EB53A), fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          Text(p['description']?.toString() ?? ''),
+          const SizedBox(height: 18),
+          const Text('Safety reminder: meet in a public place, inspect the item before paying, and report suspicious listings. SokoLink does not hold payments for this transaction.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: Supabase.instance.client.auth.currentUser == null ? null : () => Navigator.push(context, MaterialPageRoute<void>(builder: (_) => ProductChatPage(productId: widget.productId, productName: p['name'].toString()))),
+            icon: const Icon(Icons.chat_bubble_outline), label: const Text('Chat with seller'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => MarketplaceReportDialog.show(context, targetType: 'listing', productId: widget.productId),
+            icon: const Icon(Icons.flag_outlined), label: const Text('Report listing'),
+          ),
+        ]),
+    );
+  }
+}
+
+
+class SafetyCenterPage extends StatelessWidget {
+  const SafetyCenterPage({super.key});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('SokoLink Safety Center')),
+    body: ListView(padding: const EdgeInsets.all(18), children: [
+      const Text('Stay safe when buying and selling', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      const Text('Use these steps before meeting a buyer or seller:', style: TextStyle(color: Colors.black54)),
+      const SizedBox(height: 14),
+      _SafetyTip(icon: Icons.location_on_outlined, title: 'Meet in a public place', body: 'Choose a busy, well-lit public location. Avoid isolated places and tell someone where you are going.'),
+      _SafetyTip(icon: Icons.visibility_outlined, title: 'Inspect before paying', body: 'Check the item, test it where possible, and confirm that it matches the listing before handing over money.'),
+      _SafetyTip(icon: Icons.lock_outline, title: 'Protect your account', body: 'Never share passwords, one-time codes, PINs or banking details with another user.'),
+      _SafetyTip(icon: Icons.payments_outlined, title: 'Avoid advance-payment pressure', body: 'Be cautious if someone demands a deposit, asks you to pay outside the agreed arrangement, or pressures you to act quickly.'),
+      _SafetyTip(icon: Icons.chat_outlined, title: 'Keep communication in SokoLink', body: 'Use the in-app chat so you can refer to the conversation if you need help from support.'),
+      _SafetyTip(icon: Icons.flag_outlined, title: 'Report suspicious behaviour', body: 'Open the listing or chat menu and report the listing or account. Our support team can review the report and update its status.'),
+      const SizedBox(height: 10),
+      const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('SokoLink currently provides marketplace communication and safety guidance. It does not hold money in escrow or guarantee a private transaction. Inspect items and agree on payment safely.', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)))),
+      const SizedBox(height: 12),
+      FilledButton.icon(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyMarketplaceReportsPage())),
+        icon: const Icon(Icons.assignment_outlined),
+        label: const Text('Track my submitted reports'),
+      ),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: () async {
+          final uri = Uri(scheme: 'mailto', path: 'animalslife1707@gmail.com', queryParameters: {'subject': 'SokoLink Support'});
+          final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+          if (!opened && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No email app is available on this device. Please use in-app reports.')));
+          }
+        },
+        icon: const Icon(Icons.email_outlined),
+        label: const Text('Contact SokoLink support by email'),
+      ),
+      const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Text('animalslife1707@gmail.com', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 12)),
+      ),
+    ]),
+  );
+}
+
+class _SafetyTip extends StatelessWidget {
+  const _SafetyTip({required this.icon, required this.title, required this.body});
+  final IconData icon;
+  final String title;
+  final String body;
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(padding: const EdgeInsets.all(14), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: const Color(0xFF1EB53A), size: 24),
+      const SizedBox(width: 12),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text(body, style: const TextStyle(color: Colors.black54, height: 1.35)),
+      ])),
+    ])),
+  );
+}
+
+class MyMarketplaceReportsPage extends StatefulWidget {
+  const MyMarketplaceReportsPage({super.key});
+  @override
+  State<MyMarketplaceReportsPage> createState() => _MyMarketplaceReportsPageState();
+}
+class _MyMarketplaceReportsPageState extends State<MyMarketplaceReportsPage> {
+  bool _loading = true;
+  String? _error;
   List<Map<String,dynamic>> _rows = [];
   @override
   void initState() { super.initState(); _load(); }
   Future<void> _load() async {
     try {
-      final rows = await _db.from('seller_verified_badges').select('seller_id,created_at').order('created_at', ascending: false).limit(100);
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to track your reports.');
+      final rows = await Supabase.instance.client.from('marketplace_reports')
+        .select('id,target_type,reason,details,status,admin_reply,created_at,reviewed_at')
+        .eq('reporter_id', user.id).order('created_at', ascending: false);
       if (mounted) setState(() { _rows = List<Map<String,dynamic>>.from(rows); _loading = false; });
-    } catch (e) { if (mounted) setState(() { _error = e.toString(); _loading = false; }); }
+    } catch (e) {
+      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+    }
+  }
+  Color _statusColor(String status) {
+    if (status == 'resolved') return Colors.green;
+    if (status == 'dismissed') return Colors.grey;
+    if (status == 'under_review') return Colors.orange;
+    return const Color(0xFF1EB53A);
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Verified sellers'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
+    appBar: AppBar(title: const Text('My reports'), actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh))]),
     body: _loading ? const Center(child: CircularProgressIndicator())
       : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_error!)))
-      : ListView.builder(itemCount: _rows.length, itemBuilder: (context, i) {
-        final row = _rows[i];
-        return ListTile(title: Text(row['seller_id'].toString()), subtitle: Text('Verified ${row['created_at']}'));
-      }),
+      : _rows.isEmpty ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('You have not submitted any marketplace reports yet. Open a listing or chat to report a concern.')))
+      : ListView.separated(padding: const EdgeInsets.all(14), itemCount: _rows.length, separatorBuilder: (_,__) => const SizedBox(height: 8),
+        itemBuilder: (context, i) {
+          final row = _rows[i];
+          final status = (row['status'] ?? 'received').toString();
+          final created = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(row['reason'].toString(), style: const TextStyle(fontWeight: FontWeight.w800))),
+              Chip(label: Text(status.replaceAll('_',' ').toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)), backgroundColor: _statusColor(status)),
+            ]),
+            Text('${row['target_type']} • ${created == null ? '' : created.toString().split('.').first}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+            if ((row['details'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(row['details'].toString())),
+            if ((row['admin_reply'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text('Support reply: ${row['admin_reply']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+          ])));
+        }),
   );
 }
