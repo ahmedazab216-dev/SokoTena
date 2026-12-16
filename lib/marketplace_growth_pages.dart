@@ -192,6 +192,20 @@ class _SellerAnalyticsPageState extends State<SellerAnalyticsPage> {
         Text(_t('Your shop at a glance'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         Text(_t('Views are counted once per signed-in visitor per listing every 24 hours.'), style: TextStyle(color: Colors.black54, fontSize: 12)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, children: [
+          for (final option in <int>[7, 30, 90, 0])
+            ChoiceChip(
+              label: Text(_t(option == 0 ? 'All time' : option == 7 ? '7 days' : option == 30 ? '30 days' : '90 days')),
+              selected: _rangeDays == option,
+              onSelected: (_) {
+                setState(() { _rangeDays = option; _loading = true; });
+                _load();
+              },
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Text(_t('Engagement period applies to views and messages only. Active listings are current; completed sales are lifetime totals.'), style: const TextStyle(color: Colors.black54, fontSize: 11)),
         const SizedBox(height: 14),
         GridView.count(crossAxisCount: 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.45, children: [
           _metric(_t('Product views'), _views, Icons.visibility_outlined),
