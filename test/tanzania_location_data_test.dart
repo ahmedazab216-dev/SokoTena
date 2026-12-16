@@ -1,0 +1,27 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sokotena/tanzania_location_data.dart';
+
+void main() {
+  group('Tanzania seller location suggestions', () {
+    test('covers all 31 Tanzania regions', () {
+      expect(tanzaniaCouncilsByRegion, hasLength(31));
+      expect(tanzaniaCouncilsByRegion.values.every((items) => items.isNotEmpty), isTrue);
+    });
+
+    test('offers region-specific councils and preserves Dar neighbourhood search', () {
+      expect(tanzaniaCouncilsByRegion['Dar es Salaam'], contains('Kinondoni'));
+      expect(tanzaniaCouncilsByRegion['Dar es Salaam'], contains('Ubungo'));
+      expect(tanzaniaCouncilsByRegion['Tanga'], contains('Bumbuli'));
+      expect(tanzaniaCouncilsByRegion['Mwanza'], contains('Buchosa'));
+      expect(tanzaniaCouncilsByRegion['Pemba North'], contains('Micheweni'));
+    });
+
+    test('does not include Kenya as a seller region or council', () {
+      expect(tanzaniaCouncilsByRegion.keys, isNot(contains('Kenya')));
+      expect(
+        tanzaniaCouncilsByRegion.values.expand((items) => items),
+        isNot(contains('Nairobi')),
+      );
+    });
+  });
+}
