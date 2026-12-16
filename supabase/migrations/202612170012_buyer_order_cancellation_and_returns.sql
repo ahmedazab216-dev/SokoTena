@@ -16,9 +16,10 @@ create table if not exists public.buyer_order_return_requests (
   reviewed_by uuid references public.profiles(id) on delete set null
 );
 
+-- Keep one unresolved request per order until support explicitly closes it.
 create unique index if not exists buyer_order_return_requests_one_open_per_order
   on public.buyer_order_return_requests(order_id, buyer_id)
-  where status in ('received', 'under_review');
+  where status in ('received', 'under_review', 'approved', 'declined');
 
 alter table public.buyer_order_return_requests enable row level security;
 
