@@ -932,6 +932,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
+  final Set<String> compareSelection = <String>{};
   final List<LocalOrder> orders = [];
   final Map<String,int> _trendingViews = {};
   List<Product> myProducts = [...products];
@@ -1643,6 +1644,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "No saved products yet": {'ar': "لم تحفظ أي منتجات بعد", 'sw': "Bado hujahifadhi bidhaa", 'fr': "Vous n’avez pas encore enregistré de produits"},
       "Remove from saved": {'ar': "إزالة من المحفوظات", 'sw': "Ondoa kwenye vilivyohifadhiwa", 'fr': "Retirer des favoris"},
       "Save product": {'ar': "حفظ المنتج", 'sw': "Hifadhi bidhaa", 'fr': "Enregistrer le produit"},
+      "Add to compare": {'ar': "أضف للمقارنة", 'sw': "Ongeza kulinganisha", 'fr': "Ajouter à la comparaison"},
+      "Remove from compare": {'ar': "إزالة من المقارنة", 'sw': "Ondoa kwenye ulinganisho", 'fr': "Retirer de la comparaison"},
+      "Compare selected": {'ar': "مقارنة المنتجات المحددة", 'sw': "Linganisha bidhaa zilizochaguliwa", 'fr': "Comparer les produits sélectionnés"},
+      "Compare": {'ar': "قارن", 'sw': "Linganisha", 'fr': "Comparer"},
+      "Choose up to 3 products": {'ar': "يمكنك اختيار 3 منتجات كحد أقصى", 'sw': "Chagua hadi bidhaa 3", 'fr': "Choisissez jusqu’à 3 produits"},
+      "At least 2 products needed": {'ar': "اختر منتجين على الأقل للمقارنة", 'sw': "Chagua angalau bidhaa 2", 'fr': "Choisissez au moins 2 produits"},
       "Save this search and get new listing alerts": {'ar': "احفظ البحث وتلقَّ تنبيهات بالإعلانات الجديدة", 'sw': "Hifadhi utafutaji na upokee arifa za matangazo mapya", 'fr': "Enregistrer cette recherche et recevoir les nouvelles annonces"},
       "Search alerts are temporarily unavailable.": {'ar': "تنبيهات البحث غير متاحة مؤقتًا.", 'sw': "Arifa za utafutaji hazipatikani kwa sasa.", 'fr': "Les alertes de recherche sont temporairement indisponibles."},
       "Enter a search term, location or choose a category before saving.": {'ar': "أدخل كلمة بحث أو موقعًا أو اختر فئة قبل الحفظ.", 'sw': "Weka neno la utafutaji, eneo au chagua kategoria kabla ya kuhifadhi.", 'fr': "Saisissez un terme, un lieu ou choisissez une catégorie avant d’enregistrer."},
@@ -2540,6 +2547,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _discoveryChip('Trending',2,Icons.trending_up_rounded),
       _discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
+    if (compareSelection.isNotEmpty)
+      SliverToBoxAdapter(child:Padding(
+        padding:const EdgeInsets.fromLTRB(18,4,18,10),
+        child:Row(children:[
+          Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',
+            style:const TextStyle(fontWeight:FontWeight.w800,color:ink))),
+          TextButton.icon(
+            onPressed:compareSelection.length>=2?_openCompare:null,
+            icon:const Icon(Icons.compare_arrows_rounded),
+            label:Text(tr('Compare')),
+          ),
+          TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
+        ]),
+      )),
     SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     if (recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Padding(padding:const EdgeInsets.only(left:4,bottom:9),child:Text(tr('Recently viewed'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:ink))),
@@ -2566,6 +2587,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _productVisual(Product p) => ProductCardMedia(product:p);
 
+  void _toggleCompare(Product product) {
+    setState(() {
+      if (compareSelection.contains(product.id)) {
+        compareSelection.remove(product.id);
+      } else if (compareSelection.length < 3) {
+        compareSelection.add(product.id);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Choose up to 3 products'))),
+        );
+      }
+    });
+  }
+
+  void _openCompare() {
+    final selected = myProducts.where((p) => compareSelection.contains(p.id)).toList();
+    if (selected.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('At least 2 products needed'))),
+      );
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProductComparePage(
+        products: selected,
+        currencyCode: currencyCode,
+        translate: tr,
+      ),
+    ));
+  }
+
   Widget _card(Product p) => InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
     decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -2582,7 +2634,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
             child:const Row(mainAxisSize:MainAxisSize.min,children:[Icon(Icons.videocam,size:13,color:Colors.white),SizedBox(width:3),Text('Video',style:TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
         Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
-          icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink)))
+          icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink))),
+        Positioned(left:5,top:5,child:IconButton(
+          tooltip:tr(compareSelection.contains(p.id)?'Remove from compare':'Add to compare'),
+          onPressed:()=>_toggleCompare(p),
+          style:IconButton.styleFrom(backgroundColor:Colors.white.withOpacity(.92)),
+          icon:Icon(compareSelection.contains(p.id)?Icons.check_circle:Icons.compare_arrows_rounded,
+            color:compareSelection.contains(p.id)?green:ink),
+        ))
       ])),
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
@@ -5283,4 +5342,104 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
           ),
         ),
   );
+}
+
+
+class ProductComparePage extends StatelessWidget {
+  const ProductComparePage({
+    super.key,
+    required this.products,
+    required this.currencyCode,
+    required this.translate,
+  });
+
+  final List<Product> products;
+  final String currencyCode;
+  final String Function(String) translate;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = <String, String>{
+      'Category': translate('Category'),
+      'Price': translate('Price'),
+      'Condition': translate('Condition'),
+      'Location': translate('Location'),
+      'Photos': translate('Photos'),
+      'Seller video': translate('Seller video'),
+    };
+    String value(Product product, String key) {
+      switch (key) {
+        case 'Category': return product.category;
+        case 'Price': return '$currencyCode ${product.price}';
+        case 'Condition': return (product.condition ?? '').trim().isEmpty ? '—' : product.condition!;
+        case 'Location': return product.location;
+        case 'Photos':
+          final count = product.imageUrls.isNotEmpty ? product.imageUrls.length
+              : product.imagePaths.isNotEmpty ? product.imagePaths.length
+              : (product.imageUrl != null || product.imagePath != null ? 1 : 0);
+          return count.toString();
+        case 'Seller video': return product.videoUrl == null || product.videoUrl!.isEmpty ? '—' : 'Yes';
+        default: return '—';
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(translate('Compare listings'))),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: products.map((product) => Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 112, child: ProductCardMedia(product: product)),
+                        const SizedBox(height: 8),
+                        Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...labels.entries.map((entry) => Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w800, color: green)),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: products.map((product) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(value(product, entry.key),
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
+                      ),
+                    )).toList(),
+                  ),
+                ],
+              ),
+            ),
+          )),
+          const SizedBox(height: 8),
+          Text(
+            'Comparison uses listing information supplied by sellers; it does not independently verify item condition or authenticity.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54),
+          ),
+        ],
+      ),
+    );
+  }
 }
