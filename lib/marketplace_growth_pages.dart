@@ -4,6 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 import 'product_chat_page.dart';
 import 'marketplace_report_dialog.dart';
 
+/// Returns whether an event timestamp belongs to the selected analytics range.
+/// A null cutoff represents all-time reporting; missing timestamps are excluded
+/// from bounded ranges rather than being guessed.
+bool sellerAnalyticsTimestampInRange(String? rawTimestamp, DateTime? cutoff) {
+  if (cutoff == null) return true;
+  final timestamp = DateTime.tryParse(rawTimestamp ?? '');
+  return timestamp != null && !timestamp.isBefore(cutoff);
+}
+
 class SavedSearchesPage extends StatefulWidget {
   const SavedSearchesPage({super.key});
   @override
