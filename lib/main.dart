@@ -1638,6 +1638,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Send": {'ar': "إرسال", 'sw': "Tuma", 'fr': "Envoyer"},
       "Rate this seller after purchase": {'ar': "قيّم هذا البائع بعد الشراء", 'sw': "Mpe muuzaji alama baada ya kununua", 'fr': "Évaluer ce vendeur après l’achat"},
       "Shop profile since": {'ar': "تاريخ إنشاء ملف المتجر", 'sw': "Wasifu wa duka tangu", 'fr': "Profil de la boutique depuis"},
+      "Recently viewed": {'ar': "شوهدت مؤخرًا", 'sw': "Vilivyotazamwa hivi karibuni", 'fr': "Consultés récemment"},
+      "Clear history": {'ar': "مسح السجل", 'sw': "Futa historia", 'fr': "Effacer l’historique"},
+      "No recently viewed products yet": {'ar': "لا توجد منتجات شوهدت مؤخرًا", 'sw': "Bado hakuna bidhaa zilizotazamwa", 'fr': "Aucun produit consulté récemment"},
+      "No saved products yet": {'ar': "لم تحفظ أي منتجات بعد", 'sw': "Bado hujahifadhi bidhaa", 'fr': "Vous n’avez pas encore enregistré de produits"},
+      "Remove from saved": {'ar': "إزالة من المحفوظات", 'sw': "Ondoa kwenye vilivyohifadhiwa", 'fr': "Retirer des favoris"},
+      "Save product": {'ar': "حفظ المنتج", 'sw': "Hifadhi bidhaa", 'fr': "Enregistrer le produit"},
       "Save this search and get new listing alerts": {'ar': "احفظ البحث وتلقَّ تنبيهات بالإعلانات الجديدة", 'sw': "Hifadhi utafutaji na upokee arifa za matangazo mapya", 'fr': "Enregistrer cette recherche et recevoir les nouvelles annonces"},
       "Search alerts are temporarily unavailable.": {'ar': "تنبيهات البحث غير متاحة مؤقتًا.", 'sw': "Arifa za utafutaji hazipatikani kwa sasa.", 'fr': "Les alertes de recherche sont temporairement indisponibles."},
       "Enter a search term, location or choose a category before saving.": {'ar': "أدخل كلمة بحث أو موقعًا أو اختر فئة قبل الحفظ.", 'sw': "Weka neno la utafutaji, eneo au chagua kategoria kabla ya kuhifadhi.", 'fr': "Saisissez un terme, un lieu ou choisissez une catégorie avant d’enregistrer."},
@@ -2852,7 +2858,80 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   }
 
-  Widget _saved() => _simpleList('Saved products',myProducts.where((p)=>saved.contains(p.id)).toList(),'No saved products yet');
+  Future<void> _clearRecentlyViewed() async {
+    if (recentlyViewedIds.isEmpty) return;
+    setState(() => recentlyViewedIds = []);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('sokolink_recently_viewed', <String>[]);
+    } catch (error) {
+      debugPrint('SokoLink recent-view history could not be cleared: $error');
+    }
+  }
+
+  Widget _saved() {
+    final savedItems = myProducts.where((p) => saved.contains(p.id)).toList();
+    final recentItems = recentlyViewedProducts.where((p) => !saved.contains(p.id)).toList();
+    return Column(children: [
+      _header(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(tr('Saved products'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
+        ),
+      ),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 20), children: [
+        if (savedItems.isEmpty)
+          Padding(padding: const EdgeInsets.all(18), child: Text(tr('No saved products yet'), style: const TextStyle(color: Colors.black54)))
+        else
+          ...savedItems.map((p) => ListTile(
+            leading: SizedBox(width: 54, height: 54, child: _productVisual(p)),
+            title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${formatTzs(priceOf(p))} • ${p.location}'),
+            onTap: () => _details(p),
+            trailing: IconButton(
+              tooltip: tr('Remove from saved'),
+              icon: const Icon(Icons.favorite, color: Colors.red),
+              onPressed: () {
+                setState(() => saved.remove(p.id));
+                _saveShoppingState();
+              },
+            ),
+          )),
+        if (recentItems.isNotEmpty) ...[
+          const Divider(height: 28),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: Row(children: [
+              Expanded(child: Text(tr('Recently viewed'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+              TextButton.icon(
+                onPressed: _clearRecentlyViewed,
+                icon: const Icon(Icons.delete_outline, size: 17),
+                label: Text(tr('Clear history')),
+              ),
+            ]),
+          ),
+          ...recentItems.map((p) => ListTile(
+            leading: SizedBox(width: 54, height: 54, child: _productVisual(p)),
+            title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${formatTzs(priceOf(p))} • ${p.location}'),
+            onTap: () => _details(p),
+            trailing: IconButton(
+              tooltip: tr('Save product'),
+              icon: const Icon(Icons.favorite_border, color: green),
+              onPressed: () {
+                setState(() => saved.add(p.id));
+                _saveShoppingState();
+              },
+            ),
+          )),
+        ],
+        if (savedItems.isEmpty && recentItems.isEmpty)
+          Padding(padding: const EdgeInsets.all(18), child: Text(tr('No recently viewed products yet'), style: const TextStyle(color: Colors.black54))),
+      ])),
+    ]);
+  }
   Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
     _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
     if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
