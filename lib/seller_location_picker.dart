@@ -88,8 +88,8 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
       ),
       body: Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.all(12),
+          Padding(
+            padding: const EdgeInsets.all(12),
             child: Text(
               _text('Move the map and tap the exact point for your shop or pickup area. Your precise pin is private and is not shown on your public profile.', 'Sogeza ramani na uguse eneo halisi la duka au sehemu ya kuchukulia bidhaa. Alama yako kamili ni ya faragha na haitaonekana kwenye wasifu wa umma.', 'Déplacez la carte et touchez le point exact de votre boutique ou du lieu de retrait. Votre position précise reste privée et invisible sur votre profil public.', 'حرّك الخريطة واضغط على الموقع الدقيق لمتجرك أو نقطة الاستلام. موقعك الدقيق خاص ولن يظهر في ملفك العام.'),
               textAlign: TextAlign.center,
