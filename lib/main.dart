@@ -1638,6 +1638,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Send": {'ar': "إرسال", 'sw': "Tuma", 'fr': "Envoyer"},
       "Rate this seller after purchase": {'ar': "قيّم هذا البائع بعد الشراء", 'sw': "Mpe muuzaji alama baada ya kununua", 'fr': "Évaluer ce vendeur après l’achat"},
       "Shop profile since": {'ar': "تاريخ إنشاء ملف المتجر", 'sw': "Wasifu wa duka tangu", 'fr': "Profil de la boutique depuis"},
+      "Save this search and get new listing alerts": {'ar': "احفظ البحث وتلقَّ تنبيهات بالإعلانات الجديدة", 'sw': "Hifadhi utafutaji na upokee arifa za matangazo mapya", 'fr': "Enregistrer cette recherche et recevoir les nouvelles annonces"},
+      "Search alerts are temporarily unavailable.": {'ar': "تنبيهات البحث غير متاحة مؤقتًا.", 'sw': "Arifa za utafutaji hazipatikani kwa sasa.", 'fr': "Les alertes de recherche sont temporairement indisponibles."},
+      "Enter a search term, location or choose a category before saving.": {'ar': "أدخل كلمة بحث أو موقعًا أو اختر فئة قبل الحفظ.", 'sw': "Weka neno la utafutaji, eneo au chagua kategoria kabla ya kuhifadhi.", 'fr': "Saisissez un terme, un lieu ou choisissez une catégorie avant d’enregistrer."},
+      "Search saved. We will notify you when a matching listing is published.": {'ar': "تم حفظ البحث. سنرسل إليك إشعارًا عند نشر إعلان مطابق.", 'sw': "Utafutaji umehifadhiwa. Tutakutumia arifa tangazo linalolingana litakapochapishwa.", 'fr': "Recherche enregistrée. Nous vous avertirons lorsqu’une annonce correspondante sera publiée."},
+      "Search saved. Maximum budget and location are used for alerts; minimum budget is not saved yet.": {'ar': "تم حفظ البحث. سيُستخدم الحد الأقصى للميزانية والموقع في التنبيهات؛ أما الحد الأدنى فلم يُحفظ بعد.", 'sw': "Utafutaji umehifadhiwa. Bajeti ya juu na eneo vitatumika kwa arifa; bajeti ya chini bado haihifadhiwi.", 'fr': "Recherche enregistrée. Le budget maximal et le lieu seront utilisés pour les alertes ; le budget minimal n’est pas encore enregistré."},
+      "Could not save this search. It may already exist or the service is unavailable.": {'ar': "تعذر حفظ البحث. ربما يكون محفوظًا بالفعل أو أن الخدمة غير متاحة.", 'sw': "Utafutaji haukuweza kuhifadhiwa. Huenda tayari upo au huduma haipatikani.", 'fr': "Impossible d’enregistrer cette recherche. Elle existe peut-être déjà ou le service est indisponible."},
       "Chat with seller": {'ar': "محادثة البائع", 'sw': "Zungumza na muuzaji", 'fr': "Discuter avec le vendeur"},
       "Add to cart": {'ar': "أضف إلى السلة", 'sw': "Ongeza kwenye kikapu", 'fr': "Ajouter au panier"},
       "Added to cart": {'ar': "تمت الإضافة إلى السلة", 'sw': "Imeongezwa kwenye kikapu", 'fr': "Ajouté au panier"},
@@ -2285,7 +2291,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _saveCurrentSearch() async {
     if (!supabaseReady) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search alerts are temporarily unavailable.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Search alerts are temporarily unavailable.'))));
       return;
     }
     final user = Supabase.instance.client.auth.currentUser;
@@ -2298,10 +2304,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final rawQuery = search.trim();
     final locationMatch = RegExp(r'(?:\b(?:in|at|near|katika)\b|في|karibu na)\s+(.+)$', caseSensitive: false).firstMatch(rawQuery);
     final query = locationMatch == null ? rawQuery : rawQuery.substring(0, locationMatch.start).trim();
-    final searchLocation = locationMatch?.group(1)?.trim();
+    final searchLocation = locationFilter.trim().isNotEmpty ? locationFilter.trim() : locationMatch?.group(1)?.trim();
     final selectedCategory = category > 0 && category < cats.length ? cats[category] : null;
     if (query.isEmpty && selectedCategory == null && (searchLocation == null || searchLocation.isEmpty)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a search term, location or choose a category before saving.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Enter a search term, location or choose a category before saving.'))));
       return;
     }
     try {
@@ -2310,11 +2316,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'query_text': query,
         'category': selectedCategory,
         'location': searchLocation,
+        'max_price_tzs': int.tryParse(maxPriceFilter.trim()),
         'country_code': 'TZ',
       });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Search saved. We will notify you when a matching listing is published.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(minPriceFilter.trim().isEmpty ? 'Search saved. We will notify you when a matching listing is published.' : 'Search saved. Maximum budget and location are used for alerts; minimum budget is not saved yet.'))));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save this search. It may already exist or the service is unavailable.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Could not save this search. It may already exist or the service is unavailable.'))));
     }
   }
 
@@ -2491,7 +2498,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       VoiceSearchButton(languageCode:appLanguage,onText:(value)=>setState(()=>search=value)),
       IconButton(tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green)),
       IconButton(tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green)),
-      IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
+      IconButton(tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
       Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),controller:_minBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
