@@ -32,6 +32,8 @@ import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'tanzania_location_data.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
 import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
@@ -5351,6 +5353,8 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
   bool _saving = false;
   String _country = 'TZ';
   String _icon = 'storefront';
+  double? _privateLatitude;
+  double? _privateLongitude;
 
   static const _icons = <String, IconData>{
     'storefront': Icons.storefront_rounded,
@@ -5388,6 +5392,20 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       final client = Supabase.instance.client;
       final profile = await client.from('seller_business_profiles').select().eq('id',user.id).maybeSingle();
       final contacts = await client.from('seller_public_contacts').select().eq('seller_id',user.id).maybeSingle();
+      try {
+        final privateLocation = await client
+            .from('seller_private_locations')
+            .select('latitude,longitude')
+            .eq('seller_id', user.id)
+            .maybeSingle();
+        if (privateLocation != null) {
+          _privateLatitude = (privateLocation['latitude'] as num).toDouble();
+          _privateLongitude = (privateLocation['longitude'] as num).toDouble();
+        }
+      } catch (error) {
+        // The private-location migration is intentionally draft-only until approved.
+        debugPrint('SokoLink private seller pin is not available yet: $error');
+      }
       if (!mounted) return;
       if (profile != null) {
         _business.text = (profile['business_name'] ?? '').toString();
@@ -5465,6 +5483,19 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
       ),
   );
 
+  Future<void> _choosePrivatePin() async {
+    final selected = await showSellerLocationPicker(
+      context,
+      initialLatitude: _privateLatitude,
+      initialLongitude: _privateLongitude,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _privateLatitude = selected.latitude;
+      _privateLongitude = selected.longitude;
+    });
+  }
+
   Future<void> _openGoogleMaps() async {
     final parts = [_area.text.trim(), _city.text.trim(), 'Tanzania']
       .where((part) => part.isNotEmpty).toList();
@@ -5512,6 +5543,14 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         'contact_visible': _contactsPublic,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
+      if (_privateLatitude != null && _privateLongitude != null) {
+        await client.from('seller_private_locations').upsert({
+          'seller_id': user.id,
+          'latitude': _privateLatitude,
+          'longitude': _privateLongitude,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
     } catch (e) {
@@ -5573,6 +5612,20 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
                 onChanged: (area) => _area.text = area,
               ),
               const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _choosePrivatePin,
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: Text(_privateLatitude == null
+                    ? 'Pin exact shop / pickup location'
+                    : 'Update private map pin'),
+              ),
+              Text(
+                _privateLatitude == null
+                    ? 'No private GPS pin saved yet.'
+                    : 'Private pin selected. It will be saved securely with your seller profile.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 6),
               OutlinedButton.icon(
                 onPressed: _openGoogleMaps,
                 icon: const Icon(Icons.map_outlined),
