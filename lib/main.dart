@@ -32,7 +32,6 @@ import 'product_offers_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'tanzania_location_data.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
 import 'order_cancellation_actions.dart';
