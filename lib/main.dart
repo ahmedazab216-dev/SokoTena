@@ -5369,7 +5369,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         _business.text = (profile['business_name'] ?? '').toString();
         _category.text = (profile['business_category'] ?? '').toString();
         _description.text = (profile['description'] ?? '').toString();
-        _city.text = (profile['city'] ?? '').toString();
+        _city.text = normalizeTanzaniaSellerRegion((profile['city'] ?? '').toString());
         _area.text = (profile['area'] ?? '').toString();
         _country = (profile['country_code'] ?? 'TZ').toString();
         _icon = (profile['avatar_icon'] ?? 'storefront').toString();
