@@ -3591,7 +3591,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
               label:const Text('Become a seller • Request access'))));
           if(role=='seller') return Column(children:[
-            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
           ]);
