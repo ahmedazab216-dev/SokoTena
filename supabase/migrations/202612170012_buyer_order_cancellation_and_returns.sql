@@ -73,6 +73,7 @@ declare
   v_actor_id uuid := auth.uid();
   v_role text;
   v_current_status text;
+  v_allowed boolean := false;
 begin
   if v_actor_id is null then
     raise exception 'Authentication is required';
@@ -98,8 +99,14 @@ begin
   if not found then
     raise exception 'Return request not found';
   end if;
-  if v_current_status not in ('received', 'under_review') then
-    raise exception 'This return request has already been decided';
+  v_allowed := case
+    when v_current_status = 'received' then p_status = 'under_review'
+    when v_current_status = 'under_review' then p_status in ('approved', 'declined')
+    when v_current_status in ('approved', 'declined') then p_status = 'closed'
+    else false
+  end;
+  if not v_allowed then
+    raise exception 'Invalid return-request transition: % -> %', v_current_status, p_status;
   end if;
 
   update public.buyer_order_return_requests
