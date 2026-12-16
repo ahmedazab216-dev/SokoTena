@@ -178,6 +178,23 @@ jobs:
           PY
           grep -q 'android:scheme="sokolink"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:host="product"' android/app/src/main/AndroidManifest.xml
+      - name: Validate Android manifest XML
+        run: |
+          python3 - <<'PY'
+          import sys
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          path = Path("android/app/src/main/AndroidManifest.xml")
+          source = path.read_text()
+          try:
+              ET.fromstring(source)
+          except ET.ParseError as exc:
+              print(f"AndroidManifest.xml is invalid: {exc}", file=sys.stderr)
+              for number, line in enumerate(source.splitlines(), 1):
+                  print(f"{number:4}: {line}", file=sys.stderr)
+              raise SystemExit(1)
+          print("AndroidManifest.xml is valid XML.")
+          PY
       - name: Generate SokoLink logo PNG for Android launcher
         run: |
           python3 -m pip install --quiet cairosvg
