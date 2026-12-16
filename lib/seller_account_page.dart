@@ -2,6 +2,53 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'money_formatter.dart';
 
+String sellerAccountText(String languageCode, String key) {
+  const copy = <String, Map<String, String>>{
+    'en': {
+      'sellerAccount':'Seller account','refresh':'Refresh',
+      'moneyNotice':'These are marketplace records, not a stored-money account. SokoLink does not hold, freeze, release, or transfer money sent directly between users.',
+      'pending':'Pending order value','completed':'Recorded completed sales','completedItems':'completed seller item(s)',
+      'points':'Reward points','notActive':'Not active yet','pointsNote':'Non-cash points; no cash-out',
+      'openCases':'Your open protection cases','caseReview':'Protection case review',
+      'caseReviewNote':'Review and resolve buyer-protection reports',
+      'receiptNotice':'A buyer receipt confirmation updates the order record only. Payment verification and any external transfer are handled separately.',
+      'featured':'Featured',
+    },
+    'sw': {
+      'sellerAccount':'Akaunti ya muuzaji','refresh':'Onyesha upya',
+      'moneyNotice':'Hizi ni rekodi za soko, si akaunti ya kuhifadhi fedha. SokoLink haishikilii, haigandishi, haitoi wala kuhamisha fedha zinazotumwa moja kwa moja kati ya watumiaji.',
+      'pending':'Thamani ya oda zinazosubiri','completed':'Mauzo yaliyokamilika yaliyorekodiwa','completedItems':'bidhaa za muuzaji zilizokamilika',
+      'points':'Pointi za zawadi','notActive':'Bado haijaanza','pointsNote':'Pointi zisizo fedha; hakuna kutoa fedha',
+      'openCases':'Malalamiko yako yaliyo wazi','caseReview':'Mapitio ya malalamiko',
+      'caseReviewNote':'Kagua na utatue ripoti za ulinzi wa mnunuzi',
+      'receiptNotice':'Uthibitisho wa mnunuzi kupokea bidhaa husasisha rekodi ya oda pekee. Uthibitishaji wa malipo na uhamisho wowote wa nje hushughulikiwa kando.',
+      'featured':'Zilizoangaziwa',
+    },
+    'fr': {
+      'sellerAccount':'Compte vendeur','refresh':'Actualiser',
+      'moneyNotice':'Ces données sont des registres de la marketplace, pas un compte de dépôt. SokoLink ne détient, ne bloque, ne libère ni ne transfère les fonds envoyés directement entre utilisateurs.',
+      'pending':'Valeur des commandes en attente','completed':'Ventes terminées enregistrées','completedItems':'article(s) vendeur terminé(s)',
+      'points':'Points de récompense','notActive':'Pas encore actif','pointsNote':'Points non monétaires ; aucun retrait',
+      'openCases':'Vos dossiers de protection ouverts','caseReview':'Examen des dossiers de protection',
+      'caseReviewNote':'Examiner et résoudre les signalements de protection des acheteurs',
+      'receiptNotice':'La confirmation de réception met uniquement à jour la commande. La vérification du paiement et tout transfert externe sont traités séparément.',
+      'featured':'À la une',
+    },
+    'ar': {
+      'sellerAccount':'حساب البائع','refresh':'تحديث',
+      'moneyNotice':'هذه سجلات للمعاملات داخل السوق وليست حساباً لحفظ الأموال. لا تحتفظ SokoLink بالأموال المرسلة مباشرة بين المستخدمين ولا تجمدها أو تطلقها أو تحولها.',
+      'pending':'قيمة الطلبات المعلقة','completed':'المبيعات المكتملة المسجلة','completedItems':'منتجات مكتملة للبائع',
+      'points':'نقاط المكافآت','notActive':'غير مفعّلة بعد','pointsNote':'نقاط غير نقدية؛ لا يوجد سحب نقدي',
+      'openCases':'حالات الحماية المفتوحة','caseReview':'مراجعة حالات الحماية',
+      'caseReviewNote':'مراجعة بلاغات حماية المشتري وحلها',
+      'receiptNotice':'تأكيد المشتري للاستلام يحدّث سجل الطلب فقط. يتم التحقق من الدفع وأي تحويل خارجي بشكل منفصل.',
+      'featured':'مميزة',
+    },
+  };
+  final language = copy.containsKey(languageCode) ? languageCode : 'en';
+  return copy[language]![key] ?? copy['en']![key] ?? key;
+}
+
 /// Seller-facing activity summary. Monetary figures are records only:
 /// SokoLink does not hold, freeze, release, or transfer these funds.
 class SellerAccountPage extends StatefulWidget {
@@ -108,8 +155,8 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Seller account'), actions: [
-      IconButton(tooltip: 'Refresh', onPressed: () => setState(() => _snapshot = _load()), icon: const Icon(Icons.refresh)),
+    appBar: AppBar(title: Text(sellerAccountText(widget.languageCode, 'sellerAccount')), actions: [
+      IconButton(tooltip: sellerAccountText(widget.languageCode, 'refresh'), onPressed: () => setState(() => _snapshot = _load()), icon: const Icon(Icons.refresh)),
     ]),
     body: FutureBuilder<_SellerAccountSnapshot>(
       future: _snapshot,
@@ -125,20 +172,20 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         ));
         final data = state.data!;
         return ListView(padding: const EdgeInsets.all(16), children: [
-          const _NoticeCard(icon: Icons.shield_outlined, text: 'These are marketplace records, not a stored-money account. SokoLink does not hold, freeze, release, or transfer money sent directly between users.'),
+          _NoticeCard(icon: Icons.shield_outlined, text: sellerAccountText(widget.languageCode, 'moneyNotice')),
           const SizedBox(height: 14),
-          _MetricCard(title: 'Pending order value', value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
-          _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
-                    _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
-          _MetricCard(title: 'Your open protection cases', value: data.casesAvailable ? '${data.openCases}' : 'Not active yet', icon: Icons.support_agent),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'pending'), value: formatTzs(data.pendingOrderValue), icon: Icons.hourglass_top_rounded),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'completed'), value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} ${sellerAccountText(widget.languageCode, 'completedItems')}'),
+                    _MetricCard(title: sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: sellerAccountText(widget.languageCode, 'pointsNote')),
+          _MetricCard(title: sellerAccountText(widget.languageCode, 'openCases'), value: data.casesAvailable ? '${data.openCases}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.support_agent),
           const SizedBox(height: 10),
           _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode),
           if (data.isStaff) ...[
             const SizedBox(height: 14),
             Card(child: ListTile(
               leading: const Icon(Icons.support_agent),
-              title: const Text('Protection case review'),
-              subtitle: const Text('Review and resolve buyer-protection reports'),
+              title: Text(sellerAccountText(widget.languageCode, 'caseReview')),
+              subtitle: Text(sellerAccountText(widget.languageCode, 'caseReviewNote')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => const ProtectionCaseReviewPage(),
@@ -146,7 +193,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
             )),
           ],
           const SizedBox(height: 12),
-          const _NoticeCard(icon: Icons.info_outline, text: 'A buyer receipt confirmation updates the order record only. Payment verification and any external transfer are handled separately.'),
+          _NoticeCard(icon: Icons.info_outline, text: sellerAccountText(widget.languageCode, 'receiptNotice')),
         ]);
       },
     ),
@@ -294,7 +341,7 @@ class _InventoryListingTile extends StatelessWidget {
         ),
       ),
       title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • Featured' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • ${sellerAccountText(languageCode, 'featured')}' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
       isThreeLine: true,
       trailing: Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
     );
