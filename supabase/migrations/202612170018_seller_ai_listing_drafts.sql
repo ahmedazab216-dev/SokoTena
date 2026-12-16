@@ -7,8 +7,8 @@ create table if not exists public.seller_ai_listing_drafts (
     check (status in ('draft', 'reviewed', 'published', 'discarded')),
   input_language text not null default 'en'
     check (input_language in ('en', 'sw', 'fr', 'ar')),
-  source_image_urls text[] not null default '{}'::text[]
-    check (cardinality(source_image_urls) <= 8),
+  source_image_paths text[] not null default '{}'::text[]
+    check (cardinality(source_image_paths) <= 8),
   product_category text not null default ''
     check (char_length(product_category) <= 100),
   suggested_title text not null default ''
@@ -37,6 +37,47 @@ create index if not exists seller_ai_listing_drafts_seller_created_idx
 create index if not exists seller_ai_listing_drafts_expiry_idx
   on public.seller_ai_listing_drafts (expires_at)
   where status in ('draft', 'reviewed');
+
+-- Keep un-published seller draft photos private; published listing media uses the existing public product bucket.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'sokotena-ai-drafts',
+  'sokotena-ai-drafts',
+  false,
+  4194304,
+  array['image/jpeg', 'image/png', 'image/webp']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Approved sellers upload own AI draft photos" on storage.objects;
+create policy "Approved sellers upload own AI draft photos"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'sokotena-ai-drafts'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
+);
+
+drop policy if exists "Approved sellers read own AI draft photos" on storage.objects;
+create policy "Approved sellers read own AI draft photos"
+on storage.objects for select to authenticated
+using (
+  bucket_id = 'sokotena-ai-drafts'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
+);
+
+drop policy if exists "Approved sellers delete own AI draft photos" on storage.objects;
+create policy "Approved sellers delete own AI draft photos"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'sokotena-ai-drafts'
+  and (storage.foldername(name))[1] = (select auth.uid())::text
+  and exists (select 1 from public.profiles pr where pr.id = (select auth.uid()) and pr.role = 'seller')
+);
 
 alter table public.seller_ai_listing_drafts enable row level security;
 
@@ -99,7 +140,7 @@ grant select, insert, update, delete
 
 comment on table public.seller_ai_listing_drafts is
   'Private seller-owned AI listing suggestions. Suggestions are not listings and never publish without seller action.';
-comment on column public.seller_ai_listing_drafts.source_image_urls is
-  'References to already-uploaded listing photos; image bytes are stored in Supabase Storage, not duplicated here.';
+comment on column public.seller_ai_listing_drafts.source_image_paths is
+  'Private Supabase Storage object paths for un-published seller draft photos.';
 comment on column public.seller_ai_listing_drafts.suggested_price_tzs is
   'Non-binding suggested asking price in Tanzanian shillings, not a valuation or guaranteed sale price.';
