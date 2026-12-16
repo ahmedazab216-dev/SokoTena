@@ -5,7 +5,8 @@ import 'money_formatter.dart';
 /// Seller-facing activity summary. Monetary figures are records only:
 /// SokoLink does not hold, freeze, release, or transfer these funds.
 class SellerAccountPage extends StatefulWidget {
-  const SellerAccountPage({super.key});
+  const SellerAccountPage({super.key, this.languageCode = 'en'});
+  final String languageCode;
   @override
   State<SellerAccountPage> createState() => _SellerAccountPageState();
 }
@@ -60,6 +61,19 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
       if (isReceiptConfirmed) { completed += amount; completedCount++; }
       else if (!['cancelled', 'returned', 'refunded'].contains(status)) { pending += amount; }
     }
+    var listings = <Map<String, dynamic>>[];
+    var inventoryAvailable = false;
+    try {
+      final rows = await client.from('products')
+          .select('id,name,category,price_tzs,location,is_active,image_url,created_at,featured_until')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false)
+          .limit(50);
+      listings = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      inventoryAvailable = true;
+    } catch (_) {
+      // Inventory access depends on the user's existing product RLS permissions.
+    }
     var points = 0;
     var pointsAvailable = false;
     try {
@@ -88,6 +102,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
       completedSalesCount: completedCount,
       points: points, pointsAvailable: pointsAvailable,
       openCases: openCases, casesAvailable: casesAvailable, isStaff: isStaff,
+      listings: listings, inventoryAvailable: inventoryAvailable,
     );
   }
 
@@ -116,6 +131,8 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
           _MetricCard(title: 'Recorded completed sales', value: formatTzs(data.completedSalesValue), icon: Icons.check_circle_outline, subtitle: '${data.completedSalesCount} completed seller item(s)'),
                     _MetricCard(title: 'Reward points', value: data.pointsAvailable ? '${data.points}' : 'Not active yet', icon: Icons.stars_outlined, subtitle: 'Non-cash points; no cash-out'),
           _MetricCard(title: 'Your open protection cases', value: data.casesAvailable ? '${data.openCases}' : 'Not active yet', icon: Icons.support_agent),
+          const SizedBox(height: 10),
+          _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode),
           if (data.isStaff) ...[
             const SizedBox(height: 14),
             Card(child: ListTile(
@@ -138,13 +155,150 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
 
 class _SellerAccountSnapshot {
   final int pendingOrderValue, completedSalesValue, completedSalesCount, points, openCases;
-  final bool pointsAvailable, casesAvailable, isStaff;
+  final bool pointsAvailable, casesAvailable, isStaff, inventoryAvailable;
+  final List<Map<String, dynamic>> listings;
   const _SellerAccountSnapshot({
     required this.pendingOrderValue, required this.completedSalesValue,
     required this.completedSalesCount,
     required this.points, required this.pointsAvailable,
     required this.openCases, required this.casesAvailable, required this.isStaff,
+    required this.listings, required this.inventoryAvailable,
   });
+}
+
+
+class _SellerInventorySection extends StatefulWidget {
+  const _SellerInventorySection({
+    required this.listings,
+    required this.available,
+    required this.languageCode,
+  });
+  final List<Map<String, dynamic>> listings;
+  final bool available;
+  final String languageCode;
+
+  @override
+  State<_SellerInventorySection> createState() => _SellerInventorySectionState();
+}
+
+class _SellerInventorySectionState extends State<_SellerInventorySection> {
+  String _filter = 'all';
+
+  String _text(String key) {
+    const copy = <String, Map<String, String>>{
+      'en': {'title':'Your inventory','active':'Active','paused':'Paused','all':'All','featured':'Featured','unavailable':'Inventory is unavailable. Check your seller access and try refreshing.','empty':'No listings yet. Your products will appear here after you publish them.','noMatch':'No listings in this filter.','listed':'Listed','location':'Location'},
+      'sw': {'title':'Bidhaa zako','active':'Zinazoonekana','paused':'Zilizosimamishwa','all':'Zote','featured':'Zilizoangaziwa','unavailable':'Orodha ya bidhaa haipatikani. Hakikisha una ruhusa ya muuzaji kisha ujaribu tena.','empty':'Bado huna bidhaa. Zitaonekana hapa baada ya kuzichapisha.','noMatch':'Hakuna bidhaa katika kichujio hiki.','listed':'Imeorodheshwa','location':'Eneo'},
+      'fr': {'title':'Votre inventaire','active':'Actives','paused':'En pause','all':'Toutes','featured':'À la une','unavailable':'Inventaire indisponible. Vérifiez votre accès vendeur et réessayez.','empty':'Aucune annonce. Vos produits apparaîtront ici après publication.','noMatch':'Aucune annonce dans ce filtre.','listed':'Publiée','location':'Lieu'},
+      'ar': {'title':'مخزونك','active':'نشطة','paused':'متوقفة','all':'الكل','featured':'مميزة','unavailable':'المخزون غير متاح. تحقق من صلاحية البائع ثم حاول التحديث.','empty':'لا توجد إعلانات بعد. ستظهر منتجاتك هنا بعد نشرها.','noMatch':'لا توجد إعلانات ضمن هذا التصنيف.','listed':'تاريخ النشر','location':'الموقع'},
+    };
+    final lang = copy.containsKey(widget.languageCode) ? widget.languageCode : 'en';
+    return copy[lang]![key]!;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final active = widget.listings.where((item) => item['is_active'] == true).length;
+    final paused = widget.listings.length - active;
+    final now = DateTime.now();
+    final featured = widget.listings.where((item) {
+      final until = DateTime.tryParse('${item['featured_until'] ?? ''}');
+      return until != null && until.isAfter(now);
+    }).length;
+    final visible = widget.listings.where((item) {
+      if (_filter == 'active') return item['is_active'] == true;
+      if (_filter == 'paused') return item['is_active'] != true;
+      return true;
+    }).toList();
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const Icon(Icons.inventory_2_outlined),
+            const SizedBox(width: 8),
+            Expanded(child: Text(_text('title'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
+            Text('${widget.listings.length}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          ]),
+          const SizedBox(height: 12),
+          if (!widget.available)
+            Text(_text('unavailable'))
+          else if (widget.listings.isEmpty)
+            Text(_text('empty'))
+          else ...[
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              _InventoryCount(label: _text('active'), count: active),
+              _InventoryCount(label: _text('paused'), count: paused),
+              _InventoryCount(label: _text('featured'), count: featured),
+            ]),
+            const SizedBox(height: 12),
+            Wrap(spacing: 6, children: [
+              ChoiceChip(label: Text(_text('all')), selected: _filter == 'all', onSelected: (_) => setState(() => _filter = 'all')),
+              ChoiceChip(label: Text(_text('active')), selected: _filter == 'active', onSelected: (_) => setState(() => _filter = 'active')),
+              ChoiceChip(label: Text(_text('paused')), selected: _filter == 'paused', onSelected: (_) => setState(() => _filter = 'paused')),
+            ]),
+            const SizedBox(height: 8),
+            if (visible.isEmpty)
+              Text(_text('noMatch'))
+            else
+              for (final item in visible.take(20)) _InventoryListingTile(item: item, languageCode: widget.languageCode),
+            if (visible.length > 20)
+              Text('+ ${visible.length - 20} more listings', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _InventoryCount extends StatelessWidget {
+  const _InventoryCount({required this.label, required this.count});
+  final String label;
+  final int count;
+  @override
+  Widget build(BuildContext context) => Chip(
+    avatar: const Icon(Icons.circle, size: 10),
+    label: Text('$label: $count'),
+    visualDensity: VisualDensity.compact,
+  );
+}
+
+class _InventoryListingTile extends StatelessWidget {
+  const _InventoryListingTile({required this.item, required this.languageCode});
+  final Map<String, dynamic> item;
+  final String languageCode;
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = item['is_active'] == true;
+    final featuredUntil = DateTime.tryParse('${item['featured_until'] ?? ''}');
+    final isFeatured = featuredUntil != null && featuredUntil.isAfter(DateTime.now());
+    final imageUrl = '${item['image_url'] ?? ''}';
+    final price = int.tryParse('${item['price_tzs']}') ?? 0;
+    final status = languageCode == 'ar'
+        ? (isActive ? 'نشط' : 'متوقف')
+        : languageCode == 'sw'
+            ? (isActive ? 'Inatumika' : 'Imesimamishwa')
+            : languageCode == 'fr'
+                ? (isActive ? 'Active' : 'En pause')
+                : (isActive ? 'Active' : 'Paused');
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: SizedBox(
+          width: 54, height: 54,
+          child: imageUrl.isEmpty
+              ? const ColoredBox(color: Color(0xFFECECEC), child: Icon(Icons.image_not_supported_outlined))
+              : Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFECECEC), child: Icon(Icons.broken_image_outlined))),
+        ),
+      ),
+      title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • Featured' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
+      isThreeLine: true,
+      trailing: Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+    );
+  }
 }
 
 class _MetricCard extends StatelessWidget {
