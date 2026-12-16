@@ -4826,11 +4826,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SokoAccountType selectedAccountType = SokoAccountType.individual;
     String? accountPreferenceWarning;
     Future<void> persistAccountType(SokoAccountType type) async {
-      final saved = await Supabase.instance.client.rpc(
-        'set_my_account_type',
-        params: {'p_account_type': type.storageValue},
-      );
-      if (saved != type.storageValue) {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to save your account type.');
+      final saved = await Supabase.instance.client
+          .from('profiles')
+          .update({'account_type': type.storageValue})
+          .eq('id', user.id)
+          .select('account_type')
+          .maybeSingle();
+      if (saved == null || saved['account_type'] != type.storageValue) {
         throw StateError('The account preference was not saved to your profile.');
       }
     }
