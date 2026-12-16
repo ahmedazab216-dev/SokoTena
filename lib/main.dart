@@ -1496,9 +1496,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final prefs=await SharedPreferences.getInstance();
     await prefs.setInt('sokotena_background_style',value);
   }
-  String get currencyCode => countryCode=='KE' ? 'KES' : 'TZS';
-  String get countryName => countryCode=='KE' ? 'Kenya 🇰🇪' : 'Tanzania 🇹🇿';
-  String get defaultCity => countryCode=='KE' ? 'Nairobi' : 'Dar es Salaam';
+  String get currencyCode => 'TZS';
+  String get countryName => 'Tanzania 🇹🇿';
+  String get defaultCity => 'Dar es Salaam';
 
   Future<void> _setLanguage(String value) async {
     setState(()=>appLanguage=value);
@@ -1741,12 +1741,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .from('marketplace_products')
           .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
-          .eq('country_code', countryCode)
+          .eq('country_code', 'TZ')
+          .eq('price_currency', 'TZS')
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
       try {
-        final ranked = await Supabase.instance.client.rpc('get_trending_products', params: {'p_country_code': countryCode, 'p_limit': 100});
+        final ranked = await Supabase.instance.client.rpc('get_trending_products', params: {'p_country_code': 'TZ', 'p_limit': 100});
         _trendingViews
           ..clear()
           ..addEntries((ranked as List).map((row) => MapEntry(row['product_id'].toString(), (row['view_count'] as num).toInt())));
@@ -1756,7 +1757,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       try {
         final counts = await Supabase.instance.client.rpc('get_product_view_counts', params: {
           'p_product_ids': rows.map((row) => row['id'].toString()).toList(),
-          'p_country_code': countryCode,
+          'p_country_code': 'TZ',
         });
         _trendingViews.addEntries((counts as List).map((row) => MapEntry(
           row['product_id'].toString(), (row['view_count'] as num).toInt(),
@@ -1787,7 +1788,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       // Backward-compatible Tanzania read while the country/currency migration
       // is awaiting deployment. Kenya requires the new schema and never falls
       // back to TZS products.
-      if (countryCode == 'TZ') {
+      if (true) {
         try {
           const pageSize = 40;
           final start = loadMore ? productsOffset : 0;
@@ -2306,7 +2307,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _header() => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
     child: Row(children: [
       Container(
         width: 76, height: 62,
@@ -2665,7 +2666,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,18,20,12),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
       const Text('Popular near you',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),Text('${shown.length} items',style:const TextStyle(color:Colors.black54))]))),
     SliverPadding(padding:const EdgeInsets.fromLTRB(16,0,16,8),sliver:SliverGrid(delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
-      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:12,crossAxisSpacing:12,childAspectRatio:.82))),
+      gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:9,crossAxisSpacing:9,childAspectRatio:.94))),
     if (supabaseReady && hasMoreProducts)
       SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,8,20,28),child:Center(child:OutlinedButton.icon(
         onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),
@@ -3005,7 +3006,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
       _sellerInboxEntry(p),
       const SizedBox(height:8),
-      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},child:Text(tr('Add to cart'))))
+      SizedBox(width:double.infinity,child:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFFF00),foregroundColor:const Color(0xFF102544),padding:const EdgeInsets.symmetric(vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),onPressed:(){add(p);Navigator.pop(ctx);},child:Text(tr('Add to cart'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))))
     ])))));
 
   }
@@ -3111,14 +3112,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   ]);
 
   Future<void> _checkout() async {
-    if (countryCode=='KE') {
-      showDialog(context:context,builder:(ctx)=>AlertDialog(
-        title:const Text('Kenya checkout is coming soon'),
-        content:const Text('Kenya listings and KES prices are being prepared. Orders, delivery and payment in Kenya will be enabled after the Kenya payment and delivery setup is completed.'),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('OK'))],
-      ));
-      return;
-    }
     final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController(), paymentReference=TextEditingController();
     final form=GlobalKey<FormState>();
     final orderImages=<XFile>[];
@@ -3166,7 +3159,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
         const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
         const SizedBox(height:16),TextFormField(controller:name,decoration:InputDecoration(labelText:tr('Full name'),border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?tr('Enter your name'):null),
-        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:countryCode=='KE'?'+254...':'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
         const SizedBox(height:16),
         const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
         RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:Text(tr('Delivery to my address')),subtitle:Text(tr('Choose your region and district')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
@@ -5430,7 +5423,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               const SizedBox(height: 10),
               TextFormField(controller: _description,maxLines:3,decoration: const InputDecoration(labelText:'Short business description'),validator:(v)=>v!=null&&v.length>1200?'Maximum 1200 characters':null),
               const SizedBox(height: 10),
-              DropdownButtonFormField<String>(value:_country,decoration:const InputDecoration(labelText:'Country'),items:const [DropdownMenuItem(value:'TZ',child:Text('Tanzania')),DropdownMenuItem(value:'KE',child:Text('Kenya'))],onChanged:(v){if(v!=null)setState(()=>_country=v);}),
+              const ListTile(leading:Icon(Icons.flag_rounded,color:green),title:Text('Country'),subtitle:Text('Tanzania only • TZS')),
               const SizedBox(height: 10),
               TextFormField(controller:_city,decoration:const InputDecoration(labelText:'City / region')),
               const SizedBox(height: 10),
