@@ -1,22 +1,64 @@
 -- Buyer cancellation and return-request workflow.
--- Draft migration only: do not apply to the live Supabase project without separate approval.
--- Cancellation never triggers or promises an automatic refund.
+-- Draft migration only: do not apply to live Supabase without separate approval.
+-- Cancellation is a status change only and never issues a payment refund.
 
 begin;
 
-alter table public.order_protection_cases
-  drop constraint if exists order_protection_cases_category_check;
+create table if not exists public.buyer_order_return_requests (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.orders(id) on delete cascade,
+  buyer_id uuid not null references public.profiles(id) on delete cascade,
+  reason text not null check (char_length(btrim(reason)) between 10 and 1500),
+  status text not null default 'received'
+    check (status in ('received', 'under_review', 'approved', 'declined', 'closed')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references public.profiles(id) on delete set null
+);
 
-alter table public.order_protection_cases
-  add constraint order_protection_cases_category_check
-  check (category in (
-    'item_not_received',
-    'item_not_as_described',
-    'item_damaged',
-    'payment_disagreement',
-    'return_request',
-    'other'
-  ));
+create unique index if not exists buyer_order_return_requests_one_open_per_order
+  on public.buyer_order_return_requests(order_id, buyer_id)
+  where status in ('received', 'under_review');
+
+alter table public.buyer_order_return_requests enable row level security;
+
+drop policy if exists "Buyers and support read return requests"
+  on public.buyer_order_return_requests;
+create policy "Buyers and support read return requests"
+  on public.buyer_order_return_requests
+  for select to authenticated
+  using (
+    buyer_id = (select auth.uid())
+    or exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid())
+        and p.role in ('owner', 'admin', 'support')
+    )
+  );
+
+drop policy if exists "Support updates return requests"
+  on public.buyer_order_return_requests;
+create policy "Support updates return requests"
+  on public.buyer_order_return_requests
+  for update to authenticated
+  using (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid())
+        and p.role in ('owner', 'admin', 'support')
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.profiles p
+      where p.id = (select auth.uid())
+        and p.role in ('owner', 'admin', 'support')
+    )
+  );
+
+grant select on public.buyer_order_return_requests to authenticated;
+grant update (status, reviewed_at, reviewed_by)
+  on public.buyer_order_return_requests to authenticated;
 
 create or replace function public.buyer_cancel_marketplace_order(p_order_id uuid)
 returns text
@@ -44,7 +86,7 @@ begin
     raise exception 'Order not found or you are not the buyer';
   end if;
 
-  if v_status not in ('awaiting_payment', 'pending', 'confirmed') then
+  if v_status not in ('pending', 'confirmed') then
     raise exception 'This order can no longer be cancelled in the app. Contact SokoLink support for help';
   end if;
 
@@ -76,7 +118,7 @@ as $function$
 declare
   v_buyer_id uuid := auth.uid();
   v_status text;
-  v_case_id uuid;
+  v_request_id uuid;
 begin
   if v_buyer_id is null then
     raise exception 'Sign in is required';
@@ -101,21 +143,14 @@ begin
     raise exception 'A return request can only be submitted after the order is marked completed';
   end if;
 
-  if exists (
-    select 1 from public.order_protection_cases c
-    where c.order_id = p_order_id
-      and c.reporter_id = v_buyer_id
-      and c.category = 'return_request'
-      and c.status in ('open', 'under_review', 'waiting_for_buyer', 'waiting_for_seller')
-  ) then
+  insert into public.buyer_order_return_requests(order_id, buyer_id, reason)
+  values (p_order_id, v_buyer_id, trim(p_reason))
+  returning id into v_request_id;
+
+  return v_request_id;
+exception
+  when unique_violation then
     raise exception 'A return request for this order is already being reviewed';
-  end if;
-
-  insert into public.order_protection_cases(order_id, reporter_id, category, description)
-  values (p_order_id, v_buyer_id, 'return_request', trim(p_reason))
-  returning id into v_case_id;
-
-  return v_case_id;
 end;
 $function$;
 
