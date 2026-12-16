@@ -33,7 +33,7 @@ class _MarketplacePromoBannerState extends State<MarketplacePromoBanner> with Si
 
   @override void initState() {
     super.initState();
-    _motion = AnimationController(vsync: this, duration: const Duration(seconds: 9))..repeat();
+    _motion = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
   }
 
   @override void dispose() { _motion.dispose(); super.dispose(); }
@@ -128,9 +128,9 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
   int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video; late final AnimationController singlePhotoMotion;
   @override void initState(){
     super.initState();
-    singlePhotoMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:3600))..repeat(reverse:true);
-    itemTimer=Timer.periodic(const Duration(milliseconds:4600),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
-    photoTimer=Timer.periodic(const Duration(milliseconds:1750),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
+    singlePhotoMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:2200))..repeat(reverse:true);
+    itemTimer=Timer.periodic(const Duration(milliseconds:3000),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
+    photoTimer=Timer.periodic(const Duration(milliseconds:1150),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
     prepareVideo();
   }
   List<String> get photos {if(widget.items.isEmpty)return const [];final p=widget.items[itemIndex];return [...p.imagePaths,...p.imageUrls];}
@@ -169,7 +169,7 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
       Row(children:[const Icon(Icons.play_circle_fill_rounded,color:_marketGreen,size:21),const SizedBox(width:7),const Text('Live product showcase',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w900)),const Spacer(),const Text('Auto preview',style:TextStyle(color:Colors.black54,fontSize:10))]),
       const SizedBox(height:9),
       GestureDetector(onTap:widget.onTap,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:SizedBox(height:206,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:420),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
+        AnimatedSwitcher(duration:const Duration(milliseconds:280),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
         DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withOpacity(.03),Colors.transparent,Colors.black.withOpacity(.72)]))),
         Positioned(left:14,right:14,bottom:13,child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
@@ -264,15 +264,15 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
   ];
   @override void initState() {
     super.initState();
-    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:3600))..repeat();
-    Future<void>.delayed(const Duration(milliseconds:3300),() {
+    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:2400))..repeat();
+    Future<void>.delayed(const Duration(milliseconds:2100),() {
       if(!mounted)return;
       setState(()=>_index=(_index+1)%_slides.length);
       _scheduleNext();
     });
   }
   void _scheduleNext() {
-    Future<void>.delayed(const Duration(milliseconds:3300),() {
+    Future<void>.delayed(const Duration(milliseconds:2100),() {
       if(!mounted)return;
       setState(()=>_index=(_index+1)%_slides.length);
       _scheduleNext();
@@ -288,7 +288,7 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
         child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
           height:220,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
-            AnimatedSwitcher(duration:const Duration(milliseconds:420),child:Image.network(
+            AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Image.network(
               slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
               errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
             )),
@@ -339,14 +339,14 @@ class _CategoryProductCarouselState extends State<CategoryProductCarousel> {
     {'title':'Cars & vehicles','image':'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=900&auto=format&fit=crop'},
     {'title':'Bags & accessories','image':'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900&auto=format&fit=crop'},
   ];
-  @override void initState(){super.initState();Future<void>.delayed(const Duration(milliseconds:2400),_advance);}
-  void _advance(){if(!mounted)return;setState(()=>_index=(_index+1)%_items.length);Future<void>.delayed(const Duration(milliseconds:2400),_advance);}
+  @override void initState(){super.initState();Future<void>.delayed(const Duration(milliseconds:1600),_advance);}
+  void _advance(){if(!mounted)return;setState(()=>_index=(_index+1)%_items.length);Future<void>.delayed(const Duration(milliseconds:1600),_advance);}
   @override Widget build(BuildContext context){
     final item=_items[_index];
     return Padding(padding:const EdgeInsets.fromLTRB(16,0,16,14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Padding(padding:EdgeInsets.only(bottom:9),child:Text('Explore products across every category',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900,color:Color(0xFF26320A)))),
       ClipRRect(borderRadius:BorderRadius.circular(18),child:SizedBox(height:148,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:420),child:Image.network(item['image']!,key:ValueKey(item['image']),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF808000),child:Icon(Icons.shopping_bag,color:Colors.white,size:48)))),
+        AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Image.network(item['image']!,key:ValueKey(item['image']),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF808000),child:Icon(Icons.shopping_bag,color:Colors.white,size:48)))),
         const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.center,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xCC000000)]))),
         Positioned(left:14,bottom:13,child:Text(item['title']!,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
         Positioned(right:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(15)),child:Text('${_index+1} / ${_items.length}',style:const TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
