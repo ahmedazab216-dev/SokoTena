@@ -76,10 +76,26 @@ jobs:
           grep -n 'android.permission.INTERNET' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>' android/app/src/main/AndroidManifest.xml
           grep -n 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.RECORD_AUDIO"/>' android/app/src/main/AndroidManifest.xml
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          for permission in (
+              "android.permission.RECORD_AUDIO",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+          ):
+              if permission not in s:
+                  s = s.replace(
+                      "    <application",
+                      f'    <uses-permission android:name="{permission}" />\\n    <application',
+                      1,
+                  )
+          p.write_text(s)
+          PY
           grep -q 'android.permission.RECORD_AUDIO' android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.ACCESS_FINE_LOCATION' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
-          grep -q 'android.permission.ACCESS_COARSE_LOCATION' android/app/src/main/AndroidManifest.xml || sed -i '/<application/i\\    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACCESS_FINE_LOCATION' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.ACCESS_COARSE_LOCATION' android/app/src/main/AndroidManifest.xml
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
@@ -109,12 +125,12 @@ jobs:
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           marker = "    <application"
-          metadata = '        <meta-data android:name="com.google.android.geo.API_KEY" android:value="' + escape(os.environ["GOOGLE_MAPS_API_KEY"]) + '" />\\n'
+          metadata = '        <meta-data android:name="com.google.android.geo.API_KEY" android:value="' + escape(os.environ["GOOGLE_MAPS_API_KEY"]) + '" />\n'
           if "com.google.android.geo.API_KEY" in s:
               raise SystemExit("Google Maps API key metadata already exists; refusing duplicate insertion.")
           if marker not in s:
               raise SystemExit("Could not find application tag for Google Maps API key.")
-          s = s.replace(marker, marker + "\\n" + metadata, 1)
+          s = s.replace(marker, marker + "\n" + metadata, 1)
           p.write_text(s)
           PY
           grep -q 'com.google.android.geo.API_KEY' android/app/src/main/AndroidManifest.xml
