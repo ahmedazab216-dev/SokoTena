@@ -39,6 +39,8 @@ import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
 import 'listing_qr_dialog.dart';
+import 'account_types.dart';
+import 'account_type_settings_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1729,7 +1731,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Cart updated": {'ar': "تم تحديث السلة", 'sw': "Kikapu kimesasishwa", 'fr': "Panier mis à jour"},
       'Shop':{'ar':'السوق','sw':'Soko','fr':'Boutique'},'Saved':{'ar':'المحفوظات','sw':'Zilizohifadhiwa','fr':'Enregistrés'},'Cart':{'ar':'السلة','sw':'Kikapu','fr':'Panier'},'Orders':{'ar':'الطلبات','sw':'Maagizo','fr':'Commandes'},'Account':{'ar':'حسابي','sw':'Akaunti','fr':'Compte'},
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
-      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -3759,6 +3761,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Padding(
         padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
         child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AccountTypeSettingsPage(languageCode: appLanguage),
+          )),
+          icon: const Icon(Icons.manage_accounts_outlined),
+          label: Text(tr('Account type')),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SafetyCenterPage())),
           icon: const Icon(Icons.health_and_safety_outlined),
           label: const Text('Safety center & my reports'),
@@ -4836,6 +4849,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     bool busy = false;
     bool showPassword = false;
     String? authError;
+    SokoAccountType selectedAccountType = SokoAccountType.individual;
+    String? accountPreferenceWarning;
+    Future<void> persistAccountType(SokoAccountType type) async {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to save your account type.');
+      final saved = await Supabase.instance.client
+          .from('profiles')
+          .update({'account_type': type.storageValue})
+          .eq('id', user.id)
+          .select('account_type')
+          .maybeSingle();
+      if (saved == null || saved['account_type'] != type.storageValue) {
+        throw StateError('The account preference was not saved to your profile.');
+      }
+    }
     await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialog) => AlertDialog(
         title: Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
@@ -4869,6 +4897,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               validator: (v) => v == null || v.length < 6 ? 'Use at least 6 characters' : null,
               onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
             ),
+            if (createAccount) ...[
+              const SizedBox(height: 14),
+              Align(alignment: Alignment.centerLeft, child: Text(switch (appLanguage) { 'ar' => 'اختر نوع حسابك', 'sw' => 'Chagua aina ya akaunti', 'fr' => 'Choisissez votre type de compte', _ => 'Choose your account type' }, style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              const SizedBox(height: 8),
+              AccountTypeSelector(value: selectedAccountType, languageCode: appLanguage,
+                onChanged: (value) => setDialog(() => selectedAccountType = value)),
+            ],
             if (authError != null) ...[
               const SizedBox(height: 10),
               Align(alignment: Alignment.centerLeft, child: Text(authError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
@@ -4928,6 +4963,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     emailRedirectTo: 'sokolink://login-callback/',
                   );
                   _roleFuture = null;
+                  if (response.session != null && response.user != null) {
+                    try {
+                      await persistAccountType(selectedAccountType);
+                    } catch (error) {
+                      accountPreferenceWarning = 'Your account was created, but the account type could not be saved yet. It will be retried after your next sign-in.';
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('sokolink_pending_account_type_$address', selectedAccountType.storageValue);
+                      debugPrint('SokoLink account type save after registration failed: $error');
+                    }
+                  } else {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('sokolink_pending_account_type_$address', selectedAccountType.storageValue);
+                  }
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     await _loadOnlineProducts();
@@ -4935,20 +4983,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     setState(() {});
                     final needsEmailConfirmation = response.session == null;
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: Text(needsEmailConfirmation
+                      content: Text(accountPreferenceWarning ?? (needsEmailConfirmation
                         ? 'Account created. Check your email to confirm it, then sign in.'
-                        : 'Your SokoLink account has been created and you are signed in.'),
+                        : 'Your SokoLink account has been created and you are signed in.')),
                     ));
                   }
                 } else {
-                  await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
+                  final authResponse = await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
                   _roleFuture = null;
+                  final prefs = await SharedPreferences.getInstance();
+                  final pendingType = SokoAccountTypeValues.fromStorageValue(prefs.getString('sokolink_pending_account_type_$address'));
+                  if (pendingType != null && authResponse.user != null) {
+                    try {
+                      await persistAccountType(pendingType);
+                      await prefs.remove('sokolink_pending_account_type_$address');
+                    } catch (error) {
+                      accountPreferenceWarning = 'You are signed in, but your saved account type could not be applied yet.';
+                      debugPrint('SokoLink pending account type save failed: $error');
+                    }
+                  }
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     await _loadOnlineProducts();
                     await _loadOnlineOrders();
                     setState(() {});
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('You are signed in to SokoLink.')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountPreferenceWarning ?? 'You are signed in to SokoLink.')));
                   }
                 }
               } catch (e) {
