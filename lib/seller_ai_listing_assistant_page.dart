@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -172,7 +173,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (_, i) => ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.network(_photos[i].path, width: 112, height: 112, fit: BoxFit.cover,
+              child: Image.file(File(_photos[i].path), width: 112, height: 112, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(width: 112, height: 112, color: Colors.black12,
                   child: const Icon(Icons.image_outlined))),
             ),
