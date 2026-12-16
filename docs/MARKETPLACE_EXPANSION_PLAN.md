@@ -15,7 +15,7 @@ This plan tracks approved improvements for a Tanzania-first C2C marketplace. Sta
 9. **Recently viewed:** surfaced in Saved tab using device-local history (PR #81).
 10. **Listing comparison:** compare two or three listings using existing seller-supplied facts; condition/authenticity are not independently verified (PR #82).
 11. **AI marketplace tools:** AI-assisted listing, smart search/price guidance and scam warnings (PR #71).
-12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).
+12. **Media upload:** at least one listing photo, up to ten photos, optional video, retry handling and file-size checks (PR #66).\n13. **Account type selector foundation:** five distinct account intents with EN/SW/FR/AR labels and Arabic RTL; selector does not grant seller authorization (PR #92). Registration/settings wiring and persistence are still pending.\n14. **SokoLink Business inventory foundation:** seller dashboard reads the signed-in seller's own listings, shows active/paused/featured counts and filters the inventory (PR #93). This is read-only inventory visibility; bulk publishing, lead management and subscriptions are not active.
 
 ## Approved expansion backlog
 
@@ -25,11 +25,11 @@ This plan tracks approved improvements for a Tanzania-first C2C marketplace. Sta
 - **Saved-search alert controls:** distinguish new-match alerts from real price decreases; never alert on initial listing or unchanged price.
 
 ### Revenue and merchant growth
-- **Wanted Marketplace:** issue [#83](https://github.com/ahmedazab216-dev/SokoTena/issues/83). Buyers post what they need and a TZS budget; eligible sellers submit offers. Buyer posting stays free. Test seller lead credits/subscription only after qualified-lead measurement.
-- **SokoLink Business:** issue [#84](https://github.com/ahmedazab216-dev/SokoTena/issues/84). Seller workspace, inventory, leads, bulk listing and analytics. Proposed 5,000 / 15,000 / 35,000 TZS monthly tiers are hypotheses only, not live prices or active charges. Keep first five listings free.
+- **Wanted Marketplace:** issue [#83](https://github.com/ahmedazab216-dev/SokoTena/issues/83); secure data/RLS/RPC contract documented in PR #94. Buyer request UI, seller offers and database implementation remain pending. Buyer posting stays free; test seller lead credits/subscription only after qualified-lead measurement.
+- **SokoLink Business:** issue [#84](https://github.com/ahmedazab216-dev/SokoTena/issues/84). Inventory visibility foundation is merged (PR #93); leads, bulk listing and deeper analytics remain pending. Proposed 5,000 / 15,000 / 35,000 TZS monthly tiers are hypotheses only, not live prices or active charges. Keep first five listings free.
 - **Local Services:** issue [#85](https://github.com/ahmedazab216-dev/SokoTena/issues/85). Repair, installation, cleaning and transport provider listings, quotes and service-area discovery.
 - **Trade-In:** issue [#86](https://github.com/ahmedazab216-dev/SokoTena/issues/86). Buyer describes an old device and merchants make transparent upgrade offers; indicative AI estimates must not be presented as guaranteed valuations.
-- **Price Radar:** issue [#87](https://github.com/ahmedazab216-dev/SokoTena/issues/87). Show asking-price ranges only with adequate timestamped samples, location and sample size; never call asking prices confirmed sold prices.
+- **Price Radar:** issue [#87](https://github.com/ahmedazab216-dev/SokoTena/issues/87). A read-only production check found only 17 active TZ listings across six category labels; largest group has 8 listings in one location. This is insufficient for reliable price ranges. Normalize categories and wait for at least 20 active listings per category/location segment; label all values as asking prices, never confirmed sale prices.
 - **Local business advertising:** issue [#88](https://github.com/ahmedazab216-dev/SokoTena/issues/88). Clearly labelled sponsored placements, moderation, frequency caps and privacy-safe aggregate reporting.
 - **Same-seller bundle discounts:** issue [#70](https://github.com/ahmedazab216-dev/SokoTena/issues/70). Trusted checkout RPC must calculate and persist discounts server-side under locks; never trust client totals.
 
