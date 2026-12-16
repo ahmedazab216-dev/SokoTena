@@ -196,5 +196,4 @@ Rules: describe only visible product characteristics; do not infer condition, fu
     }
     return respond({ error: "The AI service could not be reached. Please try again or use regular search." }, 503);
   }
-  }
 });
