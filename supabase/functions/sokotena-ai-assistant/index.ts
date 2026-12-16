@@ -66,7 +66,7 @@ You may draft suggested buyer/seller replies, but the user must review them befo
           .flatMap((item: { content?: Array<{ type?: string; text?: string }> }) => item.content ?? [])
           .filter((item: { type?: string }) => item.type === "output_text")
           .map((item: { text?: string }) => item.text ?? "")
-          .join("\\n");
+          .join("\n");
     if (typeof reply !== "string" || !reply.trim()) return respond({ error: "The assistant returned an empty reply." }, 502);
     return respond({ reply: reply.trim() });
   } catch (error) {
