@@ -867,6 +867,42 @@ class NotificationDetailsPage extends StatelessWidget {
   }
   Widget _row(String a,String b)=>ListTile(contentPadding:EdgeInsets.zero,title:Text(a,style:const TextStyle(fontSize:12,color:Colors.black54)),subtitle:Text(b,style:const TextStyle(fontWeight:FontWeight.w700,color:ink)));
 }
+/// Live order status shared by buyer and seller detail views.
+class OrderLiveStatus extends StatelessWidget {
+  const OrderLiveStatus({super.key, required this.order, required this.language});
+  final Map<String, dynamic> order;
+  final String language;
+  @override
+  Widget build(BuildContext context) {
+    final orderId = order['id']?.toString();
+    final initialStatus = (order['status'] ?? 'pending').toString();
+    if (orderId == null || orderId.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Chip(label: Text(initialStatus.replaceAll('_', ' ').toUpperCase())),
+        OrderCancellationActions(order: order, language: language),
+        BuyerConfirmReceiptAction(order: order, language: language),
+      ]);
+    }
+    final stream = Supabase.instance.client.from('orders')
+        .stream(primaryKey: ['id']).eq('id', orderId).limit(1);
+    return StreamBuilder<List<Map<String, dynamic>>>(
+      stream: stream,
+      builder: (context, snapshot) {
+        final liveRow = snapshot.data?.isNotEmpty == true ? snapshot.data!.first : <String, dynamic>{};
+        final currentOrder = <String, dynamic>{...order, ...liveRow};
+        final currentStatus = (currentOrder['status'] ?? initialStatus).toString();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Chip(avatar: const Icon(Icons.sync, size: 16), label: Text(currentStatus.replaceAll('_', ' ').toUpperCase())),
+          if (snapshot.hasError) Text('Live updates unavailable. Reopen or refresh this order.',
+            style: Theme.of(context).textTheme.bodySmall),
+          OrderCancellationActions(order: currentOrder, language: language),
+          BuyerConfirmReceiptAction(order: currentOrder, language: language),
+        ]);
+      },
+    );
+  }
+}
+
 class OrderDetailsPage extends StatelessWidget {
   final Map<String,dynamic> order; final String Function(String) translate; final String language; const OrderDetailsPage({super.key,required this.order,required this.translate,this.language='en'});
   @override Widget build(BuildContext context) {
@@ -876,7 +912,7 @@ class OrderDetailsPage extends StatelessWidget {
     String amount(dynamic v) => formatTzs(v);
     return Scaffold(appBar:AppBar(title:Text(translate('Order details'))),body:ListView(padding:const EdgeInsets.all(18),children:[
       Text('Order #${order['order_number']??order['id']??''}',style:const TextStyle(fontSize:21,fontWeight:FontWeight.w900,color:ink)),
-      const SizedBox(height:8),Chip(label:Text(status.replaceAll('_',' ').toUpperCase())),
+      const SizedBox(height:8),OrderLiveStatus(order: order, language: language),
       _row(Icons.calendar_today_outlined,translate('Order date'),created?.toString().substring(0,16)??'Not available'),
       _row(Icons.person_outline,translate('Customer'),(order['customer_name']??'Not available').toString()),
       _row(Icons.phone_outlined,translate('Contact'),(order['customer_phone']??'Not available').toString()),
@@ -898,7 +934,6 @@ class OrderDetailsPage extends StatelessWidget {
       _row(Icons.payments_outlined,translate('Total'),amount(order['total_tzs'])),_row(Icons.payment_outlined,translate('Payment method'),(order['payment_method']??'nmb_bank').toString().replaceAll('_',' ')),
       _row(Icons.verified_outlined,translate('Payment status'),(order['payment_status']??'pending').toString().replaceAll('_',' ')),
       if((order['payment_reference']??'').toString().isNotEmpty)_row(Icons.receipt_outlined,translate('Payment reference'),order['payment_reference'].toString()),
-      OrderCancellationActions(order: order, language: language),
       OrderProtectionActions(order: order, language: language),
       if(canChat)FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>OrderChatPage(orderId:order['id'].toString(),orderNumber:(order['order_number']??'').toString()))),icon:const Icon(Icons.chat_bubble_outline),label:Text(translate('Chat about this order'))),
     ]));
@@ -3731,11 +3766,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         future:_currentUserRole(),
         builder:(context,snapshot){
           final role=snapshot.data??'';
-          if(role=='customer') return Padding(
-            padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
-            child:SizedBox(width:double.infinity,child:FilledButton.icon(
-              onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
-              label:const Text('Become a seller • Request access'))));
+          if(role=='customer') return Column(children:[
+            Padding(
+              padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+              child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
+                label:const Text('Become a seller • Request access')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerApplicationStatusPage(languageCode: appLanguage))),
+              icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
+          ]);
           if(role=='seller') return Column(children:[
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
