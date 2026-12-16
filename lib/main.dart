@@ -924,6 +924,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String locationFilter = '';
   String minPriceFilter = '';
   String maxPriceFilter = '';
+  final TextEditingController _minBudgetController = TextEditingController();
+  final TextEditingController _maxBudgetController = TextEditingController();
   String sortMode = 'recommended';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
@@ -1367,6 +1369,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _notificationAuthSubscription?.cancel();
     _fcmTokenSubscription?.cancel();
     _fcmOpenedSubscription?.cancel();
+    _minBudgetController.dispose();
+    _maxBudgetController.dispose();
     final channel = _notificationChannel;
     if (channel != null && supabaseReady) {
       Supabase.instance.client.removeChannel(channel);
@@ -2324,6 +2328,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         locationFilter=(data['location']??'').toString().trim();
         minPriceFilter=data['min_price_tzs']==null?'':data['min_price_tzs'].toString();
         maxPriceFilter=data['max_price_tzs']==null?'':data['max_price_tzs'].toString();
+        _minBudgetController.text=minPriceFilter;
+        _maxBudgetController.text=maxPriceFilter;
         final parsedCategory=(data['category']??'').toString();
         if(parsedCategory.isNotEmpty&&cats.contains(parsedCategory)) category=cats.indexOf(parsedCategory);
       });
@@ -2404,10 +2410,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       IconButton(tooltip:'Save this search and get alerts',onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,10),child:Row(children:[
-      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
+      Expanded(child:TextField(key:const ValueKey('sokolink-min-budget'),controller:_minBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>minPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Min budget (TZS)'),prefixIcon:const Icon(Icons.south_west,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
       const SizedBox(width:8),
-      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
+      Expanded(child:TextField(key:const ValueKey('sokolink-max-budget'),controller:_maxBudgetController,keyboardType:TextInputType.number,onChanged:(v)=>setState(()=>maxPriceFilter=v),
         decoration:InputDecoration(hintText:tr('Max budget (TZS)'),prefixIcon:const Icon(Icons.north_east,color:green,size:18),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:BorderSide.none)))),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(20,0,20,8),child:Row(children:[
