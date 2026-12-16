@@ -3472,7 +3472,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ? Padding(
               padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
               child: FilledButton.tonalIcon(
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SellerAnalyticsPage())),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAnalyticsPage(languageCode: appLanguage))),
                 icon: const Icon(Icons.analytics_outlined),
                 label: const Text('Seller Studio • Performance dashboard'),
               ),
