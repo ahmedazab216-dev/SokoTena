@@ -1,3 +1,5 @@
+begin;
+
 -- Keep precise seller coordinates private. Public storefronts continue to
 -- expose only seller_business_profiles.city and area.
 create table if not exists public.seller_private_locations (
@@ -37,3 +39,5 @@ create policy "Sellers delete own private location"
 on public.seller_private_locations
 for delete to authenticated
 using (seller_id = (select auth.uid()));
+
+commit;
