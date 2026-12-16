@@ -5436,7 +5436,9 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
         decoration: InputDecoration(
           labelText: label,
           prefixIcon: Icon(icon),
-          helperText: 'Choose a suggested Tanzania location.',
+          helperText: options.isEmpty
+              ? 'Enter the district or neighbourhood in Tanzania.'
+              : 'Choose a suggestion, or enter the exact district / neighbourhood.',
         ),
         onChanged: (text) {
           onChanged?.call(text);
@@ -5549,7 +5551,7 @@ class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
               _locationAutocomplete(
                 label: 'City / district / neighbourhood',
                 value: _area,
-                options: (_areasByRegion[_city.text] ?? _areasByRegion.values.expand((v) => v).toSet().toList()),
+                options: (_areasByRegion[_city.text] ?? const <String>[]),
                 icon: Icons.location_city_outlined,
                 onChanged: (area) => _area.text = area,
               ),
