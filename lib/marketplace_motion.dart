@@ -264,7 +264,7 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
   ];
   @override void initState() {
     super.initState();
-    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:3600))..repeat();
+    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:2400))..repeat();
     Future<void>.delayed(const Duration(milliseconds:2100),() {
       if(!mounted)return;
       setState(()=>_index=(_index+1)%_slides.length);
