@@ -4873,7 +4873,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             if (createAccount) ...[
               const SizedBox(height: 14),
-              Align(alignment: Alignment.centerLeft, child: Text('Choose your account type', style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              Align(alignment: Alignment.centerLeft, child: Text(switch (appLanguage) { 'ar' => 'اختر نوع حسابك', 'sw' => 'Chagua aina ya akaunti', 'fr' => 'Choisissez votre type de compte', _ => 'Choose your account type' }, style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
               const SizedBox(height: 8),
               AccountTypeSelector(value: selectedAccountType, languageCode: appLanguage,
                 onChanged: (value) => setDialog(() => selectedAccountType = value)),
