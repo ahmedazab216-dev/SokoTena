@@ -482,7 +482,7 @@ class _MarketplaceLiveGridShowcaseState extends State<MarketplaceLiveGridShowcas
 
   @override Widget build(BuildContext context) {
     if (widget.items.isEmpty) return const SizedBox.shrink();
-    final count = math.min(4, widget.items.length);
+    final count = widget.items.length < 4 ? widget.items.length : 4;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
