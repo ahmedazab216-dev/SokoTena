@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:video_player/video_player.dart';
 
 const _marketGreen = Color(0xFF1EB53A);
@@ -264,8 +265,8 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
   ];
   @override void initState() {
     super.initState();
-    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:2400))..repeat();
-    Future<void>.delayed(const Duration(milliseconds:2100),() {
+    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:1050))..repeat();
+    Future<void>.delayed(const Duration(milliseconds:1150),() {
       if(!mounted)return;
       setState(()=>_index=(_index+1)%_slides.length);
       _scheduleNext();
@@ -288,10 +289,35 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
         child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
           height:220,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
-            AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Image.network(
-              slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
-              errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
-            )),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = _controller.value * math.pi * 2;
+                return Transform.translate(
+                  offset: Offset(math.sin(t) * 5, math.cos(t) * 3),
+                  child: Transform.scale(scale: 1.02 + .035 * _controller.value, child: child),
+                );
+              },
+              child: AnimatedSwitcher(duration:const Duration(milliseconds:160),child:Image.network(
+                slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
+                errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
+              )),
+            ),
+            Positioned(
+              right: 10, top: 32, width: 126, height: 126,
+              child: IgnorePointer(child: Opacity(
+                opacity: .82,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(.16),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: Colors.white.withOpacity(.20)),
+                  ),
+                  padding: const EdgeInsets.all(8),
+                  child: SvgPicture.asset('assets/branding/sokolink_logo_watermark.svg', fit: BoxFit.contain),
+                ),
+              )),
+            ),
             const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Color(0x00000000),Color(0xE8000000)]))),
             Positioned(left:16,top:14,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(20)),child:const Text('SOKOLINK • TANZANIA',style:TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
             Positioned(left:17,right:16,bottom:16,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
@@ -352,5 +378,129 @@ class _CategoryProductCarouselState extends State<CategoryProductCarousel> {
         Positioned(right:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(15)),child:Text('${_index+1} / ${_items.length}',style:const TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
       ]))),
     ]));
+  }
+}
+
+
+/// Four independently animated tiles backed by actual active marketplace
+/// listings. Each tile cycles through its own products and photos.
+class MarketplaceLiveGridShowcase extends StatefulWidget {
+  final List<MarketplaceMediaItem> items;
+  final ValueChanged<int> onTap;
+  const MarketplaceLiveGridShowcase({super.key, required this.items, required this.onTap});
+  @override State<MarketplaceLiveGridShowcase> createState() => _MarketplaceLiveGridShowcaseState();
+}
+
+class _MarketplaceLiveGridShowcaseState extends State<MarketplaceLiveGridShowcase> {
+  final List<int> _productIndexes = [0, 1, 2, 3];
+  final List<int> _photoIndexes = [0, 0, 0, 0];
+  final List<Timer> _timers = [];
+
+  List<String> _photos(int tile) {
+    if (widget.items.isEmpty) return const [];
+    final item = widget.items[_productIndexes[tile] % widget.items.length];
+    return [...item.imagePaths, ...item.imageUrls];
+  }
+
+  @override void initState() {
+    super.initState();
+    for (var tile = 0; tile < 4; tile++) {
+      final index = tile;
+      _timers.add(Timer.periodic(Duration(milliseconds: 820 + tile * 95), (_) {
+        if (!mounted) return;
+        final count = _photos(index).length;
+        if (count > 1) setState(() => _photoIndexes[index] = (_photoIndexes[index] + 1) % count);
+      }));
+      _timers.add(Timer.periodic(Duration(milliseconds: 3200 + tile * 430), (_) {
+        if (!mounted || widget.items.length <= 1) return;
+        setState(() {
+          _productIndexes[index] = (_productIndexes[index] + 1) % widget.items.length;
+          _photoIndexes[index] = 0;
+        });
+      }));
+    }
+  }
+
+  @override void didUpdateWidget(covariant MarketplaceLiveGridShowcase oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.items.length != widget.items.length) {
+      for (var i = 0; i < 4; i++) {
+        _productIndexes[i] = i % (widget.items.isEmpty ? 1 : widget.items.length);
+        _photoIndexes[i] = 0;
+      }
+    }
+  }
+
+  @override void dispose() {
+    for (final timer in _timers) { timer.cancel(); }
+    super.dispose();
+  }
+
+  Widget _tile(BuildContext context, int tile) {
+    if (tile >= widget.items.length) {
+      return DecoratedBox(
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(15)),
+        child: const Center(child: Icon(Icons.storefront_rounded, size: 34)),
+      );
+    }
+    final productIndex = _productIndexes[tile] % widget.items.length;
+    final item = widget.items[productIndex];
+    final photos = _photos(tile);
+    final photoIndex = photos.isEmpty ? 0 : _photoIndexes[tile] % photos.length;
+    final source = photos.isEmpty ? '' : photos[photoIndex];
+    final isFile = source.isNotEmpty && !source.startsWith('http') && File(source).existsSync();
+    Widget image;
+    if (source.isEmpty) {
+      image = const ColoredBox(color: Color(0xFF1B3927), child: Center(child: Icon(Icons.image_outlined, color: Colors.white70, size: 32)));
+    } else if (isFile) {
+      image = Image.file(File(source), key: ValueKey(source), fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+    } else {
+      image = Image.network(source, key: ValueKey(source), fit: BoxFit.cover, width: double.infinity, height: double.infinity,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF1B3927), child: Center(child: Icon(Icons.broken_image_outlined, color: Colors.white70, size: 30))));
+    }
+    return GestureDetector(
+      onTap: () => widget.onTap(productIndex),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Stack(fit: StackFit.expand, children: [
+          AnimatedSwitcher(duration: const Duration(milliseconds: 170), switchInCurve: Curves.easeOut, switchOutCurve: Curves.easeIn, child: image),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xD9000000)]))),
+          Positioned(left: 9, right: 7, bottom: 8, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 5)])),
+            const SizedBox(height: 2),
+            Text(item.price, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFFFFF00), fontSize: 10, fontWeight: FontWeight.w900)),
+          ])),
+          Positioned(right: 7, top: 7, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(color: Colors.black.withOpacity(.48), borderRadius: BorderRadius.circular(12)),
+            child: Text('${photoIndex + 1}/${photos.isEmpty ? 1 : photos.length}', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  @override Widget build(BuildContext context) {
+    if (widget.items.isEmpty) return const SizedBox.shrink();
+    final count = widget.items.length < 4 ? widget.items.length : 4;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.bolt_rounded, color: _marketGreen, size: 20),
+          const SizedBox(width: 6),
+          const Expanded(child: Text('Real products in Tanzania', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: _ink))),
+          const Text('Live listings', style: TextStyle(fontSize: 9, color: Colors.black54, fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 8),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: count,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 7, mainAxisSpacing: 7, childAspectRatio: 1.42),
+          itemBuilder: (context, index) => _tile(context, index),
+        ),
+      ]),
+    );
   }
 }
