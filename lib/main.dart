@@ -928,7 +928,8 @@ class OrderDetailsPage extends StatelessWidget {
 
 class ProductCardMedia extends StatefulWidget {
   final Product product;
-  const ProductCardMedia({super.key,required this.product});
+  final Color backgroundColor;
+  const ProductCardMedia({super.key,required this.product,required this.backgroundColor});
   @override State<ProductCardMedia> createState()=>_ProductCardMediaState();
 }
 class _ProductCardMediaState extends State<ProductCardMedia> {
@@ -974,15 +975,21 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
   @override Widget build(BuildContext context){
     final photos=_photos;
     if(photos.isEmpty)return Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Theme.of(context).colorScheme.onSurface.withOpacity(.35)));
-    return ClipRRect(borderRadius:BorderRadius.circular(14),child:AnimatedSwitcher(
-      duration:const Duration(milliseconds:320),
-      switchInCurve:Curves.easeOut,
-      switchOutCurve:Curves.easeIn,
-      child:_showLogo && photos.length==1
-        ? const ColoredBox(key:ValueKey('sokolink-card-logo-bg'),color:Colors.transparent,
-            child:Center(child:SokoLinkLogo(size:68)))
-        : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
-    ));
+    return ClipRRect(
+      borderRadius:BorderRadius.circular(14),
+      child:ColoredBox(
+        color:widget.backgroundColor,
+        child:AnimatedSwitcher(
+          duration:const Duration(milliseconds:320),
+          switchInCurve:Curves.easeOut,
+          switchOutCurve:Curves.easeIn,
+          child:_showLogo && photos.length==1
+            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:widget.backgroundColor,
+                child:Center(child:SokoLinkLogo(size:68)))
+            : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
+        ),
+      ),
+    );
   }
 }
 
@@ -1562,6 +1569,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
       "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
       "Any budget": {'ar': "أي ميزانية", 'sw': "Bajeti yoyote", 'fr': "Tout budget"},
+      "Budget": {'ar': "الميزانية", 'sw': "Bajeti", 'fr': "Budget"},
+      "Choose your budget": {'ar': "اختر ميزانيتك", 'sw': "Chagua bajeti yako", 'fr': "Choisissez votre budget"},
+      "0–100,000 TZS": {'ar': "0–100,000 شلن تنزاني", 'sw': "0–100,000 TZS", 'fr': "0–100 000 TZS"},
+      "100,000–200,000 TZS": {'ar': "100,000–200,000 شلن تنزاني", 'sw': "100,000–200,000 TZS", 'fr': "100 000–200 000 TZS"},
+      "200,000–300,000 TZS": {'ar': "200,000–300,000 شلن تنزاني", 'sw': "200,000–300,000 TZS", 'fr': "200 000–300 000 TZS"},
+      "300,000–400,000 TZS": {'ar': "300,000–400,000 شلن تنزاني", 'sw': "300,000–400,000 TZS", 'fr': "300 000–400 000 TZS"},
+      "400,000–500,000 TZS": {'ar': "400,000–500,000 شلن تنزاني", 'sw': "400,000–500,000 TZS", 'fr': "400 000–500 000 TZS"},
+      "500,000–600,000 TZS": {'ar': "500,000–600,000 شلن تنزاني", 'sw': "500,000–600,000 TZS", 'fr': "500 000–600 000 TZS"},
+      "600,000–700,000 TZS": {'ar': "600,000–700,000 شلن تنزاني", 'sw': "600,000–700,000 TZS", 'fr': "600 000–700 000 TZS"},
+      "700,000–800,000 TZS": {'ar': "700,000–800,000 شلن تنزاني", 'sw': "700,000–800,000 TZS", 'fr': "700 000–800 000 TZS"},
+      "800,000–900,000 TZS": {'ar': "800,000–900,000 شلن تنزاني", 'sw': "800,000–900,000 TZS", 'fr': "800 000–900 000 TZS"},
+      "900,000–1,000,000 TZS": {'ar': "900,000–1,000,000 شلن تنزاني", 'sw': "900,000–1,000,000 TZS", 'fr': "900 000–1 000 000 TZS"},
+      "Above 1,000,000 TZS": {'ar': "أكثر من 1,000,000 شلن تنزاني", 'sw': "Zaidi ya 1,000,000 TZS", 'fr': "Plus de 1 000 000 TZS"},
       "All Tanzania": {'ar': "كل تنزانيا", 'sw': "Tanzania yote", 'fr': "Toute la Tanzanie"},
       "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
       "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
@@ -2641,37 +2661,80 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
-  void _applyBudgetSuggestion(String suggestion) {
-    setState(() {
-      switch (suggestion) {
-        case 'Any budget':
-          minPriceFilter = '';
-          maxPriceFilter = '';
-          _budgetController.clear();
-          return;
-        case 'Up to 100,000 TZS':
-          minPriceFilter = '';
-          maxPriceFilter = '100000';
-          break;
-        case '100,000–200,000 TZS':
-          minPriceFilter = '100000';
-          maxPriceFilter = '200000';
-          break;
-        case '200,000–500,000 TZS':
-          minPriceFilter = '200000';
-          maxPriceFilter = '500000';
-          break;
-        case '500,000–1,000,000 TZS':
-          minPriceFilter = '500000';
-          maxPriceFilter = '1000000';
-          break;
-        case 'Over 1,000,000 TZS':
-          minPriceFilter = '1000000';
-          maxPriceFilter = '';
-          break;
-      }
-      _budgetController.text = suggestion;
-    });
+  Future<void> _showBudgetPicker() async {
+    final options = <Map<String, Object?>>[
+      {'label': 'Any budget', 'min': null, 'max': null},
+      {'label': '0–100,000 TZS', 'min': 0, 'max': 100000},
+      {'label': '100,000–200,000 TZS', 'min': 100001, 'max': 200000},
+      {'label': '200,000–300,000 TZS', 'min': 200001, 'max': 300000},
+      {'label': '300,000–400,000 TZS', 'min': 300001, 'max': 400000},
+      {'label': '400,000–500,000 TZS', 'min': 400001, 'max': 500000},
+      {'label': '500,000–600,000 TZS', 'min': 500001, 'max': 600000},
+      {'label': '600,000–700,000 TZS', 'min': 600001, 'max': 700000},
+      {'label': '700,000–800,000 TZS', 'min': 700001, 'max': 800000},
+      {'label': '800,000–900,000 TZS', 'min': 800001, 'max': 900000},
+      {'label': '900,000–1,000,000 TZS', 'min': 900001, 'max': 1000000},
+      {'label': 'Above 1,000,000 TZS', 'min': 1000001, 'max': null},
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SizedBox(
+        height: math.min(MediaQuery.of(sheetContext).size.height * .72, 560.0).toDouble(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.payments_outlined, color: Theme.of(sheetContext).colorScheme.primary),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(tr('Choose your budget'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+                  IconButton(
+                    tooltip: tr('Close'),
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                itemCount: options.length,
+                separatorBuilder: (_, __) => Divider(height: 1, color: Theme.of(sheetContext).dividerColor.withOpacity(.35)),
+                itemBuilder: (context, index) {
+                  final option = options[index];
+                  final label = option['label']! as String;
+                  final min = option['min'] as int?;
+                  final max = option['max'] as int?;
+                  final selected = minPriceFilter == (min?.toString() ?? '') &&
+                      maxPriceFilter == (max?.toString() ?? '');
+                  return ListTile(
+                    dense: true,
+                    title: Text(tr(label), style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+                    trailing: Icon(selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                      color: selected ? green : Theme.of(sheetContext).colorScheme.onSurfaceVariant),
+                    onTap: () {
+                      setState(() {
+                        minPriceFilter = min?.toString() ?? '';
+                        maxPriceFilter = max?.toString() ?? '';
+                        _budgetController.text = min == null && max == null ? '' : tr(label);
+                      });
+                      Navigator.pop(sheetContext);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
@@ -2688,8 +2751,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     },
     selectedColor: const Color(0xFF1EB53A),
-    backgroundColor: Colors.white,
-    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):Theme.of(context).dividerColor),
   );
 
   Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
@@ -2702,7 +2765,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         style:const TextStyle(fontSize:12),
         decoration:InputDecoration(hintText:tr('Search products...'),hintStyle:const TextStyle(fontSize:11),
           prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
-          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Colors.white,
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Theme.of(context).colorScheme.surface,
           border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
       SizedBox(width:31,height:36,child:VoiceSearchButton(
         languageCode:appLanguage,
@@ -2719,14 +2782,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(children:[
-      Expanded(child:SizedBox(height:36,child:TextField(controller:_budgetController,style:const TextStyle(fontSize:10),
-        onChanged:(v){final n=v.replaceAll(',','').replaceAll(' TZS','').trim();final parts=n.split(RegExp(r'[–-]'));final range=parts.length==2&&parts.every((x)=>int.tryParse(x.trim())!=null);final digits=n.replaceAll(RegExp(r'[^0-9]'),'');setState((){if(range){minPriceFilter=parts[0].trim();maxPriceFilter=parts[1].trim();}else if(n.toLowerCase().startsWith('over ')){minPriceFilter=digits;maxPriceFilter='';}else{minPriceFilter='';maxPriceFilter=digits;}});},
-        decoration:InputDecoration(hintText:tr('Budget in TZS'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.payments_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none))))),
+      Expanded(child:InkWell(
+        borderRadius:BorderRadius.circular(10),
+        onTap:_showBudgetPicker,
+        child:Container(
+          height:36,
+          padding:const EdgeInsets.symmetric(horizontal:8),
+          decoration:BoxDecoration(
+            color:Theme.of(context).colorScheme.surface,
+            borderRadius:BorderRadius.circular(10),
+            border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),
+          ),
+          child:Row(children:[
+            const Icon(Icons.payments_outlined,color:green,size:15),
+            const SizedBox(width:6),
+            Expanded(child:Text(
+              _budgetController.text.isEmpty?tr('Budget'):_budgetController.text,
+              maxLines:1,overflow:TextOverflow.ellipsis,
+              style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w600),
+            )),
+            Icon(Icons.arrow_drop_down_rounded,color:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
+          ]),
+        ),
+      )),
       const SizedBox(width:5),
       Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
         optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
         onSelected:(v)=>setState(()=>locationFilter=v),
-        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
+        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Theme.of(context).colorScheme.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
       ))),
       SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
@@ -2736,7 +2819,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
       _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Colors.white,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
@@ -2762,7 +2845,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
   ]);
 
-  Widget _productVisual(Product p) => ProductCardMedia(product:p);
+  Color get _productMediaBackground => darkMode
+      ? const Color(0xFF101722)
+      : backgroundStyle == 1
+          ? const Color(0xFFF1F5F8)
+          : backgroundStyle == 2
+              ? const Color(0xFFE8F5E9)
+              : cream;
+
+  Widget _productVisual(Product p) => ProductCardMedia(
+    product:p,
+    backgroundColor:_productMediaBackground,
+  );
 
   void _toggleCompare(Product product) {
     setState(() {
@@ -2803,8 +2897,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
-        Container(width:double.infinity,decoration:const BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
-          child:_productVisual(p)),
+        Container(
+          width:double.infinity,
+          decoration:BoxDecoration(
+            color:_productMediaBackground,
+            borderRadius:const BorderRadius.vertical(top:Radius.circular(18)),
+          ),
+          child:_productVisual(p),
+        ),
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
           decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
@@ -2819,7 +2919,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Positioned(left:5,top:5,child:IconButton(
           tooltip:tr(compareSelection.contains(p.id)?'Remove from compare':'Add to compare'),
           onPressed:()=>_toggleCompare(p),
-          style:IconButton.styleFrom(backgroundColor:Colors.white.withOpacity(.92)),
+          style:IconButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.surface.withOpacity(.92)),
           icon:Icon(compareSelection.contains(p.id)?Icons.check_circle:Icons.compare_arrows_rounded,
             color:compareSelection.contains(p.id)?green:ink),
         ))
@@ -5873,7 +5973,7 @@ class ProductComparePage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(height: 112, child: ProductCardMedia(product: product)),
+                        SizedBox(height: 112, child: ProductCardMedia(product: product, backgroundColor: Theme.of(context).scaffoldBackgroundColor)),
                         const SizedBox(height: 8),
                         Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
