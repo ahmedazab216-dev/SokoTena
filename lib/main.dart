@@ -2639,36 +2639,3568 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
       return;
     }
-    final remote = p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? <String>[] : [p.imageUrl!]);
-    final local = p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? <String>[] : [p.imagePath!]);
-    final link = 'sokolink://product/${p.id}';
-    final imageLine = remote.isNotEmpty ? '\nPhoto: ${remote.first}' : '';
-    final text = '${p.name}\nTZS ${money(priceOf(p))} • ${p.location}\n${p.description}\nOpen in SokoLink: $link$imageLine';
-    final files = <XFile>[];
+    final baseUrl = supabaseUrl.replaceFirst(RegExp(r'/+
+
+  Future<void> _showBudgetPicker() async {
+    final options = <Map<String, Object?>>[
+      {'label': 'Any budget', 'min': null, 'max': null},
+      {'label': '0–100,000 TZS', 'min': 0, 'max': 100000},
+      {'label': '100,000–200,000 TZS', 'min': 100001, 'max': 200000},
+      {'label': '200,000–300,000 TZS', 'min': 200001, 'max': 300000},
+      {'label': '300,000–400,000 TZS', 'min': 300001, 'max': 400000},
+      {'label': '400,000–500,000 TZS', 'min': 400001, 'max': 500000},
+      {'label': '500,000–600,000 TZS', 'min': 500001, 'max': 600000},
+      {'label': '600,000–700,000 TZS', 'min': 600001, 'max': 700000},
+      {'label': '700,000–800,000 TZS', 'min': 700001, 'max': 800000},
+      {'label': '800,000–900,000 TZS', 'min': 800001, 'max': 900000},
+      {'label': '900,000–1,000,000 TZS', 'min': 900001, 'max': 1000000},
+      {'label': 'Above 1,000,000 TZS', 'min': 1000001, 'max': null},
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SizedBox(
+        height: math.min(MediaQuery.of(sheetContext).size.height * .72, 560.0).toDouble(),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.payments_outlined, color: Theme.of(sheetContext).colorScheme.primary),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(tr('Choose your budget'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+                  IconButton(
+                    tooltip: tr('Close'),
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                itemCount: options.length,
+                separatorBuilder: (_, __) => Divider(height: 1, color: Theme.of(sheetContext).dividerColor.withOpacity(.35)),
+                itemBuilder: (context, index) {
+                  final option = options[index];
+                  final label = option['label']! as String;
+                  final min = option['min'] as int?;
+                  final max = option['max'] as int?;
+                  final selected = minPriceFilter == (min?.toString() ?? '') &&
+                      maxPriceFilter == (max?.toString() ?? '');
+                  return ListTile(
+                    dense: true,
+                    title: Text(tr(label), style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+                    trailing: Icon(selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                      color: selected ? green : Theme.of(sheetContext).colorScheme.onSurfaceVariant),
+                    onTap: () {
+                      setState(() {
+                        minPriceFilter = min?.toString() ?? '';
+                        maxPriceFilter = max?.toString() ?? '';
+                        _budgetController.text = min == null && max == null ? '' : tr(label);
+                      });
+                      Navigator.pop(sheetContext);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
+    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+    avatar: Icon(icon,size:12,color:discoveryMode==value?Colors.white:const Color(0xFF1EB53A)),
+    label: Text(label,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700,color:discoveryMode==value?Colors.white:ink)),
+    selected: discoveryMode==value,
+    onSelected: (_) {
+      if (value == 1) {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProductOffersPage()));
+      } else {
+        setState(() { discoveryMode=value; sortMode='recommended'; });
+      }
+    },
+    selectedColor: const Color(0xFF1EB53A),
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):Theme.of(context).dividerColor),
+  );
+
+  Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
+    SliverToBoxAdapter(child: _header()),
+    // Restore the branded welcome and rotating promotions directly at the top of Home.
+    SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
+    SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    SliverToBoxAdapter(child: MarketplaceLiveGridShowcase(
+      items: _liveShowcaseProducts.map((p) => MarketplaceMediaItem(
+        name: p.name,
+        price: '$currencyCode ${money(priceOf(p))}',
+        imagePaths: p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? const [] : [p.imagePath!]),
+        imageUrls: p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? const [] : [p.imageUrl!]),
+        videoUrl: p.videoUrl,
+      )).toList(),
+      onTap: (index) { final items = _liveShowcaseProducts; if (index < items.length) _details(items[index]); },
+    )),
+    SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(12,2,12,4), child: Row(children: [
+      Expanded(child: SizedBox(height:40,child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
+        style:const TextStyle(fontSize:12),
+        decoration:InputDecoration(hintText:tr('Search products...'),hintStyle:const TextStyle(fontSize:11),
+          prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Theme.of(context).colorScheme.surface,
+          border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
+      SizedBox(width:31,height:36,child:VoiceSearchButton(
+        languageCode:appLanguage,
+        onText:(v){
+          _searchController.value=TextEditingValue(
+            text:v,
+            selection:TextSelection.collapsed(offset:v.length),
+          );
+          setState(()=>search=v);
+        },
+      )),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green,size:17)),
+      IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(children:[
+      Expanded(child:InkWell(
+        borderRadius:BorderRadius.circular(10),
+        onTap:_showBudgetPicker,
+        child:Container(
+          height:36,
+          padding:const EdgeInsets.symmetric(horizontal:8),
+          decoration:BoxDecoration(
+            color:Theme.of(context).colorScheme.surface,
+            borderRadius:BorderRadius.circular(10),
+            border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),
+          ),
+          child:Row(children:[
+            const Icon(Icons.payments_outlined,color:green,size:15),
+            const SizedBox(width:6),
+            Expanded(child:Text(
+              _budgetController.text.isEmpty?tr('Budget'):_budgetController.text,
+              maxLines:1,overflow:TextOverflow.ellipsis,
+              style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w600),
+            )),
+            Icon(Icons.arrow_drop_down_rounded,color:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
+          ]),
+        ),
+      )),
+      const SizedBox(width:5),
+      Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
+        optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
+        onSelected:(v)=>setState(()=>locationFilter=v),
+        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Theme.of(context).colorScheme.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
+        optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
+      ))),
+      SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
+        PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
+      ],child:const Icon(Icons.tune_rounded,color:green,size:19))),
+    ]))),
+    SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
+      _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
+    ]))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+      Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
+      TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
+      TextButton(onPressed:()=>setState(compareSelection.clear),child:Text(tr('Clear'))),
+    ]))),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+      const Text('Popular near you',style:TextStyle(fontSize:14,fontWeight:FontWeight.w800,color:ink)),
+      Text('${shown.length} items',style:const TextStyle(fontSize:10,color:Colors.black54)),
+    ]))),
+    SliverPadding(padding:const EdgeInsets.fromLTRB(9,0,9,8),sliver:SliverGrid(
+      delegate:SliverChildBuilderDelegate((c,i)=>_card(shown[i]),childCount:shown.length),
+      gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:MediaQuery.of(context).size.width>=700?4:MediaQuery.of(context).size.width>=480?3:2,mainAxisSpacing:7,crossAxisSpacing:7,childAspectRatio:.80))),
+    if(supabaseReady&&hasMoreProducts) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Center(child:OutlinedButton.icon(onPressed:loadingMoreProducts?null:()=>_loadOnlineProducts(loadMore:true),icon:loadingMoreProducts?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.expand_more,size:16),label:Text(loadingMoreProducts?'Loading...':'Load more products',style:const TextStyle(fontSize:10)))))),
+    if(recentlyViewedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Recently viewed'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:185,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:recentlyViewedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:136,child:_card(recentlyViewedProducts[i])))),
+    ]))),
+    if(personalizedProducts.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('Picked for you'),style:const TextStyle(fontSize:14,fontWeight:FontWeight.w800)),const SizedBox(height:5),
+      SizedBox(height:195,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:142,child:_card(personalizedProducts[i])))),
+    ]))),
+    const SliverToBoxAdapter(child:CategoryProductCarousel()),
+    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
+  ]);
+
+  Color get _productMediaBackground => darkMode
+      ? const Color(0xFF101722)
+      : backgroundStyle == 1
+          ? const Color(0xFFF1F5F8)
+          : backgroundStyle == 2
+              ? const Color(0xFFE8F5E9)
+              : cream;
+
+  Widget _productVisual(Product p) => ProductCardMedia(
+    product:p,
+    backgroundColor:_productMediaBackground,
+  );
+
+  void _toggleCompare(Product product) {
+    setState(() {
+      if (compareSelection.contains(product.id)) {
+        compareSelection.remove(product.id);
+      } else if (compareSelection.length < 3) {
+        compareSelection.add(product.id);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Choose up to 3 products'))),
+        );
+      }
+    });
+  }
+
+  void _openCompare() {
+    final selected = myProducts.where((p) => compareSelection.contains(p.id)).toList();
+    if (selected.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('At least 2 products needed'))),
+      );
+      return;
+    }
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ProductComparePage(
+        products: selected,
+        currencyCode: currencyCode,
+        translate: tr,
+      ),
+    ));
+  }
+
+  Widget _card(Product p) {
+    final hasPhotoList = p.imagePaths.isNotEmpty || p.imageUrls.isNotEmpty;
+    final hasSinglePhoto = (p.imagePath?.isNotEmpty ?? false) || (p.imageUrl?.isNotEmpty ?? false);
+    final photoCount = hasPhotoList ? p.imagePaths.length + p.imageUrls.length : (hasSinglePhoto ? 1 : 0);
+    return InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
+    decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:Stack(children:[
+        Container(
+          width:double.infinity,
+          decoration:BoxDecoration(
+            color:_productMediaBackground,
+            borderRadius:const BorderRadius.vertical(top:Radius.circular(18)),
+          ),
+          child:_productVisual(p),
+        ),
+        Positioned(left:8,bottom:8,child:Container(
+          padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
+          decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
+          child:Text(photoCount == 0 ? tr('No photo') : '$photoCount ${tr(photoCount == 1 ? 'photo' : 'photos')}',
+            style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)))),
+        if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
+          Positioned(left:8,top:8,child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+            decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(20)),
+            child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.videocam,size:13,color:Colors.white),const SizedBox(width:3),Text(tr('Video'),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700))]))),
+        Positioned(right:5,top:5,child:IconButton(onPressed:(){setState(()=>saved.contains(p.id)?saved.remove(p.id):saved.add(p.id));_saveShoppingState();},
+          icon:Icon(saved.contains(p.id)?Icons.favorite:Icons.favorite_border,color:saved.contains(p.id)?Colors.red:ink))),
+        Positioned(left:5,top:5,child:IconButton(
+          tooltip:tr(compareSelection.contains(p.id)?'Remove from compare':'Add to compare'),
+          onPressed:()=>_toggleCompare(p),
+          style:IconButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.surface.withOpacity(.92)),
+          icon:Icon(compareSelection.contains(p.id)?Icons.check_circle:Icons.compare_arrows_rounded,
+            color:compareSelection.contains(p.id)?green:ink),
+        ))
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:Theme.of(context).colorScheme.onSurface)),
+        Row(children:[Icon(Icons.location_on_outlined,size:12,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)),Expanded(child:Text(p.location,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.72))))]),
+        Row(children:[Icon(Icons.visibility_outlined,size:12,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)),const SizedBox(width:3),Text('${p.views} ${tr('views in the last 7 days')}',style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.72)))]),
+        const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${money(priceOf(p))}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
+          InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
+      ]))
+    ])));
+
+  }
+
+  Widget _sellerInboxEntry(Product p) => FutureBuilder<Map<String, dynamic>?>(
+    future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
+      return Supabase.instance.client.from('products').select('seller_id').eq('id', p.id).maybeSingle();
+    }(),
+    builder: (context, snapshot) {
+      final currentUser = Supabase.instance.client.auth.currentUser;
+      if (!supabaseReady || currentUser == null || snapshot.data?['seller_id'] != currentUser.id) {
+        return const SizedBox.shrink();
+      }
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.inbox_outlined),
+          label: const Text('Open seller message inbox'),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => SellerInboxPage(languageCode: appLanguage)),
+          ),
+        ),
+      );
+    },
+  );
+
+  String _formatSellerShopMonth(dynamic raw) {
+    final date = DateTime.tryParse((raw ?? '').toString())?.toLocal();
+    if (date == null) return '';
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return '${months[date.month - 1]} ${date.year}';
+  }
+
+  Widget _sellerRatingSection(Product p) => FutureBuilder<Map<String,dynamic>?>(
+    future: () async {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return null;
+      final product = await Supabase.instance.client.from('products').select('seller_id').eq('id',p.id).maybeSingle();
+      if (product == null) return null;
+      final sellerId = product['seller_id'];
+      final profile = await Supabase.instance.client.from('seller_public_profiles').select('full_name').eq('id',sellerId).maybeSingle();
+      final business = await Supabase.instance.client.from('seller_business_profiles').select('business_name,business_category,city,area,avatar_icon,created_at').eq('id',sellerId).maybeSingle();
+      final contacts = await Supabase.instance.client.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id',sellerId).maybeSingle();
+      final rating = await Supabase.instance.client.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id',sellerId).maybeSingle();
+      final badge = await Supabase.instance.client.from('seller_verified_badges').select('seller_id').eq('seller_id',sellerId).maybeSingle();
+      final businessName = business == null ? '' : (business['business_name'] ?? '').toString();
+      final profileName = profile == null ? '' : (profile['full_name'] ?? '').toString();
+      return <String,dynamic>{
+        'seller_name': businessName.isNotEmpty ? businessName : (profileName.isNotEmpty ? profileName : 'SokoLink seller'),
+        'business_category': business == null ? null : business['business_category'],
+        'business_area': [business == null ? null : business['area'], business == null ? null : business['city']].where((v)=>v!=null && v.toString().isNotEmpty).join(', '),
+        'business_icon': business == null ? null : business['avatar_icon'],
+        'shop_profile_created_at': business == null ? null : business['created_at'],
+        'phone': contacts == null ? null : contacts['phone'],
+        'whatsapp': contacts == null ? null : contacts['whatsapp'],
+        'average_stars': rating == null ? null : rating['average_stars'],
+        'rating_count': rating == null ? 0 : (rating['rating_count'] ?? 0),
+        'is_verified': badge != null,
+        'seller_id': sellerId,
+      };
+    }(),
+    builder:(context,snapshot) {
+      if (!supabaseReady || p.id.isEmpty || p.id.startsWith('user-')) return const SizedBox.shrink();
+      if (snapshot.connectionState != ConnectionState.done) return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: LinearProgressIndicator(),
+      );
+      if (snapshot.hasError) return const Text('Seller rating is temporarily unavailable.');
+      final rating=snapshot.data;
+      final average=(rating?['average_stars'] as num?)?.toDouble() ?? 0;
+      final count=(rating?['rating_count'] as num?)?.toInt() ?? 0;
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[
+          const Icon(Icons.storefront_outlined,color:green),
+          const SizedBox(width:8),
+          Expanded(child:Text('Seller: ${rating?['seller_name'] ?? 'SokoLink seller'}',
+            style:const TextStyle(fontWeight:FontWeight.w700))),
+        ]),
+        if ((rating?['business_category'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_category'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['business_area'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text(rating?['business_area'].toString() ?? '',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['shop_profile_created_at'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('${tr('Shop profile since')}: ${_formatSellerShopMonth(rating?['shop_profile_created_at'])}',style:const TextStyle(fontSize:12,color:Colors.black54))),
+        if ((rating?['phone'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('Phone: ${rating?['phone']}',style:const TextStyle(fontSize:12))),
+        if ((rating?['whatsapp'] ?? '').toString().isNotEmpty)
+          Padding(padding:const EdgeInsets.only(left:32,top:3),child:Text('WhatsApp: ${rating?['whatsapp']}',style:const TextStyle(fontSize:12))),
+        Row(children:[
+          const Icon(Icons.verified_user_outlined,color:green),
+          const SizedBox(width:8),
+          Text(count==0?'Not rated yet':'${average.toStringAsFixed(1)} / 5  •  $count buyer ratings',
+            style:const TextStyle(fontWeight:FontWeight.w700)),
+        ]),
+        if (rating?['is_verified'] == true)
+          const Padding(padding:EdgeInsets.only(top:6),child:Chip(
+            avatar:Icon(Icons.verified,color:Colors.white,size:16),
+            label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
+            backgroundColor:Color(0xFF1EB53A),
+          )),
+        if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => MarketplaceReportDialog.show(context, targetType: 'account', reportedUserId: rating?['seller_id']?.toString()),
+              icon: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+              label: const Text('Report seller account'),
+            ),
+          ),
+        if(count>0) Row(children:List.generate(5,(i)=>Icon(i<average.round()?Icons.star:Icons.star_border,color:Colors.amber,size:19))),
+        if(supabaseReady && Supabase.instance.client.auth.currentUser!=null)
+          Align(alignment:Alignment.centerLeft,child:TextButton.icon(
+            onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>SellerRatingPage(productId:p.id,productName:p.name,languageCode:appLanguage))),
+            icon:const Icon(Icons.star_rate_outlined),label:Text(tr('Rate this seller after purchase')))),
+      ]);
+    });
+
+  Product _productFromRelatedRow(Map<String,dynamic> row) => Product(
+    row['id'].toString(), (row['name']??'').toString(), (row['category']??'Other').toString(),
+    (row['emoji']??'🛍️').toString(), (row['price_tzs']??0).toString(),
+    (row['location']??'').toString(), (row['description']??'').toString(),
+    imageUrl:row['image_url'] as String?,
+    imageUrls:List<String>.from(row['image_urls']??(row['image_url']==null?[]:[row['image_url']])),
+    videoUrl:row['video_url'] as String?, condition:row['condition'] as String?,
+  );
+
+  Widget _relatedProductStrip(String title,List<Product> items) {
+    if(items.isEmpty)return const SizedBox.shrink();
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Padding(padding:const EdgeInsets.only(top:18,bottom:9),child:Text(title,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900,color:ink))),
+      SizedBox(height:174,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:items.length,
+        separatorBuilder:(_,__)=>const SizedBox(width:10),itemBuilder:(context,index){
+          final item=items[index];
+          final url=item.imageUrls.isNotEmpty?item.imageUrls.first:item.imageUrl;
+          return SizedBox(width:132,child:InkWell(borderRadius:BorderRadius.circular(14),onTap:(){
+            Navigator.pop(context);
+            Future<void>.delayed(const Duration(milliseconds:180),()=>_details(item));
+          },child:Container(decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(14),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Expanded(child:Stack(fit:StackFit.expand,children:[
+                ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(14)),child:url==null||url.isEmpty
+                  ?ColoredBox(color:Colors.transparent,child:Center(child:Text('Photo pending',style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)))))
+                  :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo unavailable',style:TextStyle(fontSize:9,color:Colors.black45)))))),
+                if(item.videoUrl!=null&&item.videoUrl!.isNotEmpty)const Positioned(right:6,top:6,child:CircleAvatar(radius:13,backgroundColor:Colors.black54,child:Icon(Icons.play_arrow,color:Colors.white,size:18))),
+              ])),
+              Padding(padding:const EdgeInsets.fromLTRB(8,7,8,7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
+                Text('TZS ${money(priceOf(item))}',maxLines:1,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:green)),
+              ]))
+            ]))));
+        })),
+    ]);
+  }
+
+  Widget _relatedProductsSection(Product product) => FutureBuilder<Map<String,dynamic>>(
+    future:() async {
+      if(!supabaseReady||product.id.isEmpty||product.id.startsWith('user-'))return <String,dynamic>{};
+      final client=Supabase.instance.client;
+      final current=await client.from('products').select('seller_id').eq('id',product.id).maybeSingle();
+      final similarRows=await client.from('products')
+        .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+        .eq('category',product.category).neq('id',product.id).limit(12);
+      List<dynamic> sellerRows=[];
+      final sellerId=current?['seller_id'];
+      if(sellerId!=null) {
+        sellerRows=await client.from('products')
+          .select('id,name,category,emoji,price_tzs,location,description,image_url,image_urls,video_url,condition')
+          .eq('seller_id',sellerId).neq('id',product.id).limit(8);
+      }
+      return <String,dynamic>{'similar':similarRows,'seller':sellerRows};
+    }(),
+    builder:(context,snapshot){
+      if(!supabaseReady||product.id.startsWith('user-'))return const SizedBox.shrink();
+      if(snapshot.connectionState==ConnectionState.waiting)return const Padding(padding:EdgeInsets.symmetric(vertical:18),child:Center(child:SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2))));
+      if(snapshot.hasError||!snapshot.hasData)return const SizedBox.shrink();
+      final data=snapshot.data!;
+      final similar=(data['similar'] as List? ?? const []).map((row)=>_productFromRelatedRow(Map<String,dynamic>.from(row as Map))).toList();
+      final seller=(data['seller'] as List? ?? const []).map((row)=>_productFromRelatedRow(Map<String,dynamic>.from(row as Map))).toList();
+      final videos=similar.where((item)=>item.videoUrl!=null&&item.videoUrl!.isNotEmpty).toList();
+      return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        _relatedProductStrip('More from this seller',seller),
+        _relatedProductStrip('Similar products',similar),
+        _relatedProductStrip('Related product videos',videos),
+        if(seller.isEmpty&&similar.isEmpty)const Padding(padding:EdgeInsets.only(top:12),child:Text('More matching listings will appear as sellers add products.',style:TextStyle(fontSize:12,color:Colors.black54))),
+      ]);
+    },
+  );
+
+  void _details(Product p) {
+    _recordRecentView(p);
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-')) {
+      Supabase.instance.client.rpc('record_product_view', params: {'p_product_id': p.id}).catchError((e) {
+        debugPrint('SokoLink product view tracking unavailable: $e');
+        return false;
+      });
+    }
+    final local=p.imagePaths.isNotEmpty?p.imagePaths:(p.imagePath==null?<String>[]:[p.imagePath!]);
+    final remote=p.imageUrls.isNotEmpty?p.imageUrls:(p.imageUrl==null?<String>[]:[p.imageUrl!]);
+    final photoCount=local.length+remote.length;
+    var currentPhotoIndex=0;
+    showModalBottomSheet(context:context,isScrollControlled:true,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,setSheet)=>Padding(padding:const EdgeInsets.all(20),child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(photoCount>0)
+        SizedBox(height:230,child:Stack(children:[
+          PageView(
+            onPageChanged:(index)=>setSheet(()=>currentPhotoIndex=index),
+            children:[
+              ...local.map((path)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.file(File(path),fit:BoxFit.cover,width:double.infinity))),
+              ...remote.map((url)=>ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(url,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined,size:45))))),
+            ],
+          ),
+          Positioned(left:10,bottom:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+            decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
+            child:Text('${tr('Photo')} ${(currentPhotoIndex+1).clamp(1,photoCount)} of $photoCount',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700,fontSize:12)))),
+        ])),
+      if(p.videoUrl!=null && p.videoUrl!.isNotEmpty)
+        Padding(padding:const EdgeInsets.only(top:8),child:Align(alignment:Alignment.centerLeft,child:Chip(avatar:const Icon(Icons.videocam,color:Colors.white,size:16),label:const Text('Video available',style:TextStyle(color:Colors.white)),backgroundColor:green))),
+      
+      const SizedBox(height:14),
+      Text(p.name,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)),
+      Text('TZS ${money(priceOf(p))} • ${p.location}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),
+      Text('${tr('Category:')} ${p.category}'),
+      Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
+      if (p.categoryPath.isNotEmpty) Text('${tr('Category path:')} ${p.categoryPath.join('  ›  ')}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      if (p.attributes.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ...p.attributes.entries.where((e) => e.value != null && e.value.toString().trim().isNotEmpty).map((e) => Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Text('${e.key.replaceAll('_', ' ')}: ${e.value}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        )),
+      ],
+      Row(children:[const Icon(Icons.visibility_outlined,size:16,color:Colors.black54),const SizedBox(width:5),Text('${p.views} ${tr('views in the last 7 days')}',style:const TextStyle(fontSize:12,color:Colors.black54,fontWeight:FontWeight.w600))]),
+      const SizedBox(height:12),
+      Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
+      if(p.videoUrl!=null && p.videoUrl!.isNotEmpty) Padding(padding:const EdgeInsets.only(top:16),child:ProductVideoPlayer(url:p.videoUrl!)),
+      const SizedBox(height:14),
+      _sellerRatingSection(p),
+      _relatedProductsSection(p),
+      const SizedBox(height:16),
+      Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
+      const SizedBox(height:12),
+      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:()=>_shareProduct(p),
+          icon:const Icon(Icons.share_outlined),
+          label:const Text('Share product • WhatsApp and more'),
+        )),
+      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name,languageCode:appLanguage),
+          icon:const Icon(Icons.qr_code_2_outlined),
+          label: Text(appLanguage == 'ar' ? 'عرض رمز QR للإعلان' : appLanguage == 'sw' ? 'Onyesha msimbo wa QR wa tangazo' : appLanguage == 'fr' ? 'Afficher le code QR de l’annonce' : 'Show listing QR code'),
+        )),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:TextButton.icon(
+          onPressed:()=>MarketplaceReportDialog.show(context,targetType:'listing',productId:p.id),
+          icon:const Icon(Icons.flag_outlined,color:Colors.deepOrange),
+          label:const Text('Report this listing'),
+        )),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          icon:const Icon(Icons.local_offer_outlined),
+          label:const Text('Make an offer / View offers'),
+          onPressed:(){
+            Navigator.pop(ctx);
+            Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>BuyerProductOfferPage(productId:p.id)));
+          },
+        )),
+      if(supabaseReady && Supabase.instance.client.auth.currentUser != null && p.id.isNotEmpty && !p.id.startsWith('user-'))
+        SizedBox(width:double.infinity,child:OutlinedButton.icon(
+          icon:const Icon(Icons.chat_bubble_outline),
+          label:Text(tr('Chat with seller')),
+          onPressed:(){
+            Navigator.pop(ctx);
+            Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>ProductChatPage(productId:p.id,productName:p.name)));
+          },
+        )),
+      _sellerInboxEntry(p),
+      const SizedBox(height:8),
+      SizedBox(width:double.infinity,child:FilledButton(onPressed:(){add(p);Navigator.pop(ctx);},style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFFF00),foregroundColor:const Color(0xFF102544),padding:const EdgeInsets.symmetric(vertical:15),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14))),child:Text(tr('Add to cart'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:16))))
+    ])))));
+
+  }
+
+  Future<void> _clearRecentlyViewed() async {
+    if (recentlyViewedIds.isEmpty) return;
+    setState(() => recentlyViewedIds = []);
     try {
-      if (local.isNotEmpty && await File(local.first).exists()) {
-        files.add(XFile(local.first));
-      } else if (remote.isNotEmpty) {
-        final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-        try {
-          final request = await client.getUrl(Uri.parse(remote.first)).timeout(const Duration(seconds: 12));
-          final response = await request.close().timeout(const Duration(seconds: 15));
-          if (response.statusCode == 200) {
-            final bytes = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
-            final dir = await getTemporaryDirectory();
-            final file = File('${dir.path}/sokolink-share-${DateTime.now().microsecondsSinceEpoch}.jpg');
-            await file.writeAsBytes(bytes, flush: true);
-            files.add(XFile(file.path));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList('sokolink_recently_viewed', <String>[]);
+    } catch (error) {
+      debugPrint('SokoLink recent-view history could not be cleared: $error');
+    }
+  }
+
+  Widget _saved() {
+    final savedItems = myProducts.where((p) => saved.contains(p.id)).toList();
+    final recentItems = recentlyViewedProducts.where((p) => !saved.contains(p.id)).toList();
+    return Column(children: [
+      _header(),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: Text(tr('Saved products'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: ink)),
+        ),
+      ),
+      Expanded(child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 20), children: [
+        if (savedItems.isEmpty)
+          Padding(padding: const EdgeInsets.all(18), child: Text(tr('No saved products yet'), style: const TextStyle(color: Colors.black54)))
+        else
+          ...savedItems.map((p) => ListTile(
+            leading: SizedBox(width: 54, height: 54, child: _productVisual(p)),
+            title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${formatTzs(priceOf(p))} • ${p.location}'),
+            onTap: () => _details(p),
+            trailing: IconButton(
+              tooltip: tr('Remove from saved'),
+              icon: const Icon(Icons.favorite, color: Colors.red),
+              onPressed: () {
+                setState(() => saved.remove(p.id));
+                _saveShoppingState();
+              },
+            ),
+          )),
+        if (recentItems.isNotEmpty) ...[
+          const Divider(height: 28),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: Row(children: [
+              Expanded(child: Text(tr('Recently viewed'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: ink))),
+              TextButton.icon(
+                onPressed: _clearRecentlyViewed,
+                icon: const Icon(Icons.delete_outline, size: 17),
+                label: Text(tr('Clear history')),
+              ),
+            ]),
+          ),
+          ...recentItems.map((p) => ListTile(
+            leading: SizedBox(width: 54, height: 54, child: _productVisual(p)),
+            title: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${formatTzs(priceOf(p))} • ${p.location}'),
+            onTap: () => _details(p),
+            trailing: IconButton(
+              tooltip: tr('Save product'),
+              icon: const Icon(Icons.favorite_border, color: green),
+              onPressed: () {
+                setState(() => saved.add(p.id));
+                _saveShoppingState();
+              },
+            ),
+          )),
+        ],
+        if (savedItems.isEmpty && recentItems.isEmpty)
+          Padding(padding: const EdgeInsets.all(18), child: Text(tr('No recently viewed products yet'), style: const TextStyle(color: Colors.black54))),
+      ])),
+    ]);
+  }
+  Widget _simpleList(String title,List<Product> list,String empty) => Column(children:[
+    _header(),Padding(padding:const EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
+    if(list.isEmpty) Expanded(child:Center(child:Text(empty,style:const TextStyle(color:Colors.black54))))
+    else Expanded(child:ListView(children:list.map((p)=>ListTile(leading:Text(p.emoji,style:const TextStyle(fontSize:30)),title:Text(p.name),subtitle:Text('${formatTzs(priceOf(p))} • ${p.location}'),trailing:IconButton(icon:const Icon(Icons.add_shopping_cart,color:green),onPressed:()=>add(p)))).toList()))
+  ]);
+
+  Widget _cart() => Column(children:[
+    _header(),const Padding(padding:EdgeInsets.all(20),child:Align(alignment:Alignment.centerLeft,child:Text('Your cart',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:ink)))),
+    if(cart.isEmpty) Expanded(child:Center(child:Text(tr('Your cart is empty')))),
+    if(cart.isNotEmpty) Expanded(child:ListView(children:myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>ListTile(
+      leading:Text(p.emoji,style:const TextStyle(fontSize:30)),
+      title:Text(p.name),
+      subtitle:Text('${formatTzs(priceOf(p))} each • Tap to view item and seller details'),
+      onTap:()=>_details(p),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+        IconButton(tooltip:'View item details',onPressed:()=>_details(p),icon:const Icon(Icons.info_outline,color:green)),
+        IconButton(tooltip:'Decrease quantity',onPressed:()=>changeQty(p,-1),icon:const Icon(Icons.remove_circle_outline)),
+        Text('${cart[p.id]}'),
+        IconButton(tooltip:'Increase quantity',onPressed:()=>changeQty(p,1),icon:const Icon(Icons.add_circle_outline,color:green))
+      ]))).toList())),
+    if(cart.isNotEmpty) Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+      Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Subtotal',style:TextStyle(fontSize:16)),Text('TZS ${money(total)}',style:const TextStyle(fontSize:18,fontWeight:FontWeight.w900,color:green))]),
+      const SizedBox(height:12),SizedBox(width:double.infinity,child:FilledButton(onPressed:_checkout,child:Text(tr('Continue to checkout'))))
+    ]))
+  ]);
+
+  Future<void> _checkout() async {
+    final name=TextEditingController(), phone=TextEditingController(), address=TextEditingController(), paymentReference=TextEditingController();
+    final form=GlobalKey<FormState>();
+    final orderImages=<XFile>[];
+    var fulfillmentMethod='delivery';
+    var paymentMethod='nmb_bank';
+    var selectedRegion='Dar es Salaam';
+    var selectedDistrict=regionDistricts[selectedRegion]!.first;
+    var selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first;
+    final picker=ImagePicker();
+    // Restore the signed-in buyer's saved details before showing checkout.
+    final currentBuyer = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (currentBuyer != null) {
+      try {
+        final saved = await Supabase.instance.client
+            .from('buyer_profiles')
+            .select('full_name,phone,country_code,region,district,ward,street_address')
+            .eq('id', currentBuyer.id)
+            .maybeSingle();
+        if (saved != null) {
+          name.text = (saved['full_name'] ?? '').toString();
+          phone.text = (saved['phone'] ?? '').toString();
+          final savedCountry = (saved['country_code'] ?? countryCode).toString();
+          if (savedCountry == countryCode) {
+            final savedRegion = (saved['region'] ?? '').toString();
+            if (regions.contains(savedRegion)) {
+              selectedRegion = savedRegion;
+              final districts = regionDistricts[selectedRegion] ?? <String>[];
+              final savedDistrict = (saved['district'] ?? '').toString();
+              if (districts.contains(savedDistrict)) selectedDistrict = savedDistrict;
+              final wards = regionDistrictWards['$selectedRegion|$selectedDistrict'] ?? <String>[];
+              final savedWard = (saved['ward'] ?? '').toString();
+              if (wards.contains(savedWard)) selectedWard = savedWard;
+            }
+            address.text = (saved['street_address'] ?? '').toString();
           }
-        } finally { client.close(force: true); }
+        }
+      } catch (error) {
+        debugPrint('SokoLink buyer profile preload failed: $error');
+      }
+    }
+    var submittingOrder=false;
+    var submitStatus='Submitting your order...';
+    showModalBottomSheet(context:context,isScrollControlled:true,useSafeArea:true,backgroundColor:Colors.white,shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(24))),
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,setModalState)=>AnimatedPadding(duration:const Duration(milliseconds:180),curve:Curves.easeOut,padding:EdgeInsets.fromLTRB(20,24,20,MediaQuery.of(ctx).viewInsets.bottom+24),child:Form(key:form,child:SingleChildScrollView(key:const PageStorageKey('sokolink-checkout-scroll'),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+        const Text('Checkout',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900,color:ink)),
+        const SizedBox(height:8),Text('Total: $currencyCode ${money(total)}',style:const TextStyle(color:green,fontWeight:FontWeight.bold)),
+        const SizedBox(height:16),TextFormField(controller:name,decoration:InputDecoration(labelText:tr('Full name'),border:OutlineInputBorder()),validator:(v)=>v==null||v.trim().isEmpty?tr('Enter your name'):null),
+        const SizedBox(height:12),TextFormField(controller:phone,keyboardType:TextInputType.phone,decoration:InputDecoration(labelText:tr('Phone number'),hintText:'+255...',border:const OutlineInputBorder()),validator:(v)=>v==null||v.trim().length<8?tr('Enter a valid phone number'):null),
+        const SizedBox(height:16),
+        const Text('Delivery option',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'delivery',groupValue:fulfillmentMethod,title:Text(tr('Delivery to my address')),subtitle:Text(tr('Choose your region and district')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'pickup',groupValue:fulfillmentMethod,title:Text(tr('Pickup from seller')),subtitle:Text(tr('I will collect the item myself')),onChanged:(v)=>setModalState(()=>fulfillmentMethod=v!)),
+        if(fulfillmentMethod=='delivery') ...[
+          const SizedBox(height:8),
+          DropdownButtonFormField<String>(value:selectedRegion,isExpanded:true,decoration:InputDecoration(labelText:'Region (Mkoa)'),items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedRegion=v??regions.first; selectedDistrict=regionDistricts[selectedRegion]!.first; selectedWard=regionDistrictWards['$selectedRegion|$selectedDistrict']!.first; });}),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(value:selectedDistrict,isExpanded:true,decoration:InputDecoration(labelText:'District / Area (Wilaya)'),items:(regionDistricts[selectedRegion]??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v){setModalState(() { selectedDistrict=v??selectedDistrict; final wards=regionDistrictWards['$selectedRegion|$selectedDistrict']??[]; selectedWard=wards.isNotEmpty?wards.first:''; });}),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(value:selectedWard.isEmpty?null:selectedWard,isExpanded:true,decoration:InputDecoration(labelText:'Ward / Local area (Kata)'),items:(regionDistrictWards['$selectedRegion|$selectedDistrict']??[]).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setModalState(()=>selectedWard=v??'')),
+          const SizedBox(height:12),
+          TextFormField(controller:address,maxLines:2,decoration:InputDecoration(labelText:tr('Street, neighbourhood or landmark (optional)'),hintText:tr('House number, street or nearby landmark'))),
+        ] else
+          const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
+        const SizedBox(height:12),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
+        if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
+        const SizedBox(height:16),
+        const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'nmb_bank',groupValue:paymentMethod,title:Text(tr('NMB Bank transfer')),subtitle:const Text('Account: 24710060884 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'vodacom_lipa',groupValue:paymentMethod,title:Text(tr('Vodacom Lipa')),subtitle:const Text('Business number: 352261376 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        RadioListTile<String>(contentPadding:EdgeInsets.zero,value:'mixx_by_yas',groupValue:paymentMethod,title:Text(tr('Mixx by Yas')),subtitle:const Text('Business number: 178504977 • Automan Bey Company Limited'),onChanged:(v)=>setModalState(()=>paymentMethod=v!)),
+        ...[ 
+          const SizedBox(height:8),
+          TextFormField(controller:paymentReference,decoration:InputDecoration(labelText:tr('Payment transaction reference (after payment)'),hintText:'Enter transaction ID / reference',border:OutlineInputBorder()),validator:(v)=>(v==null||v.trim().isEmpty)?'Enter the payment reference after sending payment':null),
+          const Padding(padding:EdgeInsets.only(top:6),child:Text('Your payment will be checked by the company. This app does not confirm mobile-money or bank payments automatically yet.',style:TextStyle(fontSize:12,color:Colors.black54))),
+        ],
+        const SizedBox(height:12),
+        SizedBox(width:double.infinity,child:FilledButton(
+          style:FilledButton.styleFrom(backgroundColor:green,foregroundColor:Colors.white,minimumSize:const Size.fromHeight(54),disabledBackgroundColor:green,disabledForegroundColor:Colors.white),
+          onPressed:submittingOrder?null:(){
+            if(!form.currentState!.validate())return;
+            if(fulfillmentMethod=='delivery' && selectedWard.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose your ward / local area.'))));return;}
+            final destination=fulfillmentMethod=='pickup'?'Pickup from seller':'Tanzania, $selectedRegion, $selectedDistrict, $selectedWard${address.text.trim().isEmpty?'':', ${address.text.trim()}'}';
+            _submitOrder(ctx,form,name,phone,address,orderImages,destination,paymentMethod,paymentReference.text.trim(),selectedRegion,selectedDistrict,selectedWard,countryCode,(busy,status)=>setModalState((){submittingOrder=busy;submitStatus=status;}));
+          },
+          child:submittingOrder?Row(mainAxisAlignment:MainAxisAlignment.center,children:[const SizedBox(width:19,height:19,child:CircularProgressIndicator(strokeWidth:2.2,color:Colors.white)),const SizedBox(width:12),Flexible(child:Text(submitStatus,maxLines:1,overflow:TextOverflow.ellipsis))]):Text('Place order • Pay by ${paymentMethod=='nmb_bank'?'NMB Bank':paymentMethod=='vodacom_lipa'?'Vodacom Lipa':'Mixx by Yas'}'),
+        ))
+      ]))))));
+  }
+
+  Future<void> _submitOrder(BuildContext sheetContext, GlobalKey<FormState> form, TextEditingController name, TextEditingController phone, TextEditingController address, List<XFile> orderImages, String deliveryAddress, String paymentMethod, String paymentReference, String buyerRegion, String buyerDistrict, String buyerWard, String buyerCountryCode, void Function(bool,String) setOrderBusy) async {
+    if (!form.currentState!.validate()) return;
+    setOrderBusy(true,'Submitting your order...');
+    if (!supabaseReady) {
+      final itemSummary = myProducts.where((p)=>cart.containsKey(p.id)).map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setState(() { orders.insert(0,LocalOrder('ST-' + DateTime.now().millisecondsSinceEpoch.toString(),name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList())); cart.clear(); tab=3; });
+      setOrderBusy(false,'Order saved');
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Order saved on this phone only. Online service is not active yet.'))));
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Sign in from Account before placing an online order.'))));
+      return;
+    }
+    final selected = myProducts.where((p)=>cart.containsKey(p.id)).toList();
+    final uuidPattern = RegExp(r'^[0-9a-fA-F-]{36}');
+    if (selected.isEmpty || selected.any((p)=>p.id.length != 36 || !uuidPattern.hasMatch(p.id))) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Please choose products published in the online marketplace.'))));
+      return;
+    }
+    try {
+      // Keep the buyer's checkout details in their private, account-linked profile.
+      // The next purchase will restore these fields automatically.
+      await Supabase.instance.client.from('buyer_profiles').upsert({
+        'id': user.id,
+        'full_name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'country_code': buyerCountryCode,
+        'region': buyerRegion,
+        'district': buyerDistrict,
+        'ward': buyerWard,
+        'street_address': address.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      // The database creates the order and its items atomically.
+      // A later photo-upload problem must not make the customer retry
+      // and accidentally create a duplicate order.
+      final orderId = await Supabase.instance.client.rpc('place_marketplace_order',params:{
+        'p_customer_name':name.text.trim(),
+        'p_customer_phone':phone.text.trim(),
+        'p_delivery_address':deliveryAddress,
+        'p_payment_method':paymentMethod,
+        'p_payment_reference':paymentReference,
+        'p_items':selected.map((p)=>{'product_id':p.id,'quantity':cart[p.id]}).toList()
+      });
+      setOrderBusy(true,'Generating your order reference...');
+      // Read the persisted order number directly first. This uses the
+      // customer's existing "read own orders" RLS policy and avoids making
+      // successful order creation depend on an optional helper RPC.
+      String orderNumber = '';
+      try {
+        final orderRow = await Supabase.instance.client
+            .from('orders')
+            .select('order_number')
+            .eq('id', orderId.toString())
+            .maybeSingle();
+        orderNumber = orderRow?['order_number']?.toString() ?? '';
+      } catch (readError) {
+        debugPrint('SokoLink direct order number lookup failed: $readError');
+      }
+      // Keep compatibility with databases where the helper RPC is available.
+      if (orderNumber.isEmpty) {
+        try {
+          final orderNumberResult = await Supabase.instance.client.rpc(
+            'get_my_order_number',
+            params: {'p_order_id': orderId.toString()},
+          );
+          orderNumber = orderNumberResult?.toString() ?? '';
+        } catch (rpcError) {
+          debugPrint('SokoLink order number RPC fallback failed: $rpcError');
+        }
+      }
+      if (orderNumber.isEmpty || orderNumber == 'null') {
+        throw Exception('Order was created, but its saved reference number could not be read. Check My Orders before trying again.');
+      }
+
+      var photosUploaded = true;
+      if(orderImages.isNotEmpty) setOrderBusy(true,'Uploading attached photos...');
+      for (final photo in orderImages) {
+        try {
+          final ext = photo.path.split('.').last.toLowerCase();
+          final objectPath = user.id + '/' + orderId.toString() + '/' + DateTime.now().microsecondsSinceEpoch.toString() + '.' + ext;
+          await Supabase.instance.client.storage.from('sokotena-order-photos').uploadBinary(objectPath,await File(photo.path).readAsBytes(),fileOptions:FileOptions(contentType:_imageMimeTypeForExtension(ext),upsert:false));
+        } catch (photoError) {
+          photosUploaded = false;
+          debugPrint('SokoLink order photo upload failed: $photoError');
+        }
+      }
+
+      final itemSummary = selected.map((p)=>p.name + ' x' + cart[p.id].toString()).join(', ');
+      setOrderBusy(true,'Finishing your order...');
+      setState(() { orders.insert(0,LocalOrder(orderNumber,name.text.trim(),phone.text.trim(),deliveryAddress,itemSummary,money(total),orderImages.map((x)=>x.path).toList(),online:true)); cart.clear(); tab=3; });
+      await _loadOnlineOrders();
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(tr('Order confirmed')),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('Your order reference code is:')),
+                const SizedBox(height: 12),
+                SelectableText(orderNumber, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: green)),
+                if (!photosUploaded) ...[
+                  const SizedBox(height: 12),
+                  Text(tr('One or more attached photos could not be uploaded.')),
+                ],
+              ],
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('OK'))],
+          ),
+        );
       }
     } catch (e) {
-      debugPrint('SokoLink share image unavailable: $e');
+      setOrderBusy(false,'Could not submit order');
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Order could not be submitted: ' + e.toString())));
     }
+  }
+  Widget _orders() {
+    final orderCards = orders.map((order) {
+      final photoWidgets = order.imagePaths
+          .where((path) => File(path).existsSync())
+          .map((path) => ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.file(
+                  File(path),
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                ),
+              ))
+          .toList();
+
+      return Card(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderDetailsPage(order: order.details ?? {'order_number': order.number, 'customer_name': order.customer, 'customer_phone': order.phone, 'delivery_address': order.address, 'total_tzs': order.total, 'status': order.status}, translate: tr, language: appLanguage))), child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                order.number,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: green,
+                ),
+              ),
+              Text(order.items),
+              const SizedBox(height: 6),
+              Text('Order total: ${formatTzs(order.total)}'),
+              Text('Delivery: ${order.address}'),
+              Text('Contact: ${order.phone}'),
+              if (photoWidgets.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: photoWidgets,
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                order.online ? 'Order submitted — payment status is shown in order details.' : 'Local draft — not submitted.',
+                style: TextStyle(fontSize: 11, color: Colors.deepOrange),
+              ),
+              if (order.online && order.id != null &&
+                  const ['awaiting_payment','pending','confirmed'].contains(order.status) &&
+                  (order.details?['payment_status'] ?? '') != 'paid')
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderDetailsPage(
+                        order: order.details ?? {'order_number':order.number,'customer_name':order.customer,'customer_phone':order.phone,'delivery_address':order.address,'total_tzs':order.total,'status':order.status},
+                        translate: tr,
+                        language: appLanguage,
+                      ),
+                    )).then((_) => _loadOnlineOrders()),
+                    icon: const Icon(Icons.cancel_outlined, color: Colors.red),
+                    label: const Text('Cancel order', style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+              if (order.online && order.id != null &&
+                  const ['confirmed','preparing','out_for_delivery','completed'].contains(order.status))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => OrderChatPage(orderId: order.id!, orderNumber: order.number),
+                    )),
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: Text(tr('Chat about this order')),
+                  ),
+                ),
+            ],
+          ),
+        )),
+      );
+    }).toList();
+
+    return Column(
+      children: [
+        _header(),
+        const Padding(
+          padding: EdgeInsets.all(20),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'My orders',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: ink,
+              ),
+            ),
+          ),
+        ),
+        if (orders.isEmpty)
+          Expanded(
+            child: Center(child: Text(tr('No orders yet'))),
+          )
+        else
+          Expanded(
+            child: ListView(children: orderCards),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _handlePromoAction(int actionIndex) async {
+    if (!mounted) return;
+    setState(() => tab = 4);
+    var user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      await _emailSignIn();
+      user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+      if (user == null || !mounted) return;
+    }
+    if (actionIndex == 0) return;
+    final role = await _currentUserRole();
+    if (!mounted) return;
+    if (role == 'seller') {
+      if (actionIndex == 3) {
+        await _addProduct();
+      } else {
+        await _requestSuperSellerMembership();
+      }
+    } else if (role == 'customer') {
+      if (actionIndex == 3) {
+        // A customer may publish a one-time item without becoming a permanent seller.
+        await _addProduct();
+      } else {
+        await _requestSellerAccess();
+      }
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Open your account to manage seller access and promotional plans.')),
+      );
+    }
+  }
+
+  Future<void> _requestSuperSellerMembership() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (!supabaseReady || user == null) return;
+    try {
+      final active = await Supabase.instance.client.from('super_seller_memberships')
+        .select('plan_code,ends_at').eq('seller_id', user.id).eq('status', 'active')
+        .gt('ends_at', DateTime.now().toUtc().toIso8601String())
+        .order('ends_at', ascending: false).limit(1).maybeSingle();
+      if (active != null) {
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          title: Text(tr('Super Seller is active')),
+          content: Text('Your 5% commission waiver and featured placement are active until ${active['ends_at']}.'),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
+        ));
+        return;
+      }
+      final pending = await Supabase.instance.client.from('super_seller_memberships')
+        .select('id').eq('seller_id', user.id).eq('status', 'pending_review').limit(1).maybeSingle();
+      if (pending != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your Super Seller payment is awaiting owner review.')));
+        return;
+      }
+    } catch (e) {
+      debugPrint('Super Seller status check failed: $e');
+    }
+    String plan = 'super_6_months';
+    String paymentMethod = 'nmb_bank';
+    final reference = TextEditingController();
+    final form = GlobalKey<FormState>();
+    bool busy = false;
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: Text(tr('Join Super Seller')),
+        content: Form(key: form, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Your 5% platform commission is waived only after the company verifies and approves your payment.'),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: plan, decoration: InputDecoration(labelText: 'Membership plan'),
+              items: const [
+                DropdownMenuItem(value: 'super_6_months', child: Text('6 months • TZS 250,000')),
+                DropdownMenuItem(value: 'super_12_months', child: Text('12 months • TZS 400,000')),
+              ],
+              onChanged: busy ? null : (v) => setDialog(() => plan = v ?? 'super_6_months'),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: paymentMethod, decoration: InputDecoration(labelText: 'Payment method'),
+              items: [
+                DropdownMenuItem(value: 'nmb_bank', child: Text('NMB Bank')),
+                DropdownMenuItem(value: 'vodacom_lipa', child: Text(tr('Vodacom Lipa'))),
+                DropdownMenuItem(value: 'mixx_by_yas', child: Text(tr('Mixx by Yas'))),
+              ],
+              onChanged: busy ? null : (v) => setDialog(() => paymentMethod = v ?? 'nmb_bank'),
+            ),
+            const SizedBox(height: 8),
+            if (paymentMethod == 'nmb_bank') const Text('NMB Account: 24710060884 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            if (paymentMethod == 'vodacom_lipa') const Text('Vodacom Lipa Business Number: 352261376 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            if (paymentMethod == 'mixx_by_yas') const Text('Mixx by Yas Business Number: 178504977 • Automan Bey Company Limited', style: TextStyle(fontSize: 12)),
+            const SizedBox(height: 10),
+            TextFormField(controller: reference, decoration: InputDecoration(labelText: 'Payment transaction reference'),
+              validator: (v) => v == null || v.trim().length < 3 ? 'Enter the transaction reference after payment' : null),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: busy ? null : () async {
+            if (!form.currentState!.validate()) return;
+            setDialog(() => busy = true);
+            try {
+              await Supabase.instance.client.rpc('request_super_seller_membership', params: {
+                'p_plan_code': plan, 'p_payment_method': paymentMethod, 'p_payment_reference': reference.text.trim(),
+              });
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Payment reference submitted. Membership starts only after owner approval.')),
+              );
+            } catch (e) {
+              setDialog(() => busy = false);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not submit membership request: $e')));
+            }
+          }, child: Text(busy ? 'Submitting…' : 'Submit payment reference')),
+        ],
+      ),
+    ));
+  }
+
+  Future<void> _showSuperSellerReviewPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Only the company Owner can approve Super Seller payments.'))));
+      return;
+    }
+    if (!mounted) return;
+    Future<List<Map<String, dynamic>>> loadPending() async {
+      final rows = await Supabase.instance.client.from('super_seller_memberships')
+        .select('id,seller_id,plan_code,amount_tzs,payment_method,payment_reference')
+        .eq('status', 'pending_review').order('created_at');
+      return List<Map<String, dynamic>>.from(rows);
+    }
+    var pendingFuture = loadPending();
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (sheetContext) =>
+      StatefulBuilder(builder: (sheetContext, setSheet) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .82,
+        child: Padding(padding: const EdgeInsets.all(16), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Super Seller payment reviews', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 12),
+            Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(future: pendingFuture, builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+              if (snapshot.hasError) return Center(child: Text('Could not load requests: ${snapshot.error}'));
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Center(child: Text('No Super Seller payments awaiting review.'));
+              return ListView.builder(itemCount: rows.length, itemBuilder: (context, index) {
+                final row = rows[index];
+                final duration = row['plan_code'] == 'super_12_months' ? '12 months' : '6 months';
+                return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Seller: ${row['seller_id']}'),
+                    Text('$duration • TZS ${money(row['amount_tzs'])}'),
+                    Text('Method: ${row['payment_method']}'),
+                    SelectableText('Reference: ${row['payment_reference']}'),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      Expanded(child: OutlinedButton(onPressed: () async {
+                        await Supabase.instance.client.rpc('admin_review_super_seller_membership', params: {
+                          'p_membership_id': row['id'], 'p_approve': false, 'p_admin_note': 'Payment not verified',
+                        });
+                        setSheet(() => pendingFuture = loadPending());
+                      }, child: const Text('Reject'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: FilledButton(onPressed: () async {
+                        await Supabase.instance.client.rpc('admin_review_super_seller_membership', params: {
+                          'p_membership_id': row['id'], 'p_approve': true, 'p_admin_note': null,
+                        });
+                        setSheet(() => pendingFuture = loadPending());
+                      }, child: const Text('Approve & activate'))),
+                    ]),
+                  ],
+                )));
+              });
+            })),
+          ],
+        )),
+      ))),
+    );
+  }
+
+  Future<void> _showMyCommissions() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (!supabaseReady || user == null) return;
+    try {
+      final rows = await Supabase.instance.client
+          .from('seller_commissions')
+          .select('order_id,gross_item_amount_tzs,commission_rate,commission_amount_tzs,status,created_at')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false);
+      int amountFor(String status) => rows
+          .where((row) => row['status'] == status)
+          .fold<int>(0, (sum, row) =>
+              sum + (int.tryParse((row['commission_amount_tzs'] ?? 0).toString()) ?? 0));
+      final payable = amountFor('payable');
+      final collected = amountFor('collected');
+      final reversed = amountFor('reversed');
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr('My seller commission')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Standard commission: 5% of item value; delivery fees are excluded. Super Seller members are exempt while their approved membership is active. Commission is recorded after order completion; cancelled, returned or refunded orders are reversed.')),
+              const SizedBox(height: 16),
+              Text('Payable: TZS ${money(payable)}', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+              const SizedBox(height: 6),
+              Text('Already collected: TZS ${money(collected)}'),
+              const SizedBox(height: 6),
+              Text('Reversed: TZS ${money(reversed)}'),
+              const SizedBox(height: 10),
+              Text('Recorded order items: ${rows.length}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+            ],
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
+        ),
+      );
+    } catch (e) {
+      debugPrint('SokoLink seller commission summary unavailable: $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Commission records are not available yet. Please contact SokoLink support.')),
+      );
+    }
+  }
+
+  Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Colors.transparent,child:Column(children:[
+    _header(),
+    const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
+    const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _addProduct,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF1EB53A),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
+            ),
+            icon: const Icon(Icons.post_add_rounded),
+            label: Text(tr('Add listing')),
+          ),
+        ),
+      ),
+
+    Padding(
+      padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+      child: SizedBox(width:double.infinity,child:FilledButton.icon(
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1EB53A), foregroundColor: Colors.white),
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())),
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: const Text('SokoLink AI Assistant'),
+      )),
+    ),
+    Padding(padding:const EdgeInsets.all(12),child:Text(!supabaseReady ? 'Online account service is not configured yet.' : Supabase.instance.client.auth.currentUser == null ? 'Sign in with your email address to place orders and manage your account.' : 'Signed in: ${Supabase.instance.client.auth.currentUser!.email ?? ''}',textAlign:TextAlign.center)),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser == null)
+      Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_emailSignIn,icon:const Icon(Icons.email_outlined),label:Text(tr('Sign in with email'))))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot){
+          final role=snapshot.data??'';
+          if(role=='customer') return Column(children:[
+            Padding(
+              padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),
+              child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_requestSellerAccess,icon:const Icon(Icons.storefront_outlined),
+                label:const Text('Become a seller • Request access')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerApplicationStatusPage(languageCode: appLanguage))),
+              icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
+          ]);
+          if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
+          ]);
+          if(['admin','owner','support'].contains(role)) return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
+            if(role!='support') Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger'))))),
+          ]);
+          return const SizedBox.shrink();
+        },
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => SellerAiListingAssistantPage(languageCode: appLanguage),
+          )),
+          icon: const Icon(Icons.auto_awesome_outlined),
+          label: const Text('Create listing with AI from photos'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BuyerProductOfferPage())),
+          icon: const Icon(Icons.local_offer_outlined),
+          label: const Text('My price offers'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SavedSearchesPage())),
+          icon: const Icon(Icons.notifications_active_outlined),
+          label: const Text('Manage saved searches'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AccountTypeSettingsPage(languageCode: appLanguage),
+          )),
+          icon: const Icon(Icons.manage_accounts_outlined),
+          label: Text(tr('Account type')),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SafetyCenterPage())),
+          icon: const Icon(Icons.health_and_safety_outlined),
+          label: const Text('Safety center & my reports'),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => (snapshot.data == 'seller' || snapshot.data == 'customer')
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAnalyticsPage(languageCode: appLanguage))),
+                icon: const Icon(Icons.analytics_outlined),
+                label: const Text('Seller Studio • Performance dashboard'),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) => snapshot.data == 'seller'
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:4),
+              child: FilledButton.icon(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerBusinessProfilePage(languageCode: appLanguage))),
+                icon: const Icon(Icons.store_mall_directory_outlined),
+                label: const Text('My public seller profile'),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal:20),
+        child: OutlinedButton.icon(
+          onPressed: _isSigningOut ? null : _signOut,
+          icon: _isSigningOut
+              ? const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2))
+              : const Icon(Icons.logout),
+          label: Text(_isSigningOut ? 'Signing out…' : tr('Sign out')),
+        ),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Language'),style:TextStyle(fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:DropdownButtonFormField<String>(
+      value:appLanguage,decoration:InputDecoration(filled:true,fillColor:Colors.white,border:OutlineInputBorder()),
+      items:const [DropdownMenuItem(value:'en',child:Text('English')),DropdownMenuItem(value:'sw',child:Text('Kiswahili')),DropdownMenuItem(value:'fr',child:Text('Français')),DropdownMenuItem(value:'ar',child:Text('العربية'))],
+      onChanged:(v){if(v!=null)_setLanguage(v);}
+    )),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text('Appearance • المظهر',style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:Card(child:SwitchListTile(
+      secondary:Icon(darkMode?Icons.dark_mode_rounded:Icons.light_mode_rounded,color:green),
+      title:Text(darkMode?'Dark mode':'Light mode',style:const TextStyle(fontWeight:FontWeight.w800)),
+      subtitle:Text(darkMode?'Night colors are enabled across the app':'Day colors are enabled across the app'),
+      value:darkMode,onChanged:_setDarkMode,
+    ))),
+    Padding(padding:const EdgeInsets.fromLTRB(20,18,20,6),child:Align(alignment:Alignment.centerLeft,child:Text(tr('Choose your background'),style:const TextStyle(fontWeight:FontWeight.w800,color:ink)))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:Wrap(spacing:8,runSpacing:8,children:[
+      ChoiceChip(label:Text(tr('Bright yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.circle,color:Color(0xFFFFFF00))),
+      ChoiceChip(label:Text(tr('Pure white')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle,color:Colors.white)),
+      ChoiceChip(label:Text(tr('Tanzania green')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFF1EB53A))),
+    ])),
+    const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
+    ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
+    const SizedBox(height:12),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_sendFeedback,icon:const Icon(Icons.campaign_outlined),label:const Text('Complaints & Suggestions / شكاوى واقتراحات')))),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showFeedbackHistory,icon:const Icon(Icons.history),label:const Text('My reports & suggestions / سجل الشكاوى والاقتراحات')))),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserSupport(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showAdminFeedbackPanel,
+                icon:const Icon(Icons.support_agent),
+                label:Text(tr('Support: customer complaints inbox')),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserOwner(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:_showOwnerTeamPanel,
+                icon:const Icon(Icons.manage_accounts_outlined),
+                label:const Text('Owner: manage administrators & support'),
+              )),
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserAdmin(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _showAdminFeedbackPanel,
+                      icon: const Icon(Icons.admin_panel_settings_outlined),
+                      label: Text(tr('Admin: manage customer reports')),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _showAdminSellerApplicationsPanel,
+                      icon: const Icon(Icons.verified_user_outlined),
+                      label: Text(tr('Admin: approve seller applications')),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _showAdminOrdersPanel,
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: Text(tr('Admin: manage orders & sales')),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : const SizedBox.shrink(),
+      ),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<bool>(
+        future: _isCurrentUserOwner(),
+        builder: (context, snapshot) => snapshot.data == true
+          ? Padding(
+              padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _showAdminCommissionPanel,
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  label: const Text('Owner: approve seller commission collection'),
+                ),
+              ),
+            )
+          : const SizedBox.shrink(),
+      ),
+
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future:_currentUserRole(),
+        builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
+          ? Column(children:[
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+              const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
+            ])
+          : const SizedBox.shrink(),
+      )
+  ])));
+
+  Future<String> _currentUserRole() async {
+    if (!supabaseReady) return 'customer';
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return 'customer';
+    try {
+      final profile = await Supabase.instance.client
+          .from('profiles').select('role').eq('id', user.id).maybeSingle();
+      return (profile?['role'] ?? 'customer').toString();
+    } catch (e) {
+      debugPrint('SokoLink role check: $e');
+      return 'customer';
+    }
+  }
+
+  Future<bool> _isCurrentUserAdmin() async {
+    final role = await _currentUserRole();
+    return role == 'owner' || role == 'admin';
+  }
+
+  Future<bool> _isCurrentUserOwner() async => await _currentUserRole() == 'owner';
+  Future<bool> _isCurrentUserSupport() async => await _currentUserRole() == 'support';
+
+  Future<void> _showOwnerTeamPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Owner access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final email = TextEditingController();
+    String role = 'support';
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(sheetContext).viewInsets.bottom+16),
+            child: Column(mainAxisSize: MainAxisSize.min,crossAxisAlignment: CrossAxisAlignment.start,children:[
+              const Text('Owner • Team access',style:TextStyle(fontSize:20,fontWeight:FontWeight.w800,color:ink)),
+              const SizedBox(height:8),
+              const Text('Add an existing SokoLink account as an administrator or customer-support agent. The account must already have signed in once.'),
+              const SizedBox(height:10),
+              const Text('Current team',style:TextStyle(fontWeight:FontWeight.w800)),
+              FutureBuilder<List<dynamic>>(
+                future: Supabase.instance.client.rpc('owner_list_team_members'),
+                builder:(context,snapshot){
+                  if(snapshot.hasError) return Text('Team list unavailable: ${snapshot.error}',style:const TextStyle(fontSize:11,color:Colors.red));
+                  if(!snapshot.hasData) return const Padding(padding:EdgeInsets.all(8),child:LinearProgressIndicator());
+                  final members=snapshot.data!;
+                  if(members.isEmpty) return const Text('No staff accounts yet.',style:TextStyle(fontSize:12));
+                  return SizedBox(height:112,child:ListView.builder(
+                    itemCount:members.length,
+                    itemBuilder:(context,index){
+                      final member=members[index] as Map;
+                      return ListTile(
+                        dense:true,contentPadding:EdgeInsets.zero,
+                        leading:Icon(member['role']=='owner'?Icons.workspace_premium:member['role']=='admin'?Icons.admin_panel_settings:Icons.support_agent),
+                        title:Text((member['user_email']??'').toString(),style:const TextStyle(fontSize:12)),
+                        subtitle:Text((member['role']??'').toString().toUpperCase(),style:const TextStyle(fontSize:10)),
+                        onTap:()=>setSheet(()=>email.text=(member['user_email']??'').toString()),
+                      );
+                    },
+                  ));
+                },
+              ),
+              const SizedBox(height:12),
+              TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:InputDecoration(labelText:'Team member login email')),
+              const SizedBox(height:8),
+              DropdownButtonFormField<String>(value:role,decoration:InputDecoration(labelText:'Role'),items:[
+                DropdownMenuItem(value:'support',child:Text(tr('Customer support'))),
+                DropdownMenuItem(value:'admin',child:Text(tr('Administrator'))),
+                DropdownMenuItem(value:'customer',child:Text(tr('Remove staff access'))),
+              ],onChanged:(v)=>setSheet(()=>role=v??'support')),
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:() async {
+                  final address=email.text.trim();
+                  if(!address.contains('@')) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Enter a valid account email.')))); return; }
+                  try {
+                    await Supabase.instance.client.rpc('owner_set_staff_role',params:{'p_user_email':address,'p_role':role});
+                    if(sheetContext.mounted) Navigator.pop(sheetContext);
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Team permissions updated.'))));
+                  } catch(e) {
+                    if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Could not update team access: $e')));
+                  }
+                },
+                icon:const Icon(Icons.shield_outlined),label:Text(tr('Save team permissions')),
+              )),
+              const SizedBox(height:6),
+              const Text('Only the Owner can change staff roles. The Owner role cannot be assigned from this screen.',style:TextStyle(fontSize:11,color:Colors.black54)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAdminCommissionPanel() async {
+    if (!await _isCurrentUserOwner()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Only the company Owner can approve financial collection.'))),
+      );
+      return;
+    }
+    if (!mounted) return;
+
+    Future<List<Map<String, dynamic>>> loadCommissions() => Supabase.instance.client
+        .from('seller_commissions')
+        .select('id,order_id,seller_id,gross_item_amount_tzs,commission_amount_tzs,status,created_at')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    var commissionsFuture = loadCommissions();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .86,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Seller commission reconciliation',
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh commissions',
+                        onPressed: () => setSheet(() => commissionsFuture = loadCommissions()),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Record a commission as collected only after the company has actually received it. This does not transfer or collect money automatically.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: commissionsFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load commissions: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No commission entries yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'payable').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Order: ${row['order_id']}',
+                                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    Text('Seller ID: ${row['seller_id']}',
+                                      style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                    Text('Sale value: ${formatTzs(row['gross_item_amount_tzs'])}'),
+                                    Text('5% commission: ${formatTzs(row['commission_amount_tzs'])}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Chip(label: Text(status)),
+                                        if (status == 'payable')
+                                          FilledButton.tonal(
+                                            onPressed: () async {
+                                              final reference = TextEditingController();
+                                              final savedReference = await showDialog<String>(
+                                                context: sheetContext,
+                                                builder: (dialogContext) => AlertDialog(
+                                                  title: const Text('Record commission collection'),
+                                                  content: TextField(
+                                                    controller: reference,
+                                                    autofocus: true,
+                                                    decoration: InputDecoration(
+                                                      labelText: 'Receipt / transfer reference',
+                                                      hintText: 'Required',
+                                                    ),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
+                                                    FilledButton(
+                                                      onPressed: () {
+                                                        final value = reference.text.trim();
+                                                        if (value.isNotEmpty) Navigator.pop(dialogContext, value);
+                                                      },
+                                                      child: const Text('Confirm received'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                              reference.dispose();
+                                              if (savedReference == null || savedReference.trim().isEmpty) return;
+                                              try {
+                                                final user = Supabase.instance.client.auth.currentUser;
+                                                if (user == null) throw Exception('Sign in again to continue.');
+                                                final updatedRows = await Supabase.instance.client
+                                                    .from('seller_commissions')
+                                                    .update({
+                                                      'status': 'collected',
+                                                      'settled_at': DateTime.now().toUtc().toIso8601String(),
+                                                      'settlement_reference': savedReference.trim(),
+                                                      'collected_by': user.id,
+                                                    })
+                                                    .eq('id', row['id'])
+                                                    .eq('status', 'payable')
+                                                    .select('id');
+                                                if ((updatedRows as List).isEmpty) {
+                                                  throw Exception('This commission was already reconciled or is no longer payable.');
+                                                }
+                                                if (!mounted || !sheetContext.mounted) return;
+                                                setSheet(() => commissionsFuture = loadCommissions());
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('Commission collection recorded.')),
+                                                );
+                                              } catch (e) {
+                                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Could not record collection: $e')),
+                                                );
+                                              }
+                                            },
+                                            child: const Text('Mark collected'),
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAdminOrdersPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final ownerCanReviewPayments = await _isCurrentUserOwner();
+
+    Future<List<Map<String, dynamic>>> loadOrders() => Supabase.instance.client
+        .from('orders')
+        .select('id,order_number,customer_name,customer_phone,delivery_address,total_tzs,status,payment_method,payment_status,payment_reference,created_at,order_items(product_name,quantity,line_total_tzs)')
+        .order('created_at', ascending: false)
+        .limit(100);
+
+    var ordersFuture = loadOrders();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Orders & sales management',
+                          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh orders',
+                        onPressed: () => setSheet(() => ordersFuture = loadOrders()),
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+                  const Text(
+                    'Update delivery and sale status. Commission is recorded when an eligible order is completed.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: ordersFuture,
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load orders: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No orders yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'pending').toString();
+                            final items = (row['order_items'] as List? ?? [])
+                                .map((item) => '${item['product_name'] ?? 'Item'} × ${item['quantity'] ?? 1}')
+                                .join(', ');
+                            final paymentMethod = (row['payment_method'] ?? 'nmb_bank').toString();
+                            final paymentStatus = (row['payment_status'] ?? 'unpaid').toString();
+                            final reference = (row['payment_reference'] ?? '').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: Text(
+                                          (row['order_number'] ?? row['id']).toString(),
+                                          style: const TextStyle(fontWeight: FontWeight.w800),
+                                        )),
+                                        Chip(label: Text(status.replaceAll('_', ' '))),
+                                      ],
+                                    ),
+                                    Text('${row['customer_name'] ?? ''} • ${row['customer_phone'] ?? ''}'),
+                                    Text((row['delivery_address'] ?? '').toString(),
+                                      style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                                    const SizedBox(height: 5),
+                                    Text('Items: $items'),
+                                    Text('Total: ${formatTzs(row['total_tzs'] ?? 0)}',
+                                      style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                                    Text('Payment: $paymentMethod • $paymentStatus',
+                                      style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (reference.isNotEmpty)
+                                      Text('Reference: $reference',
+                                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                    if (paymentStatus == 'pending_review' && ownerCanReviewPayments)
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: () async {
+                                            final verified = await showDialog<bool>(
+                                              context: sheetContext,
+                                              builder: (dialogContext) => AlertDialog(
+                                                title: const Text('Review manual payment'),
+                                                content: Text('Have you checked the payment in the company account and confirmed this reference?\n\n$reference'),
+                                                actions: [
+                                                  TextButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, false),
+                                                    child: const Text('Mark not received'),
+                                                  ),
+                                                  FilledButton(
+                                                    onPressed: () => Navigator.pop(dialogContext, true),
+                                                    child: const Text('Confirm received'),
+                                                  ),
+                                                ],
+                                              ),
+                                            );
+                                            if (verified == null) return;
+                                            try {
+                                              await Supabase.instance.client.rpc(
+                                                'admin_review_order_payment',
+                                                params: {'p_order_id': row['id'], 'p_mark_paid': verified},
+                                              );
+                                              if (!mounted || !sheetContext.mounted) return;
+                                              setSheet(() => ordersFuture = loadOrders());
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text(verified ? 'Payment verified.' : 'Payment marked as not received.')),
+                                              );
+                                            } catch (e) {
+                                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Could not review payment: $e')),
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(Icons.verified_outlined),
+                                          label: const Text('Review payment reference'),
+                                        ),
+                                      ),
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: OutlinedButton.icon(
+                                        onPressed: () async {
+                                          var nextStatus = status;
+                                          final selected = await showDialog<String>(
+                                            context: sheetContext,
+                                            builder: (dialogContext) => StatefulBuilder(
+                                              builder: (dialogContext, setDialog) => AlertDialog(
+                                                title: const Text('Update order status'),
+                                                content: DropdownButtonFormField<String>(
+                                                  value: nextStatus,
+                                                  decoration: InputDecoration(labelText: 'New status'),
+                                                  items: [
+                                                    if (status == 'awaiting_payment')
+                                                      const DropdownMenuItem(value: 'awaiting_payment', child: Text('Awaiting payment')),
+                                                    const DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                                                    const DropdownMenuItem(value: 'confirmed', child: Text('Confirmed')),
+                                                    const DropdownMenuItem(value: 'preparing', child: Text('Preparing')),
+                                                    const DropdownMenuItem(value: 'out_for_delivery', child: Text('Out for delivery')),
+                                                    const DropdownMenuItem(value: 'completed', child: Text('Completed')),
+                                                    const DropdownMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                                                  ],
+                                                  onChanged: (value) => setDialog(() => nextStatus = value ?? status),
+                                                ),
+                                                actions: [
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
+                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, nextStatus), child: Text(tr('Save'))),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                          if (selected == null || selected == status) return;
+                                          try {
+                                            await Supabase.instance.client.rpc(
+                                              'admin_update_order_status',
+                                              params: {'p_order_id': row['id'], 'p_new_status': selected},
+                                            );
+                                            if (!mounted || !sheetContext.mounted) return;
+                                            setSheet(() => ordersFuture = loadOrders());
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('Order status updated.')),
+                                            );
+                                          } catch (e) {
+                                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Could not update order: $e')),
+                                            );
+                                          }
+                                        },
+                                        icon: const Icon(Icons.edit_outlined),
+                                        label: Text(tr('Update status')),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showAdminFeedbackPanel() async {
+    final role = await _currentUserRole();
+    if (!['owner','admin','support'].contains(role)) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Support or administrator access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Customer complaints & suggestions',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink)),
+                  const SizedBox(height: 6),
+                  const Text('Review reports, update their status, and send a reply to the customer.',
+                    style: TextStyle(color: Colors.black54, fontSize: 12)),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: FutureBuilder<List<Map<String, dynamic>>>(
+                      future: Supabase.instance.client
+                        .from('customer_feedback')
+                        .select('id,user_id,type,subject,details,status,admin_reply,created_at')
+                        .order('created_at', ascending: false)
+                        .limit(100),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snapshot.hasError) {
+                          return Center(child: Text('Could not load reports: ${snapshot.error}'));
+                        }
+                        final rows = snapshot.data ?? [];
+                        if (rows.isEmpty) return const Center(child: Text('No customer reports yet.'));
+                        return ListView.separated(
+                          itemCount: rows.length,
+                          separatorBuilder: (_, __) => const Divider(height: 20),
+                          itemBuilder: (context, index) {
+                            final row = rows[index];
+                            final status = (row['status'] ?? 'received').toString();
+                            final type = (row['type'] ?? 'other').toString().replaceAll('_', ' ');
+                            final created = DateTime.tryParse((row['created_at'] ?? '').toString());
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(children: [
+                                      Expanded(child: Text((row['subject'] ?? '').toString(),
+                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                                      Chip(label: Text(status.replaceAll('_', ' '))),
+                                    ]),
+                                    Text('${type.toUpperCase()} • Customer ID: ${row['user_id']}',
+                                      style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                                    if (created != null)
+                                      Text(created.toLocal().toString().substring(0, 16),
+                                        style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                                    const SizedBox(height: 8),
+                                    Text((row['details'] ?? '').toString()),
+                                    if ((row['admin_reply'] ?? '').toString().trim().isNotEmpty) ...[
+                                      const SizedBox(height: 8),
+                                      Text('Previous reply: ${row['admin_reply']}',
+                                        style: const TextStyle(color: green, fontWeight: FontWeight.w600)),
+                                    ],
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: FilledButton.tonalIcon(
+                                        onPressed: () async {
+                                          final reply = TextEditingController(text: (row['admin_reply'] ?? '').toString());
+                                          String nextStatus = status;
+                                          final form = GlobalKey<FormState>();
+                                          final saved = await showDialog<bool>(
+                                            context: sheetContext,
+                                            builder: (dialogContext) => StatefulBuilder(
+                                              builder: (dialogContext, setDialog) => AlertDialog(
+                                                title: const Text('Update customer report'),
+                                                content: Form(
+                                                  key: form,
+                                                  child: Column(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      DropdownButtonFormField<String>(
+                                                        value: nextStatus,
+                                                        decoration: InputDecoration(labelText: 'Status'),
+                                                        items: const [
+                                                          DropdownMenuItem(value: 'received', child: Text('Received')),
+                                                          DropdownMenuItem(value: 'under_review', child: Text('Under review')),
+                                                          DropdownMenuItem(value: 'in_progress', child: Text('In progress')),
+                                                          DropdownMenuItem(value: 'resolved', child: Text('Resolved')),
+                                                          DropdownMenuItem(value: 'closed', child: Text('Closed')),
+                                                        ],
+                                                        onChanged: (value) => setDialog(() => nextStatus = value ?? 'received'),
+                                                      ),
+                                                      const SizedBox(height: 12),
+                                                      TextFormField(
+                                                        controller: reply,
+                                                        maxLines: 4,
+                                                        decoration: InputDecoration(labelText: 'Reply to customer'),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                actions: [
+                                                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Cancel'))),
+                                                  FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Save update')),
+                                                ],
+                                              ),
+                                            ),
+                                          );
+                                          if (saved != true) return;
+                                          try {
+                                            await Supabase.instance.client
+                                              .from('customer_feedback')
+                                              .update({
+                                                'status': nextStatus,
+                                                'admin_reply': reply.text.trim().isEmpty ? null : reply.text.trim(),
+                                                'updated_at': DateTime.now().toUtc().toIso8601String(),
+                                              })
+                                              .eq('id', row['id']);
+                                            if (sheetContext.mounted) {
+                                              setSheet(() {});
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                const SnackBar(content: Text('Customer report updated.')),
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Update failed. Check that the latest feedback SQL migrations are applied.')),
+                                            );
+                                          } finally {
+                                            reply.dispose();
+                                          }
+                                        },
+                                        icon: const Icon(Icons.edit_outlined),
+                                        label: Text(tr('Review / reply')),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendFeedback() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in with email before sending a report or suggestion.')));
+      return;
+    }
+    String kind = 'complaint';
+    final subject = TextEditingController();
+    final details = TextEditingController();
+    final form = GlobalKey<FormState>();
+    await showDialog(context: context, builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialog) => AlertDialog(
+      title: const Text('Complaints & Suggestions'),
+      content: Form(key: form, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DropdownButtonFormField<String>(
+          value: kind,
+          decoration: InputDecoration(labelText: 'Report type'),
+          items: const [
+            DropdownMenuItem(value: 'complaint', child: Text('Complaint / شكوى')),
+            DropdownMenuItem(value: 'suggestion', child: Text('Suggestion / اقتراح')),
+            DropdownMenuItem(value: 'service_issue', child: Text('Service issue / قصور في الخدمة')),
+            DropdownMenuItem(value: 'other', child: Text('Other / أخرى')),
+          ],
+          onChanged: (v) => setDialog(() => kind = v ?? 'complaint'),
+        ),
+        TextFormField(controller: subject, decoration: InputDecoration(labelText: 'Subject / عنوان البلاغ'), validator: (v) => v == null || v.trim().isEmpty ? 'Please enter a subject' : null),
+        TextFormField(controller: details, maxLines: 5, decoration: InputDecoration(labelText: 'Details / التفاصيل'), validator: (v) => v == null || v.trim().length < 10 ? 'Please add more details (at least 10 characters)' : null),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
+        FilledButton.icon(onPressed: () async {
+          if (!form.currentState!.validate()) return;
+          try {
+            await Supabase.instance.client.from('customer_feedback').insert({
+              'user_id': user.id,
+              'type': kind,
+              'subject': subject.text.trim(),
+              'details': details.text.trim(),
+              'status': 'received',
+            });
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your report was submitted. You can follow it in your report history.')));
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not submit. Please try again after the feedback database update is applied.')));
+          }
+        }, icon: const Icon(Icons.send), label: Text(tr('Send'))),
+      ],
+    )));
+  }
+
+  Future<void> _showFeedbackHistory() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please sign in with email to view your report history.')));
+      return;
+    }
+    await showModalBottomSheet(context: context, isScrollControlled: true, builder: (sheetContext) => SafeArea(
+      child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .75, child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('My reports & suggestions', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: ink)),
+          const SizedBox(height: 12),
+          Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: Supabase.instance.client.from('customer_feedback').select('id,type,subject,details,status,created_at,admin_reply').eq('user_id', user.id).order('created_at', ascending: false).limit(50),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+              if (snapshot.hasError) return Center(child: Text(tr('Could not load history. Apply the feedback database update and try again.')));
+              final rows = snapshot.data ?? [];
+              if (rows.isEmpty) return const Center(child: Text('No reports or suggestions yet.'));
+              return ListView.separated(itemCount: rows.length, separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+                final row = rows[i];
+                final type = (row['type'] ?? '').toString();
+                final status = (row['status'] ?? 'received').toString();
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(type == 'suggestion' ? Icons.lightbulb_outline : Icons.report_problem_outlined, color: green),
+                  title: Text((row['subject'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('${type.replaceAll('_', ' ')} • ${row['details'] ?? ''}${row['admin_reply'] == null ? '' : '\nReply: ${row['admin_reply']}'}'),
+                  trailing: Chip(label: Text(status)),
+                );
+              });
+            },
+          )),
+        ]),
+      )),
+    ));
+  }
+
+  Future<void> _showAdminSellerApplicationsPanel() async {
+    if (!await _isCurrentUserAdmin()) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Admin access is required.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    Future<List<Map<String, dynamic>>> loadApplications() => Supabase.instance.client
+        .from('seller_applications')
+        .select('id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at')
+        .eq('status', 'pending')
+        .order('created_at', ascending: false)
+        .limit(100);
+    var applicationsFuture = loadApplications();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .88,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    const Expanded(child: Text('Seller applications',
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: ink))),
+                    IconButton(
+                      tooltip: 'Refresh applications',
+                      onPressed: () => setSheet(() => applicationsFuture = loadApplications()),
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ]),
+                  const Text('Approve genuine sellers here. Approval automatically grants seller access.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 12),
+                  Expanded(child: FutureBuilder<List<Map<String, dynamic>>>(
+                    future: applicationsFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (snapshot.hasError) {
+                        return Center(child: Text('Could not load seller applications: ${snapshot.error}'));
+                      }
+                      final rows = snapshot.data ?? [];
+                      if (rows.isEmpty) return const Center(child: Text('No seller applications yet.'));
+                      return ListView.separated(
+                        itemCount: rows.length,
+                        separatorBuilder: (_, __) => const Divider(height: 18),
+                        itemBuilder: (context, index) {
+                          final row = rows[index];
+                          final status = (row['status'] ?? 'pending').toString();
+                          return Card(child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Row(children: [
+                                Expanded(child: Text((row['business_name'] ?? 'Seller').toString(),
+                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                                Chip(label: Text(status.toUpperCase())),
+                              ]),
+                              Text('Phone: ${row['contact_phone'] ?? ''}'),
+                              Text('Area: ${row['location'] ?? ''}'),
+                              SelectableText('Account ID: ${row['user_id'] ?? ''}',
+                                style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                              if ((row['admin_note'] ?? '').toString().isNotEmpty)
+                                Text('Admin note: ${row['admin_note']}'),
+                              if (status == 'pending') ...[
+                                const SizedBox(height: 10),
+                                Row(children: [
+                                  Expanded(child: OutlinedButton(
+                                    onPressed: () async {
+                                      try {
+                                        await Supabase.instance.client.from('seller_applications')
+                                          .update({'status': 'rejected', 'reviewed_at': DateTime.now().toUtc().toIso8601String()})
+                                          .eq('id', row['id']);
+                                        setSheet(() => applicationsFuture = loadApplications());
+                                      } catch (e) {
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Could not reject application: $e')));
+                                      }
+                                    },
+                                    child: const Text('Reject'),
+                                  )),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: FilledButton.icon(
+                                    onPressed: () async {
+                                      try {
+                                        await Supabase.instance.client.from('seller_applications')
+                                          .update({'status': 'approved', 'reviewed_at': DateTime.now().toUtc().toIso8601String()})
+                                          .eq('id', row['id']);
+                                        setSheet(() => applicationsFuture = loadApplications());
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Seller approved. Seller access is now enabled.')));
+                                      } catch (e) {
+                                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text('Could not approve seller: $e')));
+                                      }
+                                    },
+                                    icon: const Icon(Icons.check_circle_outline),
+                                    label: Text(tr('Approve seller')),
+                                  )),
+                                ]),
+                              ],
+                            ]),
+                          ));
+                        },
+                      );
+                    },
+                  )),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _requestSellerAccess() async {
+    final user = supabaseReady ? Supabase.instance.client.auth.currentUser : null;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sign in with your email before requesting seller access.')));
+      return;
+    }
+    final business = TextEditingController();
+    final phone = TextEditingController();
+    final area = TextEditingController();
+    final form = GlobalKey<FormState>();
+    await showDialog(context: context, builder: (dialogContext) => AlertDialog(
+      title: const Text('Become a SokoLink seller'),
+      content: Form(key: form, child: SingleChildScrollView(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('Send your details. The SokoLink team will review your request before seller access is granted.'),
+          const SizedBox(height: 12),
+          TextFormField(controller: business, decoration: InputDecoration(labelText: 'Name / business name'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your name or business name' : null),
+          TextFormField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Contact phone'), validator: (v) => v == null || v.trim().length < 8 ? 'Enter a valid phone number' : null),
+          TextFormField(controller: area, decoration: InputDecoration(labelText: 'City / area'), validator: (v) => v == null || v.trim().isEmpty ? 'Enter your area' : null),
+        ],
+      ))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialogContext), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () async {
+          if (!form.currentState!.validate()) return;
+          try {
+            final client = Supabase.instance.client;
+            final previous = await client.from('seller_applications').select('status').eq('user_id', user.id).maybeSingle();
+            if (previous != null) {
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+              final status = (previous['status'] ?? 'pending').toString();
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'approved' ? 'Seller access is already approved.' : status == 'rejected' ? 'Your request was declined. Please contact support.' : 'Your seller request is awaiting review.')));
+              return;
+            }
+            await client.from('seller_applications').insert({
+              'user_id': user.id,
+              'business_name': business.text.trim(),
+              'contact_phone': phone.text.trim(),
+              'location': area.text.trim(),
+            });
+            if (dialogContext.mounted) Navigator.pop(dialogContext);
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller request submitted for review.')));
+          } catch (e) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not submit seller request. Please try again after the seller database update is applied.')));
+          }
+        }, child: const Text('Submit request')),
+      ],
+    ));
+  }
+
+  Future<void> _emailSignIn() async {
+    final email = TextEditingController();
+    final password = TextEditingController();
+    final form = GlobalKey<FormState>();
+    bool createAccount = false;
+    bool busy = false;
+    bool showPassword = false;
+    String? authError;
+    SokoAccountType selectedAccountType = SokoAccountType.individual;
+    String? accountPreferenceWarning;
+    Future<void> persistAccountType(SokoAccountType type) async {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('Sign in to save your account type.');
+      final saved = await Supabase.instance.client
+          .from('profiles')
+          .update({'account_type': type.storageValue})
+          .eq('id', user.id)
+          .select('account_type')
+          .maybeSingle();
+      if (saved == null || saved['account_type'] != type.storageValue) {
+        throw StateError('The account preference was not saved to your profile.');
+      }
+    }
+    await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDialog) => AlertDialog(
+        title: Text(createAccount ? 'Create your SokoLink account' : 'Sign in to SokoLink'),
+        content: Form(key: form, child: SingleChildScrollView(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              textInputAction: TextInputAction.next,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Email address', hintText: 'name@example.com'),
+              validator: (v) => v == null || !v.trim().contains('@') ? 'Enter a valid email address' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: password,
+              obscureText: !showPassword,
+              autofillHints: const [AutofillHints.password],
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                suffixIcon: IconButton(
+                  tooltip: showPassword ? 'Hide password' : 'Show password',
+                  onPressed: busy ? null : () => setDialog(() => showPassword = !showPassword),
+                  icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (v) => v == null || v.length < 6 ? 'Use at least 6 characters' : null,
+              onChanged: (_) { if (authError != null) setDialog(() => authError = null); },
+            ),
+            if (createAccount) ...[
+              const SizedBox(height: 14),
+              Align(alignment: Alignment.centerLeft, child: Text(switch (appLanguage) { 'ar' => 'اختر نوع حسابك', 'sw' => 'Chagua aina ya akaunti', 'fr' => 'Choisissez votre type de compte', _ => 'Choose your account type' }, style: Theme.of(ctx).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800))),
+              const SizedBox(height: 8),
+              AccountTypeSelector(value: selectedAccountType, languageCode: appLanguage,
+                onChanged: (value) => setDialog(() => selectedAccountType = value)),
+            ],
+            if (authError != null) ...[
+              const SizedBox(height: 10),
+              Align(alignment: Alignment.centerLeft, child: Text(authError!, style: const TextStyle(color: Colors.red, fontSize: 12))),
+            ],
+            if (!createAccount) Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: busy ? null : () async {
+                  final address = email.text.trim().toLowerCase();
+                  if (!address.contains('@')) {
+                    setDialog(() => authError = 'Enter your email address first, then request a password reset.');
+                    return;
+                  }
+                  setDialog(() { busy = true; authError = null; });
+                  try {
+                    await Supabase.instance.client.auth.resetPasswordForEmail(
+                      address,
+                      redirectTo: 'sokolink://login-callback/',
+                    );
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Password reset email sent. Check your inbox and spam folder.';
+                    });
+                  } catch (e) {
+                    if (ctx.mounted) setDialog(() {
+                      busy = false;
+                      authError = 'Could not send the reset email. Check your connection and try again.';
+                    });
+                    debugPrint('SokoLink password reset failed: $e');
+                  }
+                },
+                child: const Text('Forgot password?'),
+              ),
+            ),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: busy ? null : () => setDialog(() {
+                createAccount = !createAccount;
+                authError = null;
+              }),
+              child: Text(createAccount ? 'Already have an account? Sign in' : 'New to SokoLink? Create an account'),
+            ),
+          ],
+        ))),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(
+            onPressed: busy ? null : () async {
+              if (!form.currentState!.validate()) return;
+              setDialog(() { busy = true; authError = null; });
+              try {
+                final address = email.text.trim().toLowerCase();
+                if (createAccount) {
+                  final response = await Supabase.instance.client.auth.signUp(
+                    email: address,
+                    password: password.text,
+                    emailRedirectTo: 'sokolink://login-callback/',
+                  );
+                  _roleFuture = null;
+                  if (response.session != null && response.user != null) {
+                    try {
+                      await persistAccountType(selectedAccountType);
+                    } catch (error) {
+                      accountPreferenceWarning = 'Your account was created, but the account type could not be saved yet. It will be retried after your next sign-in.';
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setString('sokolink_pending_account_type_$address', selectedAccountType.storageValue);
+                      debugPrint('SokoLink account type save after registration failed: $error');
+                    }
+                  } else {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setString('sokolink_pending_account_type_$address', selectedAccountType.storageValue);
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    final needsEmailConfirmation = response.session == null;
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text(accountPreferenceWarning ?? (needsEmailConfirmation
+                        ? 'Account created. Check your email to confirm it, then sign in.'
+                        : 'Your SokoLink account has been created and you are signed in.')),
+                    ));
+                  }
+                } else {
+                  final authResponse = await Supabase.instance.client.auth.signInWithPassword(email: address, password: password.text);
+                  _roleFuture = null;
+                  final prefs = await SharedPreferences.getInstance();
+                  final pendingType = SokoAccountTypeValues.fromStorageValue(prefs.getString('sokolink_pending_account_type_$address'));
+                  if (pendingType != null && authResponse.user != null) {
+                    try {
+                      await persistAccountType(pendingType);
+                      await prefs.remove('sokolink_pending_account_type_$address');
+                    } catch (error) {
+                      accountPreferenceWarning = 'You are signed in, but your saved account type could not be applied yet.';
+                      debugPrint('SokoLink pending account type save failed: $error');
+                    }
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    await _loadOnlineProducts();
+                    await _loadOnlineOrders();
+                    setState(() {});
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(accountPreferenceWarning ?? 'You are signed in to SokoLink.')));
+                  }
+                }
+              } catch (e) {
+                debugPrint('SokoLink email authentication failed: $e');
+                if (ctx.mounted) setDialog(() {
+                  busy = false;
+                  authError = e is AuthException
+                    ? (e.message.toLowerCase().contains('invalid login credentials')
+                      ? 'Email or password is incorrect. Check both and try again.'
+                      : e.message)
+                    : 'Could not complete sign-in. Check your internet connection and try again.';
+                });
+              }
+            },
+            child: Text(busy ? 'Please wait...' : createAccount ? 'Create account' : 'Sign in'),
+          ),
+        ],
+      ),
+    ));
+    email.dispose();
+    password.dispose();
+  }
+
+  Future<void> _addProduct() async {
+    final prefs = await SharedPreferences.getInstance();
+    Map<String, dynamic>? draft;
+    final draftRaw = prefs.getString('sokolink_listing_draft_v1');
+    if (draftRaw != null) {
+      try { draft = Map<String, dynamic>.from(jsonDecode(draftRaw) as Map); }
+      catch (_) { await prefs.remove('sokolink_listing_draft_v1'); }
+    }
+    final restoreDraft = draft != null && await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Continue your saved listing?'),
+        content: const Text('A draft from this phone is available. Would you like to continue editing it?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Start new')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Restore draft')),
+        ],
+      ),
+    ) == true;
+    final name=TextEditingController(text: restoreDraft ? (draft?['name'] ?? '').toString() : '');
+    final price=TextEditingController(text: restoreDraft ? (draft?['price'] ?? '').toString() : '');
+    final description=TextEditingController(text: restoreDraft ? (draft?['description'] ?? '').toString() : '');
+    String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
+    String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
+    String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    final attributes = restoreDraft && draft?['attributes'] is Map
+        ? Map<String, dynamic>.from(draft!['attributes'] as Map)
+        : <String, dynamic>{};
+    final conditionChecks = <String>{
+      if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
+    };
+    final photos=<XFile>[];
+    if (restoreDraft && draft?['photoPaths'] is List) {
+      for (final path in (draft!['photoPaths'] as List)) {
+        final file = File(path.toString());
+        if (await file.exists() && photos.length < 10) photos.add(XFile(file.path));
+      }
+    }
+    XFile? video;
+    if (restoreDraft && draft?['videoPath'] is String) {
+      final file = File(draft!['videoPath'].toString());
+      if (await file.exists()) video = XFile(file.path);
+    }
+    final picker=ImagePicker(); final form=GlobalKey<FormState>();
+    bool publishing=false;
+    String publishStatus='Preparing your listing...';
+    Future<void> saveDraft() async {
+      final savedPhotos=<String>[];
+      for (final photo in photos) {
+        if (await File(photo.path).exists()) savedPhotos.add(await _persistPickedImage(photo));
+      }
+      String? savedVideo;
+      if (video != null && await File(video!.path).exists()) savedVideo = await _persistPickedImage(video!);
+      await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
+        'name': name.text, 'price': price.text, 'description': description.text,
+        'location': location, 'category': category, 'condition': condition,
+        'attributes': attributes,
+        'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
+        'savedAt': DateTime.now().toIso8601String(),
+      }));
+    }
+    Timer? draftSaveTimer;
+    void scheduleDraftSave() {
+      if (publishing) return;
+      draftSaveTimer?.cancel();
+      draftSaveTimer = Timer(const Duration(milliseconds:700), () {
+        saveDraft().catchError((error) {
+          debugPrint('SokoLink automatic draft save failed: $error');
+        });
+      });
+    }
+    Future<void> generateAiListingDraft(BuildContext dialogContext, StateSetter setDialog) async {
+      if (photos.isEmpty || publishing) return;
+      if (Supabase.instance.client.auth.currentUser == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in with email before using AI listing assistance.')));
+        return;
+      }
+      final selected = <Map<String,String>>[];
+      try {
+        for (final photo in photos.take(3)) {
+          final ext = photo.path.split('.').last.toLowerCase();
+          if (!['jpg','jpeg','png','webp'].contains(ext)) continue;
+          final bytes = await File(photo.path).readAsBytes();
+          if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) continue;
+          selected.add({
+            'mime': _imageMimeTypeForExtension(ext),
+            'data': base64Encode(bytes),
+          });
+        }
+        if (selected.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose JPG, PNG or WebP photos smaller than 4 MB each for AI drafting.')));
+          return;
+        }
+        setDialog(() { publishing = true; publishStatus = 'AI is reviewing your product photos...'; });
+        final result = await Supabase.instance.client.functions.invoke(
+          'sokolink-marketplace-ai',
+          body: {'mode':'listing_draft','language':appLanguage,'categories':cats.where((v)=>v!='All').toList(),'images':selected},
+        );
+        final data = result.data;
+        if (data is! Map || data['title'] is! String || data['description'] is! String || data['category'] is! String) {
+          throw Exception(data is Map ? (data['error'] ?? 'AI could not prepare a draft.') : 'AI returned an unexpected response.');
+        }
+        name.text = data['title'].toString();
+        description.text = data['description'].toString();
+        if (cats.contains(data['category'].toString())) category = data['category'].toString();
+        setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        scheduleDraftSave();
+        if (dialogContext.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft ready. Review and correct every detail before publishing.')));
+      } catch (error) {
+        if (dialogContext.mounted) setDialog(() { publishing = false; publishStatus = 'Preparing your listing...'; });
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI listing draft unavailable: $error')));
+      }
+    }
+    bool handlingClose = false;
+    Future<void> handleCancel(BuildContext dialogContext) async {
+      if (handlingClose || publishing) return;
+      handlingClose = true;
+      final choice = await showDialog<String>(
+        context: dialogContext,
+        builder: (choiceContext) => AlertDialog(
+          title: const Text('Save this listing?'),
+          content: const Text('Keep your details and selected media on this phone so you can finish later?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(choiceContext, 'keep'), child: const Text('Keep editing')),
+            TextButton(onPressed: () => Navigator.pop(choiceContext, 'discard'), child: const Text('Discard')),
+            FilledButton(onPressed: () => Navigator.pop(choiceContext, 'save'), child: const Text('Save draft')),
+          ],
+        ),
+      );
+      if (choice == 'save') {
+        try {
+          await saveDraft();
+          if (dialogContext.mounted) Navigator.pop(dialogContext);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved on this phone.')));
+        } catch (error) {
+          handlingClose = false;
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save draft: $error')));
+        }
+      } else if (choice == 'discard') {
+        await prefs.remove('sokolink_listing_draft_v1');
+        if (dialogContext.mounted) Navigator.pop(dialogContext);
+      } else {
+        handlingClose = false;
+      }
+    }
+    Widget categorySuggestionField({
+      required String keyName,
+      required String label,
+      required List<String> options,
+      required StateSetter setDialog,
+    }) => Autocomplete<String>(
+      initialValue: TextEditingValue(text: (attributes[keyName] ?? '').toString()),
+      optionsBuilder: (value) {
+        final query = value.text.trim().toLowerCase();
+        if (query.isEmpty) return options.take(10);
+        return options.where((option) => option.toLowerCase().contains(query)).take(12);
+      },
+      onSelected: (value) {
+        setDialog(() => attributes[keyName] = value);
+        scheduleDraftSave();
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) => TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: !publishing,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: MarketplaceCategoryTaxonomy.label('Choose a suggestion or type your own', appLanguage),
+          prefixIcon: const Icon(Icons.search_rounded),
+        ),
+        onChanged: (value) {
+          attributes[keyName] = value.trim();
+          if (keyName == 'brand') {
+            attributes.remove('model');
+          }
+          scheduleDraftSave();
+        },
+        onEditingComplete: onEditingComplete,
+      ),
+    );
+
+    Widget categoryChoiceField({
+      required String keyName,
+      required String label,
+      required List<String> options,
+      required StateSetter setDialog,
+    }) {
+      final current = (attributes[keyName] ?? '').toString();
+      return DropdownButtonFormField<String>(
+        key: ValueKey('${keyName}_${category}_${options.length}'),
+        value: options.contains(current) ? current : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+        onChanged: publishing ? null : (value) {
+          setDialog(() => attributes[keyName] = value ?? '');
+          scheduleDraftSave();
+        },
+      );
+    }
+
+    Widget categoryTextField(String keyName, String label, StateSetter setDialog, {TextInputType keyboard = TextInputType.text}) =>
+      TextFormField(
+        key: ValueKey('${keyName}_${attributes[keyName] ?? ''}'),
+        initialValue: (attributes[keyName] ?? '').toString(),
+        enabled: !publishing,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+        onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
+      );
+
+    await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
+      child: AlertDialog(
+      title:const Text('Create a used-item listing'),
+      content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        OutlinedButton.icon(
+          onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
+          icon:const Icon(Icons.auto_awesome_rounded),
+          label:Text(tr('Create listing with AI from photos')),
+        ),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
+
+        if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:(){setDialog(()=>photos.removeAt(i));scheduleDraftSave();},child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clip can help buyers see the item clearly and may help it sell faster. You can skip video and publish with photos only.',style:TextStyle(fontSize:11,color:Colors.black54)))),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
+        if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
+        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
+        Align(alignment:Alignment.centerRight,child:TextButton.icon(
+          onPressed:publishing?null:() async {
+            final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition);
+            if(suggestion!=null&&ctx.mounted){setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));scheduleDraftSave();}
+          },
+          icon:const Icon(Icons.insights_outlined,size:17),
+          label:Text(tr('Suggest a fair local price')),
+        )),
+        DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>location=v??'Dar es Salaam');scheduleDraftSave();}),
+        TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
+        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
+        DropdownButtonFormField<String>(
+          value: category,
+          decoration: InputDecoration(labelText: tr('Category')),
+          isExpanded: true,
+          items: cats.where((v) => v != 'All').map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+          onChanged: publishing ? null : (v) {
+            setDialog(() {
+              category = v ?? 'Other';
+              attributes.clear();
+            });
+            scheduleDraftSave();
+          },
+        ),
+        if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
+          categoryChoiceField(
+            keyName: 'subcategory',
+            label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
+            options: MarketplaceCategoryTaxonomy.subcategories[category]!,
+            setDialog: setDialog,
+          ),
+        if (category != 'Other')
+          categorySuggestionField(
+            keyName: 'brand',
+            label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
+            options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
+            setDialog: setDialog,
+          ),
+        if (category != 'Other')
+          categorySuggestionField(
+            keyName: 'model',
+            label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
+            options: MarketplaceCategoryTaxonomy.suggestionsFor(category, (attributes['brand'] ?? '').toString()),
+            setDialog: setDialog,
+          ),
+        if (category == 'Vehicles' || category == 'Motorcycles & Scooters') ...[
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'body_type',
+              label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
+              options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
+              setDialog: setDialog,
+            ),
+          categorySuggestionField(
+            keyName: 'year',
+            label: MarketplaceCategoryTaxonomy.label('Year', appLanguage),
+            options: List<String>.generate(47, (i) => (2026 - i).toString()),
+            setDialog: setDialog,
+          ),
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'transmission',
+              label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
+              options: ['Automatic','Manual','CVT','Semi-automatic'],
+              setDialog: setDialog,
+            ),
+          categoryChoiceField(
+            keyName: 'fuel_type',
+            label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
+            options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
+        ],
+        if (category == 'Real Estate') ...[
+          categoryChoiceField(
+            keyName: 'property_type',
+            label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
+            options: ['Apartment','House','Land','Commercial building','Shop','Office','Warehouse','Room / studio'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'listing_type',
+            label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
+            options: ['For sale','For rent'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          categoryChoiceField(
+            keyName: 'furnished',
+            label: MarketplaceCategoryTaxonomy.label('Furnished', appLanguage),
+            options: ['Furnished','Unfurnished','Partly furnished'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'ownership',
+            label: MarketplaceCategoryTaxonomy.label('Ownership', appLanguage),
+            options: ['Freehold','Leasehold','Title deed available','Customary','Not specified'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
+        ],
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
+          categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
+        categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            MarketplaceCategoryTaxonomy.label('Seller-supplied details; not independently verified.', appLanguage),
+            style: const TextStyle(fontSize: 10, color: Colors.black54),
+          ),
+        ),
+        const SizedBox(height:10),
+        Text(tr('Condition checks (seller reported)'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
+        const SizedBox(height:4),
+        Text(tr('Select only checks you personally completed. These are seller statements, not independent verification.'),style:const TextStyle(fontSize:11,color:Colors.black54)),
+        Wrap(spacing:6,runSpacing:4,children:ConditionChecklist.prompts(category:category,languageCode:appLanguage).map((prompt)=>FilterChip(label:Text(prompt,style:const TextStyle(fontSize:11)),selected:conditionChecks.contains(prompt),onSelected:publishing?null:(selected){setDialog(()=>selected?conditionChecks.add(prompt):conditionChecks.remove(prompt));scheduleDraftSave();})).toList()),
+      ]))),
+      actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
+        if(!form.currentState!.validate())return;
+        if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
+        final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
+        if (safetyFindings.isNotEmpty) {
+          final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
+            title:const Text('Please review this listing'),
+            content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+              const Text('Some wording may be associated with marketplace scams:'),
+              const SizedBox(height:8),
+              ...safetyFindings.map((finding)=>Padding(padding:const EdgeInsets.only(bottom:4),child:Text('• $finding'))),
+              const SizedBox(height:8),
+              const Text('This is an automated warning, not a fraud finding. Remove misleading or unsafe wording before publishing.',style:TextStyle(fontSize:12,color:Colors.black54)),
+            ]),
+            actions:[TextButton(onPressed:()=>Navigator.pop(warningContext,false),child:const Text('Review listing')),FilledButton(onPressed:()=>Navigator.pop(warningContext,true),child:const Text('Continue anyway'))],
+          ));
+          if (proceed != true) return;
+        }
+        final amount=int.parse(price.text.replaceAll(',','').trim());
+        final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
+        if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
+        setDialog(() { publishing=true; publishStatus='Checking seller access...'; });
+        try{
+          if(supabaseReady){
+            final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
+            if(profile==null||!['customer','seller','admin','owner'].contains(profile['role'])){
+              setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
+              return;
+            }
+            final urls=<String>[];
+            for(var i=0;i<photos.length;i++){
+              setDialog(()=>publishStatus='Uploading photo ${i+1} of ${photos.length}...');
+              final photo=photos[i];
+              final ext=photo.path.split('.').last.toLowerCase();
+              final contentType=_imageMimeTypeForExtension(ext);
+              final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType);
+              urls.add(url);
+            }
+            String? videoUrl;
+            if(video!=null){
+              setDialog(()=>publishStatus='Uploading your video...');
+              final ext=video!.path.split('.').last.toLowerCase();
+              final contentType=_videoMimeTypeForExtension(ext);
+              videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
+            }
+            setDialog(()=>publishStatus='Publishing your listing...');
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory']], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            setState(()=>myProducts.insert(0,product));
+          }else{
+            setDialog(()=>publishStatus='Saving photos on this phone...');
+            final paths=await Future.wait(photos.map(_persistPickedImage));
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            setState(()=>myProducts.insert(0,product));await _saveProducts();
+          }
+        }catch(e){
+          setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));
+          return;
+        }
+        await prefs.remove('sokolink_listing_draft_v1');
+        if(ctx.mounted)Navigator.pop(ctx);
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(supabaseReady?'Listing published.':'Listing saved on this phone only.')));
+      },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
+    ))));
+    draftSaveTimer?.cancel();
+  }}
+
+// Supabase recovery links open this page after the recovery session is exchanged.
+class PasswordRecoveryPage extends StatefulWidget {
+  const PasswordRecoveryPage({super.key});
+
+  @override
+  State<PasswordRecoveryPage> createState() => _PasswordRecoveryPageState();
+}
+
+class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _password = TextEditingController();
+  final _confirm = TextEditingController();
+  bool _busy = false;
+  bool _showPassword = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _savePassword() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() { _busy = true; _error = null; });
+    try {
+      await Supabase.instance.client.auth.updateUser(
+        UserAttributes(password: _password.text),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your password has been updated. You can now use it to sign in.')),
+      );
+      Navigator.of(context).pop();
+    } catch (error) {
+      debugPrint('SokoLink password recovery update failed: $error');
+      if (mounted) setState(() {
+        _busy = false;
+        _error = error is AuthException
+          ? error.message
+          : 'Could not update your password. Request a new reset email and try again.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Set a new password')),
+    body: Center(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Form(key: _formKey, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.lock_reset_rounded, size: 58, color: green),
+            const SizedBox(height: 16),
+            const Text('Create a new SokoLink password',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: ink)),
+            const SizedBox(height: 8),
+            const Text('Choose a password you have not used before.',
+              textAlign: TextAlign.center),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: _password,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: InputDecoration(
+                labelText: 'New password',
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _showPassword = !_showPassword),
+                  icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+                ),
+              ),
+              validator: (value) => value == null || value.length < 8
+                ? 'Use at least 8 characters'
+                : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _confirm,
+              obscureText: !_showPassword,
+              enabled: !_busy,
+              decoration: const InputDecoration(labelText: 'Confirm new password'),
+              validator: (value) => value != _password.text
+                ? 'The passwords do not match'
+                : null,
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!, style: const TextStyle(color: Colors.red)),
+            ],
+            const SizedBox(height: 20),
+            FilledButton(
+              onPressed: _busy ? null : _savePassword,
+              child: Text(_busy ? 'Saving...' : 'Update password'),
+            ),
+          ],
+        )),
+      ),
+    )),
+  );
+}
+
+
+
+// Optional public storefront for approved SokoLink sellers.
+// Contact details are stored separately and only readable when the seller opts in.
+class SellerBusinessProfilePage extends StatefulWidget {
+  const SellerBusinessProfilePage({super.key, this.languageCode = 'en'});
+  final String languageCode;
+  @override
+  State<SellerBusinessProfilePage> createState() => _SellerBusinessProfilePageState();
+}
+
+class _SellerBusinessProfilePageState extends State<SellerBusinessProfilePage> {
+  final _formKey = GlobalKey<FormState>();
+  final _business = TextEditingController();
+  final _category = TextEditingController();
+  final _description = TextEditingController();
+  final _city = TextEditingController();
+  final _area = TextEditingController();
+  final _phone = TextEditingController();
+  final _whatsapp = TextEditingController();
+  bool _public = false;
+  bool _contactsPublic = false;
+  bool _loading = true;
+  bool _saving = false;
+  String _country = 'TZ';
+  String _icon = 'storefront';
+  double? _privateLatitude;
+  double? _privateLongitude;
+
+  static const _icons = <String, IconData>{
+    'storefront': Icons.storefront_rounded,
+    'shopping_bag': Icons.shopping_bag_rounded,
+    'restaurant': Icons.restaurant_rounded,
+    'phone': Icons.phone_android_rounded,
+    'home': Icons.home_work_rounded,
+    'car': Icons.directions_car_rounded,
+    'fashion': Icons.checkroom_rounded,
+    'tools': Icons.handyman_rounded,
+    'computer': Icons.computer_rounded,
+    'agriculture': Icons.agriculture_rounded,
+    'beauty': Icons.spa_rounded,
+    'business': Icons.business_center_rounded,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_business,_category,_description,_city,_area,_phone,_whatsapp]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) { if (mounted) setState(() => _loading = false); return; }
+    try {
+      final client = Supabase.instance.client;
+      final profile = await client.from('seller_business_profiles').select().eq('id',user.id).maybeSingle();
+      final contacts = await client.from('seller_public_contacts').select().eq('seller_id',user.id).maybeSingle();
+      try {
+        final privateLocation = await client
+            .from('seller_private_locations')
+            .select('latitude,longitude')
+            .eq('seller_id', user.id)
+            .maybeSingle();
+        if (privateLocation != null) {
+          _privateLatitude = (privateLocation['latitude'] as num).toDouble();
+          _privateLongitude = (privateLocation['longitude'] as num).toDouble();
+        }
+      } catch (error) {
+        // The private-location table is deployed; keep a graceful fallback for accounts without a saved pin.
+        debugPrint('SokoLink private seller pin is not available yet: $error');
+      }
+      if (!mounted) return;
+      if (profile != null) {
+        _business.text = (profile['business_name'] ?? '').toString();
+        _category.text = (profile['business_category'] ?? '').toString();
+        _description.text = (profile['description'] ?? '').toString();
+        _city.text = normalizeTanzaniaSellerRegion((profile['city'] ?? '').toString());
+        _area.text = (profile['area'] ?? '').toString();
+        _country = (profile['country_code'] ?? 'TZ').toString();
+        _icon = (profile['avatar_icon'] ?? 'storefront').toString();
+        _public = profile['is_public'] == true;
+      }
+      if (contacts != null) {
+        _phone.text = (contacts['phone'] ?? '').toString();
+        _whatsapp.text = (contacts['whatsapp'] ?? '').toString();
+        _contactsPublic = contacts['contact_visible'] == true;
+      }
+      setState(() => _loading = false);
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load seller profile: $e')));
+    }
+  }
+
+  static const _tanzaniaRegions = tanzaniaSellerRegions;
+
+  static const _areasByRegion = <String, List<String>>{
+    'Dar es Salaam':['Ilala','Kinondoni','Temeke','Ubungo','Kigamboni','Kariakoo','Posta','Sinza','Mbezi','Mikocheni','Masaki','Oysterbay','Kinyerezi','Gongolamboto','Ukonga','Pugu','Tabata','Kimara','Tegeta','Mbagala'],
+    'Arusha':['Arusha City','Meru','Karatu','Longido','Monduli','Ngorongoro'],
+    'Dodoma':['Dodoma City','Bahi','Chamwino','Chemba','Kondoa','Kongwa','Mpwapwa'],
+    'Mwanza':['Nyamagana','Ilemela','Sengerema','Magu','Misungwi','Ukerewe','Kwimba'],
+    'Morogoro':['Morogoro Municipal','Kilosa','Mvomero','Ulanga','Kilombero','Gairo'],
+    'Mbeya':['Mbeya City','Rungwe','Kyela','Mbozi','Chunya','Ileje','Mbarali'],
+    'Tanga':['Tanga City','Muheza','Pangani','Korogwe','Lushoto','Handeni'],
+    'Kilimanjaro':['Moshi Municipal','Moshi District','Hai','Rombo','Same','Mwanga','Siha'],
+    'Zanzibar North':['Kaskazini A','Kaskazini B'],
+    'Zanzibar South':['Kati','Kusini'],
+    'Zanzibar West':['Mjini','Magharibi A','Magharibi B'],
+  };
+
+  Widget _locationAutocomplete({
+    required String label,
+    required TextEditingController value,
+    required List<String> options,
+    required IconData icon,
+    ValueChanged<String>? onChanged,
+  }) => Autocomplete<String>(
+    initialValue: TextEditingValue(text: value.text),
+    optionsBuilder: (text) {
+      final query = text.text.trim().toLowerCase();
+      if (query.isEmpty) return options.take(8);
+      return options.where((item) => item.toLowerCase().contains(query)).take(12);
+    },
+    onSelected: (selection) {
+      onChanged?.call(selection);
+      value.text = selection;
+      setState(() {});
+    },
+    fieldViewBuilder: (context, controller, focusNode, onEditingComplete) =>
+      TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: Icon(icon),
+          helperText: options.isEmpty
+              ? 'Enter the district or neighbourhood in Tanzania.'
+              : 'Choose a suggestion, or enter the exact district / neighbourhood.',
+        ),
+        onChanged: (text) {
+          onChanged?.call(text);
+          value.text = text;
+          // Rebuild dependent fields so the district suggestions follow the
+          // currently typed/selected Tanzania region immediately.
+          setState(() {});
+        },
+        onEditingComplete: onEditingComplete,
+      ),
+  );
+
+  Future<void> _choosePrivatePin() async {
+    final selected = await showSellerLocationPicker(
+      context,
+      initialLatitude: _privateLatitude,
+      initialLongitude: _privateLongitude,
+      languageCode: widget.languageCode,
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      _privateLatitude = selected.latitude;
+      _privateLongitude = selected.longitude;
+    });
+  }
+
+  Future<void> _openGoogleMaps() async {
+    final parts = [_area.text.trim(), _city.text.trim(), 'Tanzania']
+      .where((part) => part.isNotEmpty).toList();
+    if (parts.length < 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a region and enter an area first.')),
+      );
+      return;
+    }
+    final uri = Uri.https('www.google.com', '/maps/search/', {
+      'api': '1',
+      'query': parts.join(', '),
+    });
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Google Maps could not be opened on this device.')),
+      );
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    setState(() => _saving = true);
+    var sellerProfileSaved = false;
+    try {
+      final client = Supabase.instance.client;
+      await client.from('seller_business_profiles').upsert({
+        'id': user.id,
+        'business_name': _business.text.trim(),
+        'business_category': _category.text.trim(),
+        'description': _description.text.trim(),
+        'country_code': _country,
+        'city': _city.text.trim(),
+        'area': _area.text.trim(),
+        'avatar_icon': _icon,
+        'is_public': _public,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await client.from('seller_public_contacts').upsert({
+        'seller_id': user.id,
+        'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'whatsapp': _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        'contact_visible': _contactsPublic,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      sellerProfileSaved = true;
+      if (_privateLatitude != null && _privateLongitude != null) {
+        await client.from('seller_private_locations').upsert({
+          'seller_id': user.id,
+          'latitude': _privateLatitude,
+          'longitude': _privateLongitude,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Seller profile saved successfully.')));
+    } catch (e) {
+      debugPrint('SokoLink seller profile save failed: $e');
+      if (mounted) {
+        final message = sellerProfileSaved
+            ? 'Seller profile details were saved, but the private map pin could not be saved. The secure location database update must be enabled first.'
+            : 'Could not save seller profile. Please try again.';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('My seller profile')),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(children: [
+                CircleAvatar(radius: 38, backgroundColor: const Color(0xFFFFF4B8),
+                  child: Icon(_icons[_icon] ?? Icons.storefront_rounded, size: 40, color: ink)),
+                const SizedBox(height: 8),
+                const Text('Your storefront identity', style: TextStyle(fontSize: 18,fontWeight: FontWeight.w800)),
+                const Text('Use a business logo later, or choose an icon now.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12,color: Colors.black54)),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8,runSpacing: 8,children: _icons.entries.map((entry) => ChoiceChip(
+                  avatar: Icon(entry.value,size:18),
+                  label: Text(entry.key.replaceAll('_',' ')),
+                  selected: _icon == entry.key,
+                  onSelected: (_) => setState(() => _icon = entry.key),
+                )).toList()),
+              ]))),
+              const SizedBox(height: 12),
+              TextFormField(controller: _business,decoration: const InputDecoration(labelText:'Business / seller name',prefixIcon:Icon(Icons.storefront_outlined)),validator:(v)=>v==null||v.trim().isEmpty?'Enter your business name':v.trim().length>160?'Maximum 160 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _category,decoration: const InputDecoration(labelText:'Business category (e.g. Electronics, Fashion, Food)'),validator:(v)=>v!=null&&v.length>100?'Maximum 100 characters':null),
+              const SizedBox(height: 10),
+              TextFormField(controller: _description,maxLines:3,decoration: const InputDecoration(labelText:'Short business description'),validator:(v)=>v!=null&&v.length>1200?'Maximum 1200 characters':null),
+              const SizedBox(height: 10),
+              const ListTile(leading:Icon(Icons.flag_rounded,color:green),title:Text('Country'),subtitle:Text('Tanzania only • TZS')),
+              const SizedBox(height: 10),
+              _locationAutocomplete(
+                label: 'Region',
+                value: _city,
+                options: _tanzaniaRegions,
+                icon: Icons.map_outlined,
+                onChanged: (region) {
+                  if (_city.text != region) _area.clear();
+                  _city.text = region;
+                },
+              ),
+              const SizedBox(height: 10),
+              _locationAutocomplete(
+                label: 'City / district / neighbourhood',
+                value: _area,
+                options: {...?_areasByRegion[_city.text], ...?tanzaniaCouncilsByRegion[_city.text]}.toList(),
+                icon: Icons.location_city_outlined,
+                onChanged: (area) => _area.text = area,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _choosePrivatePin,
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: Text(_privateLatitude == null
+                    ? 'Pin exact shop / pickup location'
+                    : 'Update private map pin'),
+              ),
+              Text(
+                _privateLatitude == null
+                    ? 'No private GPS pin saved yet.'
+                    : 'Private pin selected. It will be saved securely with your seller profile.',
+                style: const TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _openGoogleMaps,
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('Open this location in Google Maps'),
+              ),
+              const Text(
+                'Select the suggested region and area, then verify the place in Google Maps. Your public seller profile shows the area, not a private home address.',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile(value:_public,onChanged:(v)=>setState(()=>_public=v),title:const Text('Show my seller profile publicly'),subtitle:const Text('When off, only you can see and edit this profile.')),
+              const Divider(),
+              TextFormField(controller:_phone,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'Business phone (optional)',prefixIcon:Icon(Icons.phone_outlined))),
+              const SizedBox(height: 10),
+              TextFormField(controller:_whatsapp,keyboardType:TextInputType.phone,decoration:const InputDecoration(labelText:'WhatsApp number (optional)',prefixIcon:Icon(Icons.chat_outlined))),
+              SwitchListTile(value:_contactsPublic,onChanged:(v)=>setState(()=>_contactsPublic=v),title:const Text('Allow customers to see my phone and WhatsApp'),subtitle:const Text('Contact numbers stay private unless you switch this on.')),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed:_saving?null:_save,icon:_saving?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.save_outlined),label:Text(_saving?'Saving...':'Save seller profile')),
+            ],
+          ),
+        ),
+  );
+}
+
+
+class ProductComparePage extends StatelessWidget {
+  const ProductComparePage({
+    super.key,
+    required this.products,
+    required this.currencyCode,
+    required this.translate,
+  });
+
+  final List<Product> products;
+  final String currencyCode;
+  final String Function(String) translate;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = <String, String>{
+      'Category': translate('Category'),
+      'Price': translate('Price'),
+      'Condition': translate('Condition'),
+      'Location': translate('Location'),
+      'Photos': translate('Photos'),
+      'Seller video': translate('Seller video'),
+    };
+    String value(Product product, String key) {
+      switch (key) {
+        case 'Category': return product.category;
+        case 'Price': return '$currencyCode ${product.price}';
+        case 'Condition': return (product.condition ?? '').trim().isEmpty ? '—' : product.condition!;
+        case 'Location': return product.location;
+        case 'Photos':
+          final count = product.imageUrls.isNotEmpty ? product.imageUrls.length
+              : product.imagePaths.isNotEmpty ? product.imagePaths.length
+              : (product.imageUrl != null || product.imagePath != null ? 1 : 0);
+          return count.toString();
+        case 'Seller video': return product.videoUrl == null || product.videoUrl!.isEmpty ? '—' : 'Yes';
+        default: return '—';
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(translate('Compare listings'))),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: products.map((product) => Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(height: 112, child: ProductCardMedia(product: product, backgroundColor: Theme.of(context).scaffoldBackgroundColor)),
+                        const SizedBox(height: 8),
+                        Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                      ],
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          ...labels.entries.map((entry) => Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(entry.value, style: const TextStyle(fontWeight: FontWeight.w800, color: green)),
+                  const SizedBox(height: 8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: products.map((product) => Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(value(product, entry.key),
+                          style: const TextStyle(fontWeight: FontWeight.w600, color: ink)),
+                      ),
+                    )).toList(),
+                  ),
+                ],
+              ),
+            ),
+          )),
+          const SizedBox(height: 8),
+          Text(
+            'Comparison uses listing information supplied by sellers; it does not independently verify item condition or authenticity.',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54),
+          ),
+        ],
+      ),
+    );
+  }
+}), '');
+    final link = '$baseUrl/functions/v1/share-product?id=${Uri.encodeQueryComponent(p.id)}';
+    final text = [
+      p.name,
+      'TZS ${money(priceOf(p))} • ${p.location}',
+      if (p.description.trim().isNotEmpty) p.description.trim(),
+      'View this listing on SokoLink: $link',
+      'Install SokoLink for Android: https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/app-release.apk',
+    ].join('\n');
     await SharePlus.instance.share(ShareParams(
       title: 'SokoLink • ${p.name}',
       text: text,
-      files: files.isEmpty ? null : files,
     ));
   }
 
