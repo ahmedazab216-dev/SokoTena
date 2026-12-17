@@ -5679,7 +5679,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
         ],
-        if (category == 'Real Estate') ...[
+        if (category == 'Real Estate' || category == 'Property') ...[
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
