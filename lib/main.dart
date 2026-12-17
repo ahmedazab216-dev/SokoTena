@@ -6083,12 +6083,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
-          categoryChoiceField(
-            keyName: 'drivetrain',
-            label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
-            options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
-            setDialog: setDialog,
-          ),
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'drivetrain',
+              label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
+              options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
+              setDialog: setDialog,
+            ),
           categoryBooleanField('registered', MarketplaceCategoryTaxonomy.label('Registered in Tanzania', appLanguage), setDialog),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
