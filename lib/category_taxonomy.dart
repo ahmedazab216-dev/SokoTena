@@ -4,6 +4,7 @@
 class MarketplaceCategoryTaxonomy {
   static const Map<String, List<String>> subcategories = {
     'Vehicles': ['Cars','SUVs','Pickup trucks','Vans','Buses','Trucks','Trailers','Other vehicles'],
+    'Real Estate': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
     'Car Parts & Accessories': ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries'],
     'Bicycles': ['Mountain bikes','Road bikes','City bikes','Kids bicycles','Electric bicycles','Bicycle parts'],
@@ -73,6 +74,7 @@ class MarketplaceCategoryTaxonomy {
     'Cameras & Photography': ['Canon','Nikon','Sony','Fujifilm','Panasonic','GoPro','DJI'],
     'Home Appliances': ['Samsung','LG','Hisense','Haier','Whirlpool','Bosch','Midea','TCL','Von','Ramtons'],
     'Vehicles': vehicleMakes,
+    'Real Estate': [],
     'Motorcycles & Scooters': vehicleMakes,
     'Car Parts & Accessories': vehicleMakes,
     'Bicycles': ['Giant','Trek','Specialized','Cannondale','Scott','Phoenix','Other'],
@@ -94,6 +96,15 @@ class MarketplaceCategoryTaxonomy {
   static String label(String key, String language) {
     const translations = <String, Map<String, String>>{
       'Subcategory': {'sw':'Kategoria ndogo','fr':'Sous-catégorie','ar':'الفئة الفرعية'},
+      'Property type': {'sw':'Aina ya mali','fr':'Type de bien','ar':'نوع العقار'},
+      'Sale or rent': {'sw':'Uuzaji au upangishaji','fr':'Vente ou location','ar':'بيع أم إيجار'},
+      'Bedrooms': {'sw':'Vyumba vya kulala','fr':'Chambres','ar':'غرف النوم'},
+      'Bathrooms': {'sw':'Bafu','fr':'Salles de bain','ar':'الحمامات'},
+      'Area (m²)': {'sw':'Eneo (m²)','fr':'Surface (m²)','ar':'المساحة (م²)'},
+      'Furnished': {'sw':'Ina samani','fr':'Meublé','ar':'مفروش'},
+      'Ownership': {'sw':'Umiliki','fr':'Propriété','ar':'الملكية'},
+      'Floor': {'sw':'Ghorofa','fr':'Étage','ar':'الطابق'},
+
       'Brand / make': {'sw':'Chapa / kampuni','fr':'Marque / constructeur','ar':'العلامة التجارية / الشركة المصنعة'},
       'Model': {'sw':'Muundo / modeli','fr':'Modèle','ar':'الموديل'},
       'Year': {'sw':'Mwaka','fr':'Année','ar':'سنة الصنع'},
