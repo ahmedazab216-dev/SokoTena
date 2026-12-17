@@ -3109,7 +3109,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
       _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_) { final shouldReload = _marketplaceAttributeFilters.isNotEmpty && cats[i] != _marketplaceAttributeFilterCategory; setState(() { category=i; if (shouldReload) { _marketplaceAttributeFilters.clear(); _marketplaceAttributeFilterCategory=''; } }); if (shouldReload) _loadOnlineProducts(); },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_) {
+              final selected = switch (cats[i]) {
+                'Real Estate' => 'Property',
+                'Motorcycles & Scooters' => 'Vehicles',
+                final value => value,
+              };
+              final shouldReload = _marketplaceAttributeFilters.isNotEmpty && selected != _marketplaceAttributeFilterCategory;
+              setState(() {
+                category=i;
+                if (shouldReload) {
+                  _marketplaceAttributeFilters.clear();
+                  _marketplaceAttributeFilterCategory='';
+                }
+              });
+              if (shouldReload) _loadOnlineProducts();
+            },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
