@@ -1964,6 +1964,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     'Toys & Games',
     'Sports & Outdoors',
     'Vehicles',
+    'Real Estate',
     'Motorcycles & Scooters',
     'Car Parts & Accessories',
     'Bicycles',
@@ -5523,7 +5524,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categorySuggestionField(
             keyName: 'brand',
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[category]!,
+            options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
           ),
         if (category != 'Other')
@@ -5563,7 +5564,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
         ],
-        if (category != 'Vehicles' && category != 'Motorcycles & Scooters')
+        if (category == 'Real Estate') ...[
+          categoryChoiceField(
+            keyName: 'property_type',
+            label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
+            options: ['Apartment','House','Land','Commercial building','Shop','Office','Warehouse','Room / studio'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'listing_type',
+            label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
+            options: ['For sale','For rent'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          categoryChoiceField(
+            keyName: 'furnished',
+            label: MarketplaceCategoryTaxonomy.label('Furnished', appLanguage),
+            options: ['Furnished','Unfurnished','Partly furnished'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'ownership',
+            label: MarketplaceCategoryTaxonomy.label('Ownership', appLanguage),
+            options: ['Freehold','Leasehold','Title deed available','Customary','Not specified'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
+        ],
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
         Padding(
