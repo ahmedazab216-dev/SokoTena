@@ -974,15 +974,21 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
   @override Widget build(BuildContext context){
     final photos=_photos;
     if(photos.isEmpty)return Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Theme.of(context).colorScheme.onSurface.withOpacity(.35)));
-    return ClipRRect(borderRadius:BorderRadius.circular(14),child:AnimatedSwitcher(
-      duration:const Duration(milliseconds:320),
-      switchInCurve:Curves.easeOut,
-      switchOutCurve:Curves.easeIn,
-      child:_showLogo && photos.length==1
-        ? const ColoredBox(key:ValueKey('sokolink-card-logo-bg'),color:Colors.transparent,
-            child:Center(child:SokoLinkLogo(size:68)))
-        : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
-    ));
+    return ClipRRect(
+      borderRadius:BorderRadius.circular(14),
+      child:ColoredBox(
+        color:Theme.of(context).colorScheme.surface,
+        child:AnimatedSwitcher(
+          duration:const Duration(milliseconds:320),
+          switchInCurve:Curves.easeOut,
+          switchOutCurve:Curves.easeIn,
+          child:_showLogo && photos.length==1
+            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:Theme.of(context).colorScheme.surface,
+                child:Center(child:SokoLinkLogo(size:68)))
+            : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
+        ),
+      ),
+    );
   }
 }
 
@@ -1562,6 +1568,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Min budget (TZS)": {'ar': "أقل ميزانية (TZS)", 'sw': "Bajeti ya chini (TZS)", 'fr': "Budget minimum (TZS)"},
       "Max budget (TZS)": {'ar': "أعلى ميزانية (TZS)", 'sw': "Bajeti ya juu (TZS)", 'fr': "Budget maximum (TZS)"},
       "Any budget": {'ar': "أي ميزانية", 'sw': "Bajeti yoyote", 'fr': "Tout budget"},
+      "Budget": {'ar': "الميزانية", 'sw': "Bajeti", 'fr': "Budget"},
+      "Choose your budget": {'ar': "اختر ميزانيتك", 'sw': "Chagua bajeti yako", 'fr': "Choisissez votre budget"},
+      "0–100,000 TZS": {'ar': "0–100,000 شلن تنزاني", 'sw': "0–100,000 TZS", 'fr': "0–100 000 TZS"},
+      "100,000–200,000 TZS": {'ar': "100,000–200,000 شلن تنزاني", 'sw': "100,000–200,000 TZS", 'fr': "100 000–200 000 TZS"},
+      "200,000–300,000 TZS": {'ar': "200,000–300,000 شلن تنزاني", 'sw': "200,000–300,000 TZS", 'fr': "200 000–300 000 TZS"},
+      "300,000–400,000 TZS": {'ar': "300,000–400,000 شلن تنزاني", 'sw': "300,000–400,000 TZS", 'fr': "300 000–400 000 TZS"},
+      "400,000–500,000 TZS": {'ar': "400,000–500,000 شلن تنزاني", 'sw': "400,000–500,000 TZS", 'fr': "400 000–500 000 TZS"},
+      "500,000–600,000 TZS": {'ar': "500,000–600,000 شلن تنزاني", 'sw': "500,000–600,000 TZS", 'fr': "500 000–600 000 TZS"},
+      "600,000–700,000 TZS": {'ar': "600,000–700,000 شلن تنزاني", 'sw': "600,000–700,000 TZS", 'fr': "600 000–700 000 TZS"},
+      "700,000–800,000 TZS": {'ar': "700,000–800,000 شلن تنزاني", 'sw': "700,000–800,000 TZS", 'fr': "700 000–800 000 TZS"},
+      "800,000–900,000 TZS": {'ar': "800,000–900,000 شلن تنزاني", 'sw': "800,000–900,000 TZS", 'fr': "800 000–900 000 TZS"},
+      "900,000–1,000,000 TZS": {'ar': "900,000–1,000,000 شلن تنزاني", 'sw': "900,000–1,000,000 TZS", 'fr': "900 000–1 000 000 TZS"},
+      "Above 1,000,000 TZS": {'ar': "أكثر من 1,000,000 شلن تنزاني", 'sw': "Zaidi ya 1,000,000 TZS", 'fr': "Plus de 1 000 000 TZS"},
       "All Tanzania": {'ar': "كل تنزانيا", 'sw': "Tanzania yote", 'fr': "Toute la Tanzanie"},
       "Recommended": {'ar': "موصى به", 'sw': "Inayopendekezwa", 'fr': "Recommandé"},
       "Lowest price first": {'ar': "الأقل سعرًا أولًا", 'sw': "Bei ya chini kwanza", 'fr': "Prix croissant"},
@@ -2641,37 +2660,80 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ));
   }
 
-  void _applyBudgetSuggestion(String suggestion) {
-    setState(() {
-      switch (suggestion) {
-        case 'Any budget':
-          minPriceFilter = '';
-          maxPriceFilter = '';
-          _budgetController.clear();
-          return;
-        case 'Up to 100,000 TZS':
-          minPriceFilter = '';
-          maxPriceFilter = '100000';
-          break;
-        case '100,000–200,000 TZS':
-          minPriceFilter = '100000';
-          maxPriceFilter = '200000';
-          break;
-        case '200,000–500,000 TZS':
-          minPriceFilter = '200000';
-          maxPriceFilter = '500000';
-          break;
-        case '500,000–1,000,000 TZS':
-          minPriceFilter = '500000';
-          maxPriceFilter = '1000000';
-          break;
-        case 'Over 1,000,000 TZS':
-          minPriceFilter = '1000000';
-          maxPriceFilter = '';
-          break;
-      }
-      _budgetController.text = suggestion;
-    });
+  Future<void> _showBudgetPicker() async {
+    final options = <Map<String, Object?>>[
+      {'label': 'Any budget', 'min': null, 'max': null},
+      {'label': '0–100,000 TZS', 'min': 0, 'max': 100000},
+      {'label': '100,000–200,000 TZS', 'min': 100000, 'max': 200000},
+      {'label': '200,000–300,000 TZS', 'min': 200000, 'max': 300000},
+      {'label': '300,000–400,000 TZS', 'min': 300000, 'max': 400000},
+      {'label': '400,000–500,000 TZS', 'min': 400000, 'max': 500000},
+      {'label': '500,000–600,000 TZS', 'min': 500000, 'max': 600000},
+      {'label': '600,000–700,000 TZS', 'min': 600000, 'max': 700000},
+      {'label': '700,000–800,000 TZS', 'min': 700000, 'max': 800000},
+      {'label': '800,000–900,000 TZS', 'min': 800000, 'max': 900000},
+      {'label': '900,000–1,000,000 TZS', 'min': 900000, 'max': 1000000},
+      {'label': 'Above 1,000,000 TZS', 'min': 1000001, 'max': null},
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SizedBox(
+        height: math.min(MediaQuery.of(sheetContext).size.height * .72, 560),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.payments_outlined, color: Theme.of(sheetContext).colorScheme.primary),
+                  const SizedBox(width: 9),
+                  Expanded(child: Text(tr('Choose your budget'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))),
+                  IconButton(
+                    tooltip: tr('Close'),
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                itemCount: options.length,
+                separatorBuilder: (_, __) => Divider(height: 1, color: Theme.of(sheetContext).dividerColor.withOpacity(.35)),
+                itemBuilder: (context, index) {
+                  final option = options[index];
+                  final label = option['label']! as String;
+                  final min = option['min'] as int?;
+                  final max = option['max'] as int?;
+                  final selected = minPriceFilter == (min?.toString() ?? '') &&
+                      maxPriceFilter == (max?.toString() ?? '');
+                  return ListTile(
+                    dense: true,
+                    title: Text(tr(label), style: TextStyle(fontSize: 13, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+                    trailing: Icon(selected ? Icons.check_circle_rounded : Icons.chevron_right_rounded,
+                      color: selected ? green : Theme.of(sheetContext).colorScheme.onSurfaceVariant),
+                    onTap: () {
+                      setState(() {
+                        minPriceFilter = min?.toString() ?? '';
+                        maxPriceFilter = max?.toString() ?? '';
+                        _budgetController.text = min == null && max == null ? '' : tr(label);
+                      });
+                      Navigator.pop(sheetContext);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _discoveryChip(String label,int value,IconData icon) => ChoiceChip(
@@ -2719,9 +2781,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
     ]))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.fromLTRB(12,0,12,4),child:Row(children:[
-      Expanded(child:SizedBox(height:36,child:TextField(controller:_budgetController,style:const TextStyle(fontSize:10),
-        onChanged:(v){final n=v.replaceAll(',','').replaceAll(' TZS','').trim();final parts=n.split(RegExp(r'[–-]'));final range=parts.length==2&&parts.every((x)=>int.tryParse(x.trim())!=null);final digits=n.replaceAll(RegExp(r'[^0-9]'),'');setState((){if(range){minPriceFilter=parts[0].trim();maxPriceFilter=parts[1].trim();}else if(n.toLowerCase().startsWith('over ')){minPriceFilter=digits;maxPriceFilter='';}else{minPriceFilter='';maxPriceFilter=digits;}});},
-        decoration:InputDecoration(hintText:tr('Budget in TZS'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.payments_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none))))),
+      Expanded(child:InkWell(
+        borderRadius:BorderRadius.circular(10),
+        onTap:_showBudgetPicker,
+        child:Container(
+          height:36,
+          padding:const EdgeInsets.symmetric(horizontal:8),
+          decoration:BoxDecoration(
+            color:Theme.of(context).colorScheme.surface,
+            borderRadius:BorderRadius.circular(10),
+            border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),
+          ),
+          child:Row(children:[
+            const Icon(Icons.payments_outlined,color:green,size:15),
+            const SizedBox(width:6),
+            Expanded(child:Text(
+              _budgetController.text.isEmpty?tr('Budget'):_budgetController.text,
+              maxLines:1,overflow:TextOverflow.ellipsis,
+              style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w600),
+            )),
+            Icon(Icons.arrow_drop_down_rounded,color:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
+          ]),
+        ),
+      )),
       const SizedBox(width:5),
       Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
         optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
@@ -2803,8 +2885,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
-        Container(width:double.infinity,decoration:const BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
-          child:_productVisual(p)),
+        Container(
+          width:double.infinity,
+          decoration:BoxDecoration(
+            color:Theme.of(context).colorScheme.surface,
+            borderRadius:const BorderRadius.vertical(top:Radius.circular(18)),
+          ),
+          child:_productVisual(p),
+        ),
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
           decoration:BoxDecoration(color:Colors.black.withOpacity(.72),borderRadius:BorderRadius.circular(20)),
