@@ -683,7 +683,7 @@ class SokoCoinIntroPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * .16),
     );
     _drawCoin(canvas, Offset(x, y), radius, angle);
-
+  }
 
   void _drawCoin(Canvas canvas, Offset center, double radius, double angle, {bool zoom = false}) {
     canvas.save();
