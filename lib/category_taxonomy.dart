@@ -7,7 +7,9 @@ class MarketplaceCategoryTaxonomy {
   static const String vehicleFuelAttributeKey = 'fuel';
 
   static String brandAttributeKeyFor(String category) =>
-      category == 'Vehicles' ? vehicleMakeAttributeKey : 'brand';
+      category == 'Vehicles' || category == 'Motorcycles & Scooters'
+          ? vehicleMakeAttributeKey
+          : 'brand';
 
   static const Map<String, List<String>> subcategories = {
     'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans','Buses & microbuses','Trucks & trailers','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Other vehicles'],
