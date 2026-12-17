@@ -46,11 +46,19 @@ begin
     new.image_urls is distinct from old.image_urls or
     new.video_url is distinct from old.video_url or
     new.condition is distinct from old.condition or
-    new.attributes is distinct from old.attributes;
+    new.attributes is distinct from old.attributes or
+    new.category_path is distinct from old.category_path or
+    new.price_amount is distinct from old.price_amount or
+    new.price_currency is distinct from old.price_currency or
+    new.emoji is distinct from old.emoji or
+    new.featured_until is distinct from old.featured_until or
+    new.country_code is distinct from old.country_code;
 
   if request_role <> 'service_role' and current_user <> 'postgres' then
-    if new.moderation_status is distinct from old.moderation_status then
-      raise exception 'Listing moderation status is managed by SokoLink AI.';
+    if new.moderation_status is distinct from old.moderation_status or
+       new.moderation_reason is distinct from old.moderation_reason or
+       new.moderation_reviewed_at is distinct from old.moderation_reviewed_at then
+      raise exception 'Listing moderation fields are managed by SokoLink AI.';
     end if;
     if content_changed then
       new.moderation_status := 'pending';
