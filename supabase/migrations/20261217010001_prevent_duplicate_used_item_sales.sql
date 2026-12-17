@@ -63,7 +63,7 @@ BEGIN
   END IF;
 
   -- Validate and lock every one-off listing before accepting the order.
-  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) ORDER BY value ->> 'product_id'
   LOOP
     IF jsonb_typeof(v_item) IS DISTINCT FROM 'object'
        OR coalesce(v_item ->> 'product_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -117,7 +117,7 @@ BEGIN
     v_subtotal, v_subtotal
   ) RETURNING id INTO v_order_id;
 
-  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items)
+  FOR v_item IN SELECT value FROM jsonb_array_elements(p_items) ORDER BY value ->> 'product_id'
   LOOP
     SELECT id, seller_id, name, price_tzs
       INTO v_product
