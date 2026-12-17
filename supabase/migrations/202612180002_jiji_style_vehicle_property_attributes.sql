@@ -91,4 +91,53 @@ on conflict(category_id,attribute_key) do update set
  options=excluded.options,is_filterable=excluded.is_filterable,
  is_required=excluded.is_required,sort_order=excluded.sort_order;
 
+-- Reuse the correct filter schema on every browse branch, not just the parent
+-- Cars/Property categories. Existing specialized definitions take precedence.
+insert into public.marketplace_category_attributes(
+  category_id,attribute_key,label_translations,input_type,options,
+  is_filterable,is_required,sort_order
+)
+select target.id, template.attribute_key, template.label_translations,
+       template.input_type, template.options, template.is_filterable,
+       template.is_required, template.sort_order
+from public.marketplace_categories source
+join public.marketplace_category_attributes template on template.category_id=source.id
+join public.marketplace_categories target on target.slug in (
+  'luxury-cars','sedans','hatchbacks','sports-cars','classic-cars',
+  'electric-vehicles','buses-microbuses','trucks-trailers','heavy-machinery'
+)
+where source.slug='cars'
+on conflict(category_id,attribute_key) do nothing;
+
+insert into public.marketplace_category_attributes(
+  category_id,attribute_key,label_translations,input_type,options,
+  is_filterable,is_required,sort_order
+)
+select target.id, template.attribute_key, template.label_translations,
+       template.input_type, template.options, template.is_filterable,
+       template.is_required, template.sort_order
+from public.marketplace_categories source
+join public.marketplace_category_attributes template on template.category_id=source.id
+join public.marketplace_categories target on target.slug='three-wheelers'
+where source.slug='motorcycles'
+on conflict(category_id,attribute_key) do nothing;
+
+insert into public.marketplace_category_attributes(
+  category_id,attribute_key,label_translations,input_type,options,
+  is_filterable,is_required,sort_order
+)
+select target.id, template.attribute_key, template.label_translations,
+       template.input_type, template.options, template.is_filterable,
+       template.is_required, template.sort_order
+from public.marketplace_categories source
+join public.marketplace_category_attributes template on template.category_id=source.id
+join public.marketplace_categories target on target.slug in (
+  'houses-for-sale','houses-for-rent','apartments-for-sale',
+  'apartments-for-rent','land-for-sale','land-for-rent',
+  'commercial-for-sale','commercial-for-rent','short-stays',
+  'new-builds','rooms-studios'
+)
+where source.slug='property'
+on conflict(category_id,attribute_key) do nothing;
+
 commit;
