@@ -956,16 +956,12 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
     }
   }
   void _startSlideshow(){
+    // Marketplace grids should load only the first thumbnail. Downloading
+    // every photo in an automatic carousel wastes mobile data; buyers can
+    // open the listing to browse the full gallery on demand.
     _timer?.cancel();
-    if(_photos.isEmpty)return;
-    final interval=_photos.length>1?const Duration(milliseconds:1450):const Duration(milliseconds:2600);
-    _timer=Timer.periodic(interval,(_){
-      if(!mounted)return;
-      setState((){
-        if(_photos.length>1){_index=(_index+1)%_photos.length;}
-        else{_showLogo=!_showLogo;}
-      });
-    });
+    _index=0;
+    _showLogo=false;
   }
   @override void dispose(){_timer?.cancel();super.dispose();}
   Widget _photo(String path){
@@ -981,14 +977,17 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
       borderRadius:BorderRadius.circular(14),
       child:ColoredBox(
         color:widget.backgroundColor,
-        child:AnimatedSwitcher(
-          duration:const Duration(milliseconds:320),
-          switchInCurve:Curves.easeOut,
-          switchOutCurve:Curves.easeIn,
-          child:_showLogo && photos.length==1
-            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:widget.backgroundColor,
-                child:Center(child:SokoLinkLogo(size:68)))
-            : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
+        child:Stack(
+          fit:StackFit.expand,
+          children:[
+            _photo(photos.first),
+            if(photos.length>1)
+              Positioned(right:7,top:7,child:Container(
+                padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+                decoration:BoxDecoration(color:Colors.black.withOpacity(.68),borderRadius:BorderRadius.circular(20)),
+                child:Text('${photos.length} photos',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+              )),
+          ],
         ),
       ),
     );
