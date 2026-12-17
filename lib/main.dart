@@ -5770,7 +5770,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         if (category != 'Other')
           categorySuggestionField(
-            keyName: 'brand',
+            // The live taxonomy stores vehicle manufacturers under the canonical
+            // "make" key. Other departments use the general "brand" key.
+            keyName: category == 'Vehicles' ? 'make' : 'brand',
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
             options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
@@ -5779,7 +5781,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
-            options: MarketplaceCategoryTaxonomy.suggestionsFor(category, (attributes['brand'] ?? '').toString()),
+            options: MarketplaceCategoryTaxonomy.suggestionsFor(
+              category,
+              (attributes[category == 'Vehicles' ? 'make' : 'brand'] ?? '').toString(),
+            ),
             setDialog: setDialog,
           ),
         if (category == 'Vehicles' || category == 'Motorcycles & Scooters') ...[
@@ -5804,7 +5809,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog: setDialog,
             ),
           categoryChoiceField(
-            keyName: 'fuel_type',
+            // Keep the attribute key aligned with marketplace_category_attributes.
+            keyName: 'fuel',
             label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
