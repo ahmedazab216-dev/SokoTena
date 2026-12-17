@@ -2646,6 +2646,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
     SliverToBoxAdapter(child: _header()),
+    // Restore the branded welcome and rotating promotions directly at the top of Home.
+    SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
+    SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(12,2,12,4), child: Row(children: [
       Expanded(child: SizedBox(height:40,child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
         style:const TextStyle(fontSize:12),
@@ -2699,9 +2702,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       SizedBox(height:195,child:ListView.separated(scrollDirection:Axis.horizontal,itemCount:personalizedProducts.length,separatorBuilder:(_,__)=>const SizedBox(width:7),itemBuilder:(c,i)=>SizedBox(width:142,child:_card(personalizedProducts[i])))),
     ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
-    SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
-    SliverToBoxAdapter(child:AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
   ]);
 
   Widget _productVisual(Product p) => ProductCardMedia(product:p);
