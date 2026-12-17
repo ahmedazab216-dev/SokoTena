@@ -97,7 +97,18 @@ class _OrderCancellationActionsState extends State<OrderCancellationActions> {
   @override
   Widget build(BuildContext context) {
     if (!_isBuyer || widget.order['id'] == null) return const SizedBox.shrink();
-    if (!_canCancel && !_canRequestReturn) return const SizedBox.shrink();
+    final terminal = const ['cancelled', 'returned', 'refunded'].contains(_status);
+    final cancelUnavailable = _status == 'pending' || _status == 'confirmed'
+        ? _copy(
+            'Cancellation is unavailable because payment has already been submitted or verified. Contact SokoLink support before taking further action.',
+            'Kughairi hakupatikani kwa sababu malipo tayari yametumwa au kuthibitishwa. Wasiliana na usaidizi wa SokoLink.',
+            'L’annulation est indisponible car le paiement a déjà été soumis ou vérifié. Contactez le support SokoLink.',
+            'الإلغاء غير متاح لأن الدفع تم إرساله أو التحقق منه بالفعل. تواصل مع دعم SokoLink.')
+        : _copy(
+            'This order has moved beyond the cancellation stage. Contact SokoLink support if you need help.',
+            'Agizo limevuka hatua ya kughairiwa. Wasiliana na usaidizi wa SokoLink.',
+            'Cette commande a dépassé le stade d’annulation. Contactez le support SokoLink.',
+            'تجاوز الطلب مرحلة الإلغاء. تواصل مع دعم SokoLink إذا كنت بحاجة للمساعدة.');
     return Card(
       margin: const EdgeInsets.only(top: 14),
       child: Padding(padding: const EdgeInsets.all(14), child: Column(
@@ -107,18 +118,31 @@ class _OrderCancellationActionsState extends State<OrderCancellationActions> {
             onPressed: _busy ? null : _cancelOrder,
             icon: const Icon(Icons.cancel_outlined, color: Colors.red),
             label: Text(_copy('Cancel order','Ghairi agizo','Annuler la commande','إلغاء الطلب'), style: const TextStyle(color: Colors.red)),
-          ),
+          ) else if (!terminal && !_canRequestReturn)
+            OutlinedButton.icon(
+              onPressed: null,
+              icon: const Icon(Icons.info_outline),
+              label: Text(_copy('Cancellation unavailable','Kughairi hakupatikani','Annulation indisponible','الإلغاء غير متاح')),
+            ),
           if (_canRequestReturn) OutlinedButton.icon(
             onPressed: _busy ? null : _requestReturn,
             icon: const Icon(Icons.assignment_return_outlined),
             label: Text(_copy('Request item return','Omba kurejesha bidhaa','Demander un retour','طلب إرجاع المنتج')),
           ),
+          if (terminal) Text(_copy(
+            'This order is already closed.',
+            'Agizo hili limefungwa tayari.',
+            'Cette commande est déjà clôturée.',
+            'هذا الطلب مغلق بالفعل.')),
+          if (!_canCancel && !_canRequestReturn && !terminal)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text(cancelUnavailable,
+              style: Theme.of(context).textTheme.bodySmall)),
           if (_busy) const LinearProgressIndicator(),
           Text(_copy(
-            'Return requests are reviewed by support. SokoLink does not automatically transfer or refund money.',
-            'Maombi ya kurejesha bidhaa hukaguliwa na usaidizi. SokoLink hairudishi pesa kiotomatiki.',
-            'Les demandes de retour sont examinées par le support. SokoLink ne rembourse pas automatiquement.',
-            'تخضع طلبات الإرجاع لمراجعة الدعم. لا يقوم SokoLink بتحويل الأموال أو ردها تلقائيًا.'),
+            'Return requests are reviewed by support. Cancellation does not automatically issue a refund.',
+            'Maombi ya kurejesha bidhaa hukaguliwa na usaidizi. Kughairi hakurejeshi pesa kiotomatiki.',
+            'Les demandes de retour sont examinées par le support. L’annulation ne déclenche pas automatiquement un remboursement.',
+            'تخضع طلبات الإرجاع لمراجعة الدعم. إلغاء الطلب لا يؤدي تلقائيًا إلى رد الأموال.'),
             style: Theme.of(context).textTheme.bodySmall),
         ],
       )),
