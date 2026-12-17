@@ -360,7 +360,7 @@ class SokoLinkSplashGate extends StatefulWidget {
 class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  final AudioPlayer _coinPlayer = AudioPlayer();
+  final AudioPlayer _hoofPlayer = AudioPlayer();
   bool showHome = false;
   bool showTerms = false;
   bool soundEnabled = true;
@@ -412,7 +412,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   Future<void> _playRhinoHoofSound() async {
     if (!mounted || !soundEnabled) return;
     try {
-      await _coinPlayer.play(BytesSource(_buildRhinoHoofWave()));
+      await _hoofPlayer.play(BytesSource(_buildRhinoHoofWave()));
     } catch (error) {
       debugPrint('SokoLink rhinoceros hoof sound unavailable: $error');
     }
@@ -422,7 +422,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     setState(() => soundEnabled = !soundEnabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sokolink_coin_sound_enabled', soundEnabled);
-    if (!soundEnabled) await _coinPlayer.stop();
+    if (!soundEnabled) await _hoofPlayer.stop();
   }
 
   Uint8List _buildRhinoHoofWave() {
@@ -476,7 +476,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   @override
   void dispose() {
     _controller.dispose();
-    _coinPlayer.dispose();
+    _hoofPlayer.dispose();
     super.dispose();
   }
 
