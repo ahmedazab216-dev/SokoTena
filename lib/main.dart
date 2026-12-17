@@ -1808,6 +1808,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!loadMore) { productsOffset = 0; hasMoreProducts = true; }
     if (!supabaseReady || (loadMore && (loadingMoreProducts || !hasMoreProducts))) return;
     if (loadMore && mounted) setState(() => loadingMoreProducts = true);
+    // Keep marketplace category filters in sync with the database-managed roots.
+    try {
+      final categoryRows = await Supabase.instance.client
+          .from('marketplace_categories')
+          .select('parent_id,name_translations')
+          .eq('is_active', true)
+          .order('sort_order');
+      for (final row in categoryRows) {
+        if (row['parent_id'] != null || row['name_translations'] is! Map) continue;
+        final names = Map<String, dynamic>.from(row['name_translations'] as Map);
+        final label = (names[appLanguage] ?? names['en'] ?? '').toString();
+        if (label.isNotEmpty && !cats.any((existing) => existing.toLowerCase() == label.toLowerCase())) {
+          cats.add(label);
+        }
+      }
+    } catch (error) {
+      debugPrint('SokoLink category filter taxonomy unavailable: $error');
+    }
     try {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
