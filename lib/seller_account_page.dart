@@ -132,18 +132,14 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     var listings = <Map<String, dynamic>>[];
     var inventoryAvailable = false;
     try {
-      final allRows = <Map<String, dynamic>>[];
-      const pageSize = 500;
-      for (var offset = 0; ; offset += pageSize) {
-        final page = await client.from('products')
-            .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
-            .eq('seller_id', user.id)
-            .order('created_at', ascending: false)
-            .range(offset, offset + pageSize - 1);
-        allRows.addAll(page.map((row) => Map<String, dynamic>.from(row)));
-        if (page.length < pageSize) break;
-      }
-      listings = allRows;
+      const pageSize = 30;
+      final page = await client.from('products')
+          .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .range(0, pageSize - 1);
+      listings = page.map((row) => Map<String, dynamic>.from(row)).toList();
       inventoryAvailable = true;
     } catch (_) {
       // Inventory access depends on the user's existing product RLS permissions.
@@ -277,7 +273,54 @@ class _SellerInventorySection extends StatefulWidget {
 }
 
 class _SellerInventorySectionState extends State<_SellerInventorySection> {
+  static const int _pageSize = 30;
   String _filter = 'all';
+  late List<Map<String, dynamic>> _items = List<Map<String, dynamic>>.from(widget.listings);
+  bool _loadingMore = false;
+  bool _hasMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasMore = widget.listings.length == _pageSize;
+  }
+
+  @override
+  void didUpdateWidget(covariant _SellerInventorySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.listings, widget.listings)) {
+      _items = List<Map<String, dynamic>>.from(widget.listings);
+      _hasMore = widget.listings.length == _pageSize;
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null || _loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final rows = await Supabase.instance.client.from('products')
+          .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .range(_items.length, _items.length + _pageSize - 1);
+      final page = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(page);
+        _hasMore = page.length == _pageSize;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _loadingMore = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load more listings: $error')),
+        );
+      }
+    }
+  }
 
   String _text(String key) {
     const copy = <String, Map<String, String>>{
@@ -371,14 +414,14 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
 
   @override
   Widget build(BuildContext context) {
-    final active = widget.listings.where((item) => item['is_active'] == true).length;
-    final paused = widget.listings.length - active;
+    final active = _items.where((item) => item['is_active'] == true).length;
+    final paused = _items.length - active;
     final now = DateTime.now();
-    final featured = widget.listings.where((item) {
+    final featured = _items.where((item) {
       final until = DateTime.tryParse('${item['featured_until'] ?? ''}');
       return until != null && until.isAfter(now);
     }).length;
-    final visible = widget.listings.where((item) {
+    final visible = _items.where((item) {
       if (_filter == 'active') return item['is_active'] == true;
       if (_filter == 'paused') return item['is_active'] != true;
       return true;
@@ -392,12 +435,12 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
             const Icon(Icons.inventory_2_outlined),
             const SizedBox(width: 8),
             Expanded(child: Text(_text('title'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            Text('${widget.listings.length}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            Text('${_items.length}${_hasMore ? '+' : ''}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 12),
           if (!widget.available)
             Text(_text('unavailable'))
-          else if (widget.listings.isEmpty)
+          else if (_items.isEmpty)
             Text(_text('empty'))
           else ...[
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -416,6 +459,16 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
               Text(_text('noMatch'))
             else
               for (final item in visible) _InventoryListingTile(item: item, languageCode: widget.languageCode, onEdit: () => _editListing(item), onToggle: () => _toggleListing(item), onArchive: () => _archiveListing(item)),
+            if (_hasMore) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _loadingMore ? null : _loadMore,
+                icon: _loadingMore
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.expand_more),
+                label: Text(_loadingMore ? 'Loading…' : 'Load more listings'),
+              ),
+            ],
           ],
         ]),
       ),
