@@ -2784,6 +2784,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'body_type','label':'Body type'},
           {'key':'transmission','label':'Transmission'},
           {'key':'fuel','label':'Fuel type'},
+          {'key':'drivetrain','label':'Drivetrain'},
+          {'key':'registered','label':'Registered in Tanzania'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
         ]
@@ -2794,6 +2796,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'bathrooms','label':'Bathrooms'},
           {'key':'area_m2','label':'Area (m²)'},
           {'key':'furnished','label':'Furnished'},
+          {'key':'facilities','label':'Facilities & amenities'},
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
         ];
