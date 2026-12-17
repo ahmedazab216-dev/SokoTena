@@ -2633,12 +2633,43 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  String _productShareText(Product p) {
+    final baseUrl = supabaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    final link = '$baseUrl/functions/v1/share-product?id=${Uri.encodeQueryComponent(p.id)}';
+    return [
+      p.name,
+      'TZS ${money(priceOf(p))} • ${p.location}',
+      if (p.description.trim().isNotEmpty) p.description.trim(),
+      'View this listing on SokoLink: $link',
+      'Install SokoLink for Android: https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/app-release.apk',
+    ].join('\n');
+  }
+
   Future<void> _shareProduct(Product p) async {
     if (p.id.isEmpty || p.id.startsWith('user-')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
       return;
     }
-    final baseUrl = supabaseUrl.replaceFirst(RegExp(r'/+
+    await SharePlus.instance.share(ShareParams(
+      title: 'SokoLink • ${p.name}',
+      text: _productShareText(p),
+    ));
+  }
+
+  Future<void> _shareProductViaWhatsApp(Product p) async {
+    if (p.id.isEmpty || p.id.startsWith('user-')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
+      return;
+    }
+    final whatsapp = Uri.https('wa.me', '/', {'text': _productShareText(p)});
+    try {
+      final opened = await launchUrl(whatsapp, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) await _shareProduct(p);
+    } catch (error) {
+      debugPrint('SokoLink WhatsApp share unavailable: $error');
+      if (mounted) await _shareProduct(p);
+    }
+  }
 
   Future<void> _showBudgetPicker() async {
     final options = <Map<String, Object?>>[
@@ -3162,12 +3193,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height:16),
       Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
-      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+      if(p.id.isNotEmpty && !p.id.startsWith('user-')) ...[
+        SizedBox(width:double.infinity,child:FilledButton.icon(
+          onPressed:()=>_shareProductViaWhatsApp(p),
+          icon:const Icon(Icons.chat_outlined),
+          label:const Text('Share on WhatsApp'),
+        )),
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           onPressed:()=>_shareProduct(p),
           icon:const Icon(Icons.share_outlined),
-          label:const Text('Share product • WhatsApp and more'),
+          label:const Text('Share with other apps'),
         )),
+      ],
       if(p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name,languageCode:appLanguage),
