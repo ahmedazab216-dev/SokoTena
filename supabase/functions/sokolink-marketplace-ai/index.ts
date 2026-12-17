@@ -91,6 +91,24 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
     if (totalChars > 12_000_000) return respond({ error: "The selected photos are too large. Choose fewer or smaller photos." }, 413);
     instructions = "You are a careful listing assistant. Never guess facts. Output valid JSON only.";
     input = [{ role: "user", content }];
+  } else if (mode === "shelf_parse") {
+    const image = body.image;
+    if (!image || typeof image !== "object") return respond({ error: "Choose one shelf photo." }, 400);
+    const item = image as Json;
+    const mime = String(item.mime ?? "");
+    const data = String(item.data ?? "");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime) || !/^[A-Za-z0-9+/=]+$/.test(data)) {
+      return respond({ error: "Shelf analysis accepts JPG, PNG or WebP photos only." }, 400);
+    }
+    if (data.length > 5_600_000) return respond({ error: "The shelf photo must be smaller than 4 MB." }, 413);
+    const content: Json[] = [{
+      type: "input_text",
+      text: `Inspect this whole-shop-shelf photo for a Tanzania marketplace. Reply in language ${language}.
+Return JSON only: {"products":[{"title":"...","category":"...","confidence":"high|medium|low","box":{"x":0.0,"y":0.0,"width":0.2,"height":0.2},"visible_brand":null,"price_text":null}]}.
+Identify only clearly separable individual physical products; return at most 20 candidates. Coordinates are normalized 0..1 relative to the full image with origin at top-left. Boxes must tightly enclose one item. If items overlap or cannot be separated, omit them. Never invent exact brand/model or prices. price_text is only an exact legible printed/tagged price; otherwise null. Do not estimate prices. Use cautious titles based on visible appearance. Category may be a broad category or null. No condition, functionality, authenticity, warranty, stock count or hidden specifications claims. Seller must review every candidate.`,
+    }, { type: "input_image", image_url: `data:${mime};base64,${data}`, detail: "high" }];
+    instructions = "You are a cautious visual cataloguing assistant. Do not guess facts, prices or item boundaries. Return valid JSON only.";
+    input = [{ role: "user", content }];
   } else if (mode === "visual_search_parse") {
     const image = body.image;
     if (!image || typeof image !== "object") return respond({ error: "Choose one product photo for visual search." }, 400);
@@ -132,7 +150,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         model,
         instructions,
         input,
-        max_output_tokens: mode === "listing_draft" ? 500 : 300,
+        max_output_tokens: mode === "shelf_parse" ? 1800 : mode === "listing_draft" ? 500 : 300,
         text: { format: { type: "json_object" } },
         store: false,
       }),
@@ -178,6 +196,26 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       const category = typeof parsed.category === "string" && categories.includes(parsed.category) ? parsed.category : "";
       if (title.length < 3 || !description || !category) return respond({ error: "AI could not prepare a complete listing draft. Please enter the details yourself." }, 502);
       return respond({ title, description, category, review_required: true });
+    }
+
+    if (mode === "shelf_parse") {
+      const rawProducts = Array.isArray(parsed.products) ? parsed.products : [];
+      const products = rawProducts.slice(0, 20).flatMap((raw) => {
+        if (!raw || typeof raw !== "object") return [];
+        const p = raw as Json;
+        const title = typeof p.title === "string" ? p.title.trim().slice(0, 100) : "";
+        const box = p.box && typeof p.box === "object" ? p.box as Json : {};
+        const x = Number(box.x), y = Number(box.y), width = Number(box.width), height = Number(box.height);
+        if (title.length < 2 || ![x,y,width,height].every(Number.isFinite) ||
+            x < 0 || y < 0 || width <= 0 || height <= 0 || x + width > 1.001 || y + height > 1.001) return [];
+        const confidence = ["high","medium","low"].includes(String(p.confidence)) ? String(p.confidence) : "low";
+        const priceText = typeof p.price_text === "string" && p.price_text.trim().length <= 40 ? p.price_text.trim() : null;
+        return [{ title, category: typeof p.category === "string" ? p.category.slice(0,80) : null,
+          confidence, box: { x, y, width, height },
+          visible_brand: typeof p.visible_brand === "string" ? p.visible_brand.slice(0,60) : null,
+          price_text: priceText, price_tzs: null }];
+      });
+      return respond({ products, review_required: true, prices_are_never_inferred: true });
     }
 
     if (mode === "visual_search_parse") {
