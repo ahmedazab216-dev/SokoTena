@@ -82,7 +82,13 @@ class MarketplaceCategoryTaxonomy {
     if (category == 'Vehicles' || category == 'Motorcycles & Scooters' || category == 'Car Parts & Accessories') {
       return vehicleModels[brand] ?? const [];
     }
-    return const [];
+    const commonModels = <String, List<String>>{
+      'Phones & Tablets': ['iPhone 13','iPhone 14','iPhone 15','iPhone 16','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy A15','Galaxy A25','Galaxy A55','Redmi Note 13','Tecno Camon 30','Infinix Note 40'],
+      'Computers & Accessories': ['MacBook Air','MacBook Pro','ThinkPad','Latitude','Pavilion','EliteBook','Inspiron','Vostro','Aspire','IdeaPad'],
+      'TVs & Audio': ['4K Smart TV','Android TV','OLED TV','Bluetooth speaker','Soundbar','Home theatre'],
+      'Home Appliances': ['Double-door fridge','Chest freezer','Front-load washer','Top-load washer','Inverter AC','Microwave oven'],
+    };
+    return commonModels[category] ?? const [];
   }
 
   static String label(String key, String language) {
@@ -92,7 +98,7 @@ class MarketplaceCategoryTaxonomy {
       'Model': {'sw':'Muundo / modeli','fr':'Modèle','ar':'الموديل'},
       'Year': {'sw':'Mwaka','fr':'Année','ar':'سنة الصنع'},
       'Vehicle type': {'sw':'Aina ya gari','fr':'Type de véhicule','ar':'نوع المركبة'},
-      'Transmission': {'sw':'ناقل الحركة','fr':'Transmission','ar':'ناقل الحركة'},
+      'Transmission': {'sw':'Gia ya kuhamisha nguvu','fr':'Transmission','ar':'ناقل الحركة'},
       'Fuel type': {'sw':'Aina ya mafuta','fr':'Carburant','ar':'نوع الوقود'},
       'Body type': {'sw':'Aina ya mwili','fr':'Carrosserie','ar':'نوع الهيكل'},
       'Mileage (km)': {'sw':'Umbali (km)','fr':'Kilométrage (km)','ar':'المسافة المقطوعة (كم)'},
