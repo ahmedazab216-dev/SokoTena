@@ -993,6 +993,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final ScrollController _shopScrollController = ScrollController();
   final TextEditingController _budgetController = TextEditingController();
   String sortMode = 'recommended';
+  Map<String, String> _marketplaceAttributeFilters = <String, String>{};
+  String _marketplaceAttributeFilterCategory = '';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -1821,12 +1823,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
-      final rows = await Supabase.instance.client
+      dynamic productQuery = Supabase.instance.client
           .from('marketplace_products')
           .select('id,name,category,category_path,attributes,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
           .eq('country_code', 'TZ')
-          .eq('price_currency', 'TZS')
+          .eq('price_currency', 'TZS');
+      if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
+        productQuery = productQuery.eq('category', _marketplaceAttributeFilterCategory);
+        for (final entry in _marketplaceAttributeFilters.entries) {
+          productQuery = productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
+        }
+      }
+      final rows = await productQuery
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
@@ -2226,7 +2235,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final items = myProducts.where((p) {
       final searchable = '${p.name} ${p.description} ${p.category} ${p.categoryPath.join(' ')} ${p.attributes} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       final matchesMode = discoveryMode != 1 || p.isFeatured;
-      return matchesMode && (category == 0 || p.category == cats[category]) &&
+      final matchesAttributes = _marketplaceAttributeFilters.isEmpty ||
+          (p.category == _marketplaceAttributeFilterCategory &&
+           _marketplaceAttributeFilters.entries.every((entry) =>
+             (p.attributes[entry.key] ?? '').toString().toLowerCase().contains(entry.value.toLowerCase())));
+      return matchesMode && matchesAttributes && (category == 0 || p.category == cats[category]) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
@@ -2751,6 +2764,105 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _showMarketplaceAttributeFilters() async {
+    if (category <= 0 || category >= cats.length) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose Vehicles or Real Estate first.')));
+      return;
+    }
+    final selectedCategory = cats[category];
+    final isVehicle = selectedCategory == 'Vehicles' || selectedCategory == 'Motorcycles & Scooters';
+    final isProperty = selectedCategory == 'Real Estate' || selectedCategory == 'Property';
+    if (!isVehicle && !isProperty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('These filters are available for Vehicles and Real Estate categories.')));
+      return;
+    }
+    final fields = isVehicle
+      ? <Map<String, String>>[
+          {'key':'make','label':'Brand / make'},
+          {'key':'model','label':'Model'},
+          {'key':'year','label':'Year'},
+          {'key':'body_type','label':'Body type'},
+          {'key':'transmission','label':'Transmission'},
+          {'key':'fuel','label':'Fuel type'},
+          {'key':'mileage_km','label':'Mileage (km)'},
+          {'key':'engine_cc','label':'Engine capacity (cc)'},
+        ]
+      : <Map<String, String>>[
+          {'key':'property_type','label':'Property type'},
+          {'key':'listing_type','label':'Sale or rent'},
+          {'key':'bedrooms','label':'Bedrooms'},
+          {'key':'bathrooms','label':'Bathrooms'},
+          {'key':'area_m2','label':'Area (m²)'},
+          {'key':'furnished','label':'Furnished'},
+          {'key':'ownership','label':'Ownership'},
+          {'key':'floor','label':'Floor'},
+        ];
+    final controllers = <String, TextEditingController>{
+      for (final field in fields)
+        field['key']!: TextEditingController(
+          text: _marketplaceAttributeFilterCategory == selectedCategory
+              ? (_marketplaceAttributeFilters[field['key']] ?? '')
+              : '',
+        ),
+    };
+    String? action;
+    try {
+      action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Vehicle / property filters')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: fields.map((field) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextField(
+                    controller: controllers[field['key']],
+                    textCapitalization: TextCapitalization.words,
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor'}.contains(field['key'])
+                        ? TextInputType.number : TextInputType.text,
+                    decoration: InputDecoration(
+                      labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
+                      hintText: tr('Enter any value'),
+                      isDense: true,
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: Text(tr('Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'clear'), child: Text(tr('Clear filters'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'apply'), child: Text(tr('Apply filters'))),
+          ],
+        ),
+      );
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
+    if (action == 'clear') {
+      setState(() {
+        _marketplaceAttributeFilters.clear();
+        _marketplaceAttributeFilterCategory = '';
+      });
+      await _loadOnlineProducts();
+    } else if (action == 'apply') {
+      setState(() {
+        _marketplaceAttributeFilterCategory = selectedCategory;
+        _marketplaceAttributeFilters = {
+          for (final entry in controllers.entries)
+            if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
+        };
+      });
+      await _loadOnlineProducts();
+    }
+  }
+
   Future<void> _showBudgetPicker() async {
     final options = <Map<String, Object?>>[
       {'label': 'Any budget', 'min': null, 'max': null},
@@ -2933,14 +3045,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Theme.of(context).colorScheme.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
       ))),
-      SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
-        PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
-      ],child:const Icon(Icons.tune_rounded,color:green,size:19))),
+      SizedBox(width:32,height:36,child:PopupMenuButton<String>(
+        tooltip:'Sort and filter products',
+        initialValue:sortMode,
+        onSelected:(v) {
+          if (v == 'attribute_filters') {
+            _showMarketplaceAttributeFilters();
+          } else {
+            setState(() { sortMode=v; discoveryMode=0; });
+          }
+        },
+        itemBuilder:(_)=>[
+          if (category > 0 && category < cats.length && ['Vehicles','Motorcycles & Scooters','Real Estate','Property'].contains(cats[category]))
+            PopupMenuItem(value:'attribute_filters',child:Text(tr('Vehicle / property filters'))),
+          PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
+        ],
+        child:const Icon(Icons.tune_rounded,color:green,size:19))),
     ]))),
     SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
       _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_) { final shouldReload = _marketplaceAttributeFilters.isNotEmpty && cats[i] != _marketplaceAttributeFilterCategory; setState(() { category=i; if (shouldReload) { _marketplaceAttributeFilters.clear(); _marketplaceAttributeFilterCategory=''; } }); if (shouldReload) _loadOnlineProducts(); },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
