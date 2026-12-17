@@ -5308,6 +5308,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Use the centrally managed Tanzania category tree when it has been deployed.
     // Keep the curated offline taxonomy as a safe fallback for older databases.
     var taxonomyRows = <Map<String, dynamic>>[];
+    var taxonomyAttributeRows = <Map<String, dynamic>>[];
     try {
       final rows = await Supabase.instance.client
           .from('marketplace_categories')
@@ -5315,6 +5316,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .eq('is_active', true)
           .order('sort_order');
       taxonomyRows = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      final attributes = await Supabase.instance.client
+          .from('marketplace_category_attributes')
+          .select('attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order,marketplace_categories!inner(slug)')
+          .order('sort_order');
+      taxonomyAttributeRows = attributes.map((row) => Map<String, dynamic>.from(row)).toList();
     } catch (error) {
       debugPrint('SokoLink database taxonomy unavailable; using offline categories: $error');
     }
@@ -5553,6 +5559,93 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
       );
 
+    List<Widget> databaseAttributeFields(StateSetter setDialog) {
+      if (taxonomyAttributeRows.isEmpty) return const <Widget>[];
+      final selectedSlug = selectedSubcategorySlug ?? selectedCategorySlug;
+      if (selectedSlug == null) return const <Widget>[];
+      var definitions = taxonomyAttributeRows.where((row) {
+        final categoryRow = row['marketplace_categories'];
+        return categoryRow is Map && categoryRow['slug']?.toString() == selectedSlug;
+      }).toList();
+      if (definitions.isEmpty && selectedCategorySlug != null && selectedSlug != selectedCategorySlug) {
+        definitions = taxonomyAttributeRows.where((row) {
+          final categoryRow = row['marketplace_categories'];
+          return categoryRow is Map && categoryRow['slug']?.toString() == selectedCategorySlug;
+        }).toList();
+      }
+      const alreadyHandled = <String>{
+        'make','model','year','mileage_km','transmission','fuel','body_type',
+        'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
+        'material','dimensions','size','gender','energy_rating','part_type',
+        'compatible_make_model',
+      };
+      return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
+        final key = row['attribute_key'].toString();
+        final translations = row['label_translations'] is Map
+            ? Map<String, dynamic>.from(row['label_translations'] as Map)
+            : <String, dynamic>{};
+        final label = (translations[appLanguage] ?? translations['en'] ?? key).toString();
+        final type = row['input_type']?.toString() ?? 'text';
+        final required = row['is_required'] == true;
+        final rawOptions = row['options'];
+        final options = rawOptions is List ? rawOptions.map((value) => value.toString()).toList() : <String>[];
+        if (type == 'select' && options.isNotEmpty) {
+          final current = attributes[key]?.toString();
+          return DropdownButtonFormField<String>(
+            key: ValueKey('db_attr_${key}_${selectedSlug}'),
+            value: options.contains(current) ? current : null,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label),
+            items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+            validator: required ? (value) => value == null ? 'Required' : null : null,
+            onChanged: publishing ? null : (value) {
+              setDialog(() => attributes[key] = value ?? '');
+              scheduleDraftSave();
+            },
+          );
+        }
+        if (type == 'boolean') {
+          return CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            value: attributes[key] == true,
+            onChanged: publishing ? null : (value) {
+              setDialog(() => attributes[key] = value == true);
+              scheduleDraftSave();
+            },
+          );
+        }
+        if (type == 'multiselect' && options.isNotEmpty) {
+          final selected = (attributes[key] is List)
+              ? List<String>.from(attributes[key] as List)
+              : <String>[];
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            Wrap(spacing: 6, children: options.map((value) => FilterChip(
+              label: Text(value),
+              selected: selected.contains(value),
+              onSelected: publishing ? null : (checked) {
+                setDialog(() {
+                  if (checked) { selected.add(value); } else { selected.remove(value); }
+                  attributes[key] = List<String>.from(selected);
+                });
+                scheduleDraftSave();
+              },
+            )).toList()),
+          ]);
+        }
+        return TextFormField(
+          key: ValueKey('db_attr_${key}_${selectedSlug}'),
+          initialValue: (attributes[key] ?? '').toString(),
+          enabled: !publishing,
+          keyboardType: type == 'number' || type == 'year' ? TextInputType.number : TextInputType.text,
+          decoration: InputDecoration(labelText: label),
+          validator: required ? (value) => value == null || value.trim().isEmpty ? 'Required' : null : null,
+          onChanged: (value) { attributes[key] = value.trim(); scheduleDraftSave(); },
+        );
+      }).toList();
+    }
+
     await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
@@ -5711,6 +5804,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ],
         if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
+        ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
         Padding(
           padding: const EdgeInsets.only(top: 4),
