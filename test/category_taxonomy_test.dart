@@ -20,7 +20,7 @@ void main() {
         'Cars', 'Luxury cars', 'SUVs', 'Sedans', 'Pickup trucks',
         'Buses & microbuses', 'Trucks & trailers', 'Motorcycles & scooters',
         'Construction & heavy machinery', 'Vehicle parts & accessories',
-        'Buses & microbuses', 'Trucks & trailers', 'Sports cars', 'Classic cars', 'Electric vehicles',
+        'Sports cars', 'Classic cars', 'Electric vehicles',
       ]));
     });
 
