@@ -35,6 +35,7 @@ import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'seller_store_page.dart';
+import 'seller_shop_management_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
@@ -2828,6 +2829,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Restore the branded welcome and rotating promotions directly at the top of Home.
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(12,8,12,8),
+      child: Material(
+        color: const Color(0xFFE8F5E9),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())),
+          child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+            const CircleAvatar(radius:24,backgroundColor:Color(0xFF1EB53A),child:Icon(Icons.auto_awesome,color:Colors.white)),
+            const SizedBox(width:12),
+            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Need help? Your AI assistant is here',style:TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+              SizedBox(height:3),
+              Text('Create an ad, choose a title, understand prices or find the right product.',style:TextStyle(fontSize:12),maxLines:2),
+            ])),
+            const Icon(Icons.arrow_forward_ios,size:16),
+          ])),
+        ),
+      ),
+    )),
     SliverToBoxAdapter(child: MarketplaceLiveGridShowcase(
       items: _liveShowcaseProducts.map((p) => MarketplaceMediaItem(
         name: p.name,
@@ -4024,6 +4046,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
           ]);
           if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
+              icon:const Icon(Icons.storefront),label:const Text('My Shop • Manage store, shelves & departments')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
