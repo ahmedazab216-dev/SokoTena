@@ -1475,7 +1475,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() {
       cart
         ..clear()
-        ..addAll(rawCart == null ? <String, int>{} : Map<String, int>.from(jsonDecode(rawCart).map((key, value) => MapEntry(key.toString(), (value as num).toInt()))));
+        // Every used-item listing represents one physical item unless stock
+        // management is explicitly added. Clamp legacy saved carts to one.
+        ..addAll(rawCart == null ? <String, int>{} : Map<String, int>.from(jsonDecode(rawCart).map((key, value) => MapEntry(key.toString(), (value as num).toInt() > 0 ? 1 : 0)))..removeWhere((key, value) => value == 0));
       saved
         ..clear()
         ..addAll(rawSaved);
@@ -2214,7 +2216,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String money(int n) => formatMoney(n);
 
   void add(Product p) {
-    final nextQuantity = (cart[p.id] ?? 0) + 1;
+    if ((cart[p.id] ?? 0) >= 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Only one unit is available for each used-item listing.'))),
+      );
+      return;
+    }
+    const nextQuantity = 1;
     setState(() => cart[p.id] = nextQuantity);
     _saveShoppingState();
     final messenger = ScaffoldMessenger.of(context);
@@ -2245,8 +2253,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
   void changeQty(Product p,int delta) {
     setState(() {
-      final next=(cart[p.id]??0)+delta;
-      if(next<=0) { cart.remove(p.id); } else { cart[p.id]=next; }
+      final current = cart[p.id] ?? 0;
+      final next = current + delta;
+      if (next <= 0) {
+        cart.remove(p.id);
+      } else if (next == 1) {
+        cart[p.id] = 1;
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Only one unit is available for each used-item listing.'))),
+        );
+      }
     });
     _saveShoppingState();
   }
@@ -3744,30 +3761,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
     if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
-      FutureBuilder<String>(
-        future: _currentUserRole(),
-        builder: (context, snapshot) {
-          final role = snapshot.data ?? '';
-          if (!['seller', 'admin', 'owner'].contains(role)) {
-            return const SizedBox.shrink();
-          }
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _addProduct,
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1EB53A),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                ),
-                icon: const Icon(Icons.post_add_rounded),
-                label: Text(tr('Add listing')),
-              ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _addProduct,
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF1EB53A),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 15),
             ),
-          );
-        },
+            icon: const Icon(Icons.post_add_rounded),
+            label: Text(tr('Add listing')),
+          ),
+        ),
       ),
 
     Padding(
