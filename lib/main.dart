@@ -46,6 +46,9 @@ import 'condition_checklist.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
+import 'terms_acceptance_page.dart';
+import 'brand_motion_splash.dart';
+import 'my_listings_orders_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -357,8 +360,9 @@ class SokoLinkSplashGate extends StatefulWidget {
 class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  final AudioPlayer _coinPlayer = AudioPlayer();
+  final AudioPlayer _hoofPlayer = AudioPlayer();
   bool showHome = false;
+  bool showTerms = false;
   bool soundEnabled = true;
   bool _introChecked = false;
   bool _homeReady = false;
@@ -368,20 +372,29 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3400),
+      duration: const Duration(milliseconds: 4200),
     );
     _loadSoundPreference();
     _prepareIntro();
   }
 
   Future<void> _prepareIntro() async {
+    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    // Play the complete branded coin intro on every fresh app launch.
-    setState(() => _introChecked = true);
-    _controller.forward();
-    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 3400), () {
-      if (mounted) setState(() => showHome = true);
+    if (prefs.getBool('sokolink_terms_accepted_v1') != true) {
+      setState(() { showTerms = true; _introChecked = true; });
+      return;
+    }
+    _startBrandIntro();
+  }
+
+  void _startBrandIntro() {
+    if (!mounted) return;
+    setState(() { showTerms = false; _introChecked = true; showHome = false; });
+    _controller.repeat();
+    Future.delayed(const Duration(milliseconds: 2100), _playRhinoHoofSound);
+    Future.delayed(const Duration(milliseconds: 6200), () {
+      if (mounted) { _controller.stop(); setState(() => showHome = true); }
     });
   }
 
@@ -396,12 +409,12 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     });
   }
 
-  Future<void> _playCoinSound() async {
+  Future<void> _playRhinoHoofSound() async {
     if (!mounted || !soundEnabled) return;
     try {
-      await _coinPlayer.play(BytesSource(_buildCoinWave()));
+      await _hoofPlayer.play(BytesSource(_buildRhinoHoofWave()));
     } catch (error) {
-      debugPrint('SokoLink coin sound unavailable: $error');
+      debugPrint('SokoLink rhinoceros hoof sound unavailable: $error');
     }
   }
 
@@ -409,38 +422,30 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     setState(() => soundEnabled = !soundEnabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sokolink_coin_sound_enabled', soundEnabled);
-    if (!soundEnabled) await _coinPlayer.stop();
+    if (!soundEnabled) await _hoofPlayer.stop();
   }
 
-  Uint8List _buildCoinWave() {
-    // A tiny synthesized metallic strike and short rolling shimmer.
+  Uint8List _buildRhinoHoofWave() {
+    // Four soft, low-frequency hoof beats accompany the rhinoceros chase.
     const sampleRate = 8000;
-    const duration = 0.78;
+    const duration = 1.35;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
+    const hits = <double>[0, .36, .72, 1.08];
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
       var sample = 0.0;
-      const tones = <List<double>>[
-        [170, .72, 22], [440, .48, 14], [920, .62, 7],
-        [1710, .42, 5], [2750, .20, 8], [3850, .08, 10],
-      ];
-      for (final tone in tones) {
-        sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
-            math.exp(-tone[2] * t);
+      for (final hit in hits) {
+        final elapsed = t - hit;
+        if (elapsed >= 0) {
+          final body = math.exp(-42 * elapsed);
+          sample += .72 * math.sin(2 * math.pi * 88 * elapsed) * body;
+          sample += .24 * math.sin(2 * math.pi * 148 * elapsed) * math.exp(-58 * elapsed);
+          sample += .18 * math.sin(2 * math.pi * 520 * elapsed) * math.exp(-95 * elapsed);
+        }
       }
-      if (t > .12) {
-        sample += .13 *
-            math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
-            math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
-            math.exp(-4 * (t - .12)).toDouble();
-      }
-      for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
-        final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
-        sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
-      }
-      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
-      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
+      final fade = math.min(1.0, math.max(0.0, (duration - t) / .10)).toDouble();
+      pcm[i] = (sample * fade * 12500).round().clamp(-32768, 32767).toInt();
     }
 
     final bytes = ByteData(44 + count * 2);
@@ -471,12 +476,15 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   @override
   void dispose() {
     _controller.dispose();
-    _coinPlayer.dispose();
+    _hoofPlayer.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    if (showTerms) {
+      return TermsAcceptancePage(onAccepted: _startBrandIntro);
+    }
     if (showHome) {
       return Stack(
         fit: StackFit.expand,
@@ -529,12 +537,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) => CustomPaint(
-              painter: SokoCoinIntroPainter(_controller.value),
-            ),
-          ),
+          SokoLinkBrandLoop(controller: _controller),
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             right: 16,
@@ -547,39 +550,14 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          Center(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0).toDouble();
-                return Opacity(
-                  opacity: opacity,
-                  child: Transform.scale(
-                    scale: .88 + .12 * opacity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SokoLinkLogo(size: 154),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'SokoLink',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        const Text(
-                          'Your market. Your choice.',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 54,
+            child: Text(
+              'Your market. Your choice.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -1003,6 +981,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
+  final GlobalKey<ScaffoldState> _homeScaffoldKey = GlobalKey<ScaffoldState>();
   bool darkMode = false;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -1027,6 +1006,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool loadingMoreProducts = false;
   Future<String>? _roleFuture;
   bool _isSigningOut = false;
+  bool _showFullAccountOptions = false;
   bool _exitDialogOpen = false;
   int _unreadNotifications = 0;
   RealtimeChannel? _notificationChannel;
@@ -1072,6 +1052,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final existing = await client.from('user_terms_acceptances')
           .select('terms_version').eq('user_id', userId).maybeSingle();
       if (existing != null && existing['terms_version'] == version) return true;
+      final localPrefs = await SharedPreferences.getInstance();
+      if (localPrefs.getBool('sokolink_terms_accepted_v1') == true) {
+        await client.from('user_terms_acceptances').upsert({
+          'user_id': userId,
+          'terms_version': version,
+          'language_code': appLanguage,
+          'accepted': true,
+          'accepted_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'user_id');
+        return true;
+      }
     } catch (error) {
       debugPrint('SokoLink terms acceptance lookup failed: $error');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
@@ -2405,11 +2396,40 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Directionality(
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
+        key: _homeScaffoldKey,
+        drawer: Drawer(
+          child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
+            DrawerHeader(decoration: const BoxDecoration(color: Color(0xFF0B5D1E)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SokoLinkLogo(size: 68),
+              const SizedBox(height: 8),
+              const Text('SokoLink', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text(Supabase.instance.client.auth.currentUser?.email ?? 'My Account', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ])),
+            ListTile(leading: const Icon(Icons.inventory_2_outlined), title: const Text('My listings & orders'), onTap: () {
+              Navigator.pop(context);
+              if (Supabase.instance.client.auth.currentUser == null) { _emailSignIn(); return; }
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyListingsOrdersPage(languageCode: appLanguage)));
+            }),
+            ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text(tr('Orders')), onTap: () { Navigator.pop(context); setState(() => tab = 3); }),
+            ListTile(leading: const Icon(Icons.favorite_border), title: Text(tr('Saved')), onTap: () { Navigator.pop(context); setState(() => tab = 1); }),
+            ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: Text(tr('Cart')), onTap: () { Navigator.pop(context); setState(() => tab = 2); }),
+            if (role == 'seller') ListTile(leading: const Icon(Icons.storefront_outlined), title: const Text('My Shop'), onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerShopManagementPage(languageCode: appLanguage)));
+            }),
+            const Divider(),
+            ListTile(leading: const Icon(Icons.add_box_outlined), title: const Text('Post a listing'), onTap: () { Navigator.pop(context); _addProduct(); }),
+            ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('SokoLink AI Assistant'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())); }),
+            if (role == 'seller') ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: const Text('Seller account & protection'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAccountPage(languageCode: appLanguage))); }),
+            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('All account settings'), onTap: () { Navigator.pop(context); setState(() { tab = 4; _showFullAccountOptions = true; }); }),
+            ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); _signOut(); }),
+          ])),
+        ),
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
           SafeArea(child:staff ? _staffDashboard(role) :
-            tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
+            tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
         ]),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
@@ -2438,7 +2458,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(()=>tab=index); _saveShoppingState(); } },
+      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=false; }); _saveShoppingState(); if(index==4){ WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) _homeScaffoldKey.currentState?.openDrawer(); }); } } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
@@ -3997,6 +4017,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Widget _accountSummary() => SingleChildScrollView(
+    child: Column(children: [
+      _header(),
+      const SizedBox(height: 22),
+      const CircleAvatar(radius: 34, backgroundColor: Color(0xFFE0EFE4), child: Icon(Icons.person, color: green, size: 38)),
+      const SizedBox(height: 12),
+      Text(tr('My Account'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: ink)),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+        child: Text(Supabase.instance.client.auth.currentUser?.email ?? tr('Sign in to manage your listings, orders and account settings.'), textAlign: TextAlign.center)),
+      if (Supabase.instance.client.auth.currentUser == null)
+        Padding(padding: const EdgeInsets.all(12), child: FilledButton.icon(onPressed: _emailSignIn, icon: const Icon(Icons.email_outlined), label: Text(tr('Sign in with email'))))
+      else ...[
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5), child: SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyListingsOrdersPage(languageCode: appLanguage))),
+          icon: const Icon(Icons.inventory_2_outlined), label: const Text('My listings & incoming orders')))),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5), child: SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: _addProduct, icon: const Icon(Icons.add_box_outlined), label: Text(tr('Add listing'))))),
+      ],
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        child: Text(tr('Open the account menu to access your listings, orders, shop tools and settings.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54))),
+    ]),
+  );
+
   Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Colors.transparent,child:Column(children:[
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
@@ -4047,6 +4090,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
           ]);
           if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),
+              icon:const Icon(Icons.inventory_2_outlined),label:const Text('My listings & incoming orders')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
               onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
               icon:const Icon(Icons.storefront),label:const Text('My Shop • Manage store, shelves & departments')))),
@@ -5947,7 +5993,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
+            setDialog(()=>publishStatus='AI is checking your listing and photos...');
+            final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':row['id'].toString(),'language':appLanguage});
+            final moderationData=moderation.data is Map ? Map<String,dynamic>.from(moderation.data as Map) : <String,dynamic>{};
+            if(moderationData['approved']!=true){
+              final reason=(moderationData['reason']??moderationData['error']??'The listing is not approved yet.').toString();
+              throw StateError('AI moderation: $reason');
+            }
             final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));
           }else{

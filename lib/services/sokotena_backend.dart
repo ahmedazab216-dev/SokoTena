@@ -20,11 +20,48 @@ class SokoTenaBackend {
     await _client.storage.from('sokotena-products').upload(path, file);
     return _client.storage.from('sokotena-products').getPublicUrl(path);
   }
-  Future<String> addProduct({required String name, required String category, required String description, required int priceTzs, required String location, required String emoji, String? imageUrl}) async {
+  Future<String> addProduct({
+    required String name,
+    required String category,
+    required String description,
+    required int priceTzs,
+    required String location,
+    required String emoji,
+    required String imageUrl,
+    required String videoUrl,
+  }) async {
     final user = currentUser;
     if (user == null) throw StateError('Sign in before adding a product.');
-    final row = await _client.from('products').insert({'seller_id': user.id, 'name': name.trim(), 'category': category, 'description': description.trim(), 'price_tzs': priceTzs, 'location': location.trim(), 'emoji': emoji, 'image_url': imageUrl}).select('id').single();
-    return row['id'] as String;
+    if (imageUrl.trim().isEmpty || videoUrl.trim().isEmpty) {
+      throw ArgumentError('A listing photo and video are required.');
+    }
+    final row = await _client.from('products').insert({
+      'seller_id': user.id,
+      'name': name.trim(),
+      'category': category,
+      'description': description.trim(),
+      'price_tzs': priceTzs,
+      'price_amount': priceTzs,
+      'location': location.trim(),
+      'emoji': emoji,
+      'image_url': imageUrl,
+      'image_urls': [imageUrl],
+      'video_url': videoUrl,
+      'is_active': false,
+    }).select('id').single();
+    final productId = row['id'].toString();
+    final moderation = await _client.functions.invoke('sokolink-marketplace-ai', body: {
+      'mode': 'listing_moderate',
+      'product_id': productId,
+      'language': 'en',
+    });
+    final result = moderation.data is Map
+        ? Map<String, dynamic>.from(moderation.data as Map)
+        : <String, dynamic>{};
+    if (result['approved'] != true) {
+      throw StateError('The listing remains unpublished: ${result['reason'] ?? result['error'] ?? 'AI moderation did not approve it.'}');
+    }
+    return productId;
   }
   Future<String> placeOrder({required String customerName, required String customerPhone, required String deliveryAddress, required List<Map<String, dynamic>> items}) async {
     if (!isSignedIn) throw StateError('Sign in before placing an online order.');
