@@ -1529,7 +1529,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final prefs=await SharedPreferences.getInstance();
     final savedBackgroundStyle=prefs.getInt('sokotena_background_style')??0;
     if(!mounted)return;
-    setState(() { backgroundStyle=savedBackgroundStyle.clamp(0,3); darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
+    setState(() { backgroundStyle=savedBackgroundStyle.clamp(0,3).toInt(); darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
   }
   Future<void> _setDarkMode(bool value) async {
     setState(() => darkMode = value);
