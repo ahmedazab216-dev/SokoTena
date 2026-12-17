@@ -1829,7 +1829,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
         productQuery = productQuery.eq('category', _marketplaceAttributeFilterCategory);
         for (final entry in _marketplaceAttributeFilters.entries) {
-          productQuery = productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
+          productQuery = entry.key == 'condition'
+              ? productQuery.ilike('condition', '%${entry.value}%')
+              : productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
         }
       }
       final rows = await productQuery
@@ -2234,8 +2236,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final matchesMode = discoveryMode != 1 || p.isFeatured;
       final matchesAttributes = _marketplaceAttributeFilters.isEmpty ||
           (p.category == _marketplaceAttributeFilterCategory &&
-           _marketplaceAttributeFilters.entries.every((entry) =>
-             (p.attributes[entry.key] ?? '').toString().toLowerCase().contains(entry.value.toLowerCase())));
+           _marketplaceAttributeFilters.entries.every((entry) {
+             final stored = entry.key == 'condition'
+                 ? p.condition
+                 : (p.attributes[entry.key] ?? '').toString();
+             return stored.toLowerCase().contains(entry.value.toLowerCase());
+           }));
       return matchesMode && matchesAttributes && (category == 0 || p.category == cats[category]) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
@@ -2792,6 +2798,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'powertrain_type','label':'Powertrain type'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
+          {'key':'drivetrain','label':'Drivetrain (FWD / RWD / AWD / 4WD)'},
+          {'key':'registered','label':'Registered in Tanzania (true / false)'},
+          {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
           {'key':'property_type','label':'Property type'},
@@ -2803,6 +2812,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'facilities','label':'Facilities & amenities'},
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
+          {'key':'facilities','label':'Facilities (e.g. parking, Wi-Fi)'},
+          {'key':'condition','label':'Condition'},
           {'key':'land_size_m2','label':'Land size (m²)'},
           {'key':'land_use','label':'Land use'},
           {'key':'title_status','label':'Title / document status'},
