@@ -17,6 +17,17 @@ This is a required SokoLink Business workflow for the Tanzania-only marketplace.
 - A shelf display is a single image showing a full shelf/group of products, with seller-provided shelf title, optional caption, and price labels/notes. It is not falsely represented as independently searchable product inventory.
 - A shelf can be edited, replaced, reordered, hidden, or deleted by its owner.
 
+## Always-available AI companion and guided UX
+The assistant is a core app companion, not a hidden standalone tool:
+- Keep a clearly labelled, persistent **Ask AI** entry point across the app, with a prominent invitation on Home.
+- On listing creation, show contextual suggestions after the seller selects photos: “Create a title and description”, “Help me choose a price”, and “What details are missing?”.
+- In buyer journeys, offer simple contextual help for search wording, comparing visible listing details, contacting a seller, order status, cancellation and return steps.
+- Explain complex forms in plain language and guide one step at a time; do not make users understand taxonomy or technical terms before they can proceed.
+- Use the user's selected app language (English, Kiswahili, French or Arabic/RTL) for assistant prompts and responses.
+- Suggestions must use the current screen/product context when available. Ask for missing facts instead of inventing them.
+- The assistant may prepare text and drafts, but must not publish listings, change prices, place/cancel orders, or contact another user without explicit confirmation.
+- AI outages must not block ordinary manual search, listing, editing or order workflows. Display a calm retry message and preserve entered data.
+
 ## Shelf photo upload and optional AI assistance
 Immediately after uploading a shelf photo, show a clear choice:
 1. **Publish shelf photo as-is** (manual shelf display); or
@@ -39,6 +50,11 @@ For the AI path:
 - Support English, Kiswahili, French and Arabic, including RTL.
 
 ## Acceptance tests before Android release
+- A prominent Ask AI entry is visible across the app and the Home page explains what it can help with.
+- The AI welcome screen offers guided actions for creating ads, titles, pricing guidance, photo understanding, buyer search and order help.
+- After listing photos are selected, contextual AI actions appear without requiring the user to find a separate assistant page.
+- The assistant uses contextual information from the current task and never presents an unverified market price as fact.
+- Manual workflows remain available when AI is unavailable.
 - Seller can find My Shop from the app without a deep link.
 - New seller can create shop profile, add logo/banner and multiple gallery photos, save, reopen and edit.
 - Public buyer can open the storefront and view the shop identity, departments, shelf gallery and individual products.
