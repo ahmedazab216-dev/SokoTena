@@ -5576,8 +5576,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const alreadyHandled = <String>{
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
-        'material','dimensions','size','gender','energy_rating','part_type',
-        'compatible_make_model',
+        'ownership','floor','property_type','fuel_type','engine_cc','colour',
+        'additional_details',
       };
       return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
         final key = row['attribute_key'].toString();
