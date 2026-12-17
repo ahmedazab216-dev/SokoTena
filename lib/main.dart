@@ -46,6 +46,7 @@ import 'condition_checklist.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
+import 'terms_acceptance_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -359,6 +360,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   late final AnimationController _controller;
   final AudioPlayer _coinPlayer = AudioPlayer();
   bool showHome = false;
+  bool showTerms = false;
   bool soundEnabled = true;
   bool _introChecked = false;
   bool _homeReady = false;
@@ -368,19 +370,28 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3400),
+      duration: const Duration(milliseconds: 4200),
     );
     _loadSoundPreference();
     _prepareIntro();
   }
 
   Future<void> _prepareIntro() async {
+    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    // Play the complete branded coin intro on every fresh app launch.
-    setState(() => _introChecked = true);
-    _controller.forward();
-    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
-    Future.delayed(const Duration(milliseconds: 3400), () {
+    if (prefs.getBool('sokolink_terms_accepted_v1') != true) {
+      setState(() { showTerms = true; _introChecked = true; });
+      return;
+    }
+    _startBrandIntro();
+  }
+
+  void _startBrandIntro() {
+    if (!mounted) return;
+    setState(() { showTerms = false; _introChecked = true; showHome = false; });
+    _controller.repeat();
+    Future.delayed(const Duration(milliseconds: 2100), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 6200), () {
       if (mounted) setState(() => showHome = true);
     });
   }
@@ -477,6 +488,9 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
 
   @override
   Widget build(BuildContext context) {
+    if (showTerms) {
+      return TermsAcceptancePage(onAccepted: _startBrandIntro);
+    }
     if (showHome) {
       return Stack(
         fit: StackFit.expand,
@@ -529,12 +543,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) => CustomPaint(
-              painter: SokoCoinIntroPainter(_controller.value),
-            ),
-          ),
+          SokoLinkBrandLoop(controller: _controller),
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             right: 16,
@@ -547,39 +556,14 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          Center(
-            child: AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0).toDouble();
-                return Opacity(
-                  opacity: opacity,
-                  child: Transform.scale(
-                    scale: .88 + .12 * opacity,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const SokoLinkLogo(size: 154),
-                        const SizedBox(height: 12),
-                        const Text(
-                          'SokoLink',
-                          style: TextStyle(
-                            fontSize: 30,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                            color: Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        const Text(
-                          'Your market. Your choice.',
-                          style: TextStyle(color: Colors.white70, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 54,
+            child: Text(
+              'Your market. Your choice.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
         ],
