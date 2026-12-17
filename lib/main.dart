@@ -2678,7 +2678,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
           contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Colors.white,
           border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
-      SizedBox(width:31,height:36,child:VoiceSearchButton(languageCode:appLanguage,onText:(v)=>setState(()=>search=v))),
+      SizedBox(width:31,height:36,child:VoiceSearchButton(
+        languageCode:appLanguage,
+        onText:(v){
+          _searchController.value=TextEditingValue(
+            text:v,
+            selection:TextSelection.collapsed(offset:v.length),
+          );
+          setState(()=>search=v);
+        },
+      )),
       IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Understand this search with AI'),onPressed:_applySmartSearch,icon:const Icon(Icons.auto_awesome,color:green,size:17)),
       IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Search by photo'),onPressed:_applyVisualSearch,icon:const Icon(Icons.photo_camera_back_outlined,color:green,size:17)),
       IconButton(constraints:const BoxConstraints.tightFor(width:30,height:36),padding:EdgeInsets.zero,tooltip:tr('Save this search and get new listing alerts'),onPressed:_saveCurrentSearch,icon:const Icon(Icons.notifications_active_outlined,color:green,size:17)),
