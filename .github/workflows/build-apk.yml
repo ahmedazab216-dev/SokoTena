@@ -1,5 +1,5 @@
 name: Build SokoLink Android APK and AAB
-# Android release artifacts are produced only after an explicit manual dispatch.
+# Android release APK/AAB builds run on relevant main updates; manual dispatch supports private test builds.
 on:
   # Automatically build and publish when this workflow is updated on main.
   push:
