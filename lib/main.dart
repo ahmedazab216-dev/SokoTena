@@ -956,7 +956,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
-  final GlobalKey<ScaffoldState> _homeScaffoldKey = GlobalKey<ScaffoldState>();
   bool darkMode = false;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -2404,34 +2403,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
         key: _homeScaffoldKey,
-        drawer: Drawer(
-          child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
-            DrawerHeader(decoration: const BoxDecoration(color: Color(0xFF0B5D1E)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SokoLinkLogo(size: 68),
-              const SizedBox(height: 8),
-              const Text('SokoLink', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-              Text(Supabase.instance.client.auth.currentUser?.email ?? 'My Account', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ])),
-            ListTile(leading: const Icon(Icons.inventory_2_outlined), title: const Text('My listings & orders'), onTap: () {
-              Navigator.pop(context);
-              if (Supabase.instance.client.auth.currentUser == null) { _emailSignIn(); return; }
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyListingsOrdersPage(languageCode: appLanguage)));
-            }),
-            ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text(tr('Orders')), onTap: () { Navigator.pop(context); setState(() => tab = 3); }),
-            ListTile(leading: const Icon(Icons.favorite_border), title: Text(tr('Saved')), onTap: () { Navigator.pop(context); setState(() => tab = 1); }),
-            ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: Text(tr('Cart')), onTap: () { Navigator.pop(context); setState(() => tab = 2); }),
-            if (role == 'seller') ListTile(leading: const Icon(Icons.storefront_outlined), title: const Text('My Shop'), onTap: () {
-              Navigator.pop(context);
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerShopManagementPage(languageCode: appLanguage)));
-            }),
-            const Divider(),
-            ListTile(leading: const Icon(Icons.add_box_outlined), title: const Text('Post a listing'), onTap: () { Navigator.pop(context); _addProduct(); }),
-            ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('SokoLink AI Assistant'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())); }),
-            if (role == 'seller') ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: const Text('Seller account & protection'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAccountPage(languageCode: appLanguage))); }),
-            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('All account settings'), onTap: () { Navigator.pop(context); setState(() { tab = 4; _showFullAccountOptions = true; }); }),
-            ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); _signOut(); }),
-          ])),
-        ),
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
@@ -2465,7 +2436,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=false; }); _saveShoppingState(); if(index==4){ WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) _homeScaffoldKey.currentState?.openDrawer(); }); } } },
+      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=true; }); _saveShoppingState(); } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
@@ -4499,7 +4470,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         future:_currentUserRole(),
         builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
           ? Column(children:[
-              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
               const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
             ])
           : const SizedBox.shrink(),
