@@ -40,6 +40,15 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     final f=await picker.pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1800);if(f==null)return;
     try{final u=await upload(f,kind);setState(()=>kind=='logo'?logo=u:banner=u);}catch(e){note('Upload failed: $e');}
   }
+  Future<void> pickGallery()async{
+    final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);
+    if(files.isEmpty)return;
+    try{
+      final urls=<String>[];
+      for(final file in files.take(8-gallery.length)){urls.add(await upload(file,'gallery'));}
+      if(mounted)setState(()=>gallery.addAll(urls));
+    }catch(e){note('Could not upload shop photos: $e');}
+  }
   Future<void> saveProfile()async{
     if([name.text,category.text,city.text,area.text].any((v)=>v.trim().isEmpty)){note('Enter shop name, business type, city and area.');return;}
     setState(()=>busy=true);
@@ -122,6 +131,8 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     if(banner!=null)Image.network(banner!,height:120,fit:BoxFit.cover),
     OutlinedButton.icon(onPressed:()=>pickBrand('banner'),icon:const Icon(Icons.panorama),label:const Text('Shop signboard / banner')),
     Row(children:[if(logo!=null)CircleAvatar(backgroundImage:NetworkImage(logo!)),OutlinedButton.icon(onPressed:()=>pickBrand('logo'),icon:const Icon(Icons.store),label:const Text('Shop logo'))]),
+    OutlinedButton.icon(onPressed:pickGallery,icon:const Icon(Icons.photo_library_outlined),label:Text('Add shop photos (${gallery.length}/8)')),
+    if(gallery.isNotEmpty)SizedBox(height:84,child:ListView(scrollDirection:Axis.horizontal,children:gallery.asMap().entries.map((e)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[Image.network(e.value,width:84,height:84,fit:BoxFit.cover),Positioned(right:0,top:0,child:IconButton(onPressed:()=>setState(()=>gallery.removeAt(e.key)),icon:const Icon(Icons.cancel,color:Colors.white,size:18)))]))).toList())),
     TextField(controller:name,decoration:const InputDecoration(labelText:'Shop name')),
     TextField(controller:category,decoration:const InputDecoration(labelText:'Business category')),
     TextField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
