@@ -5519,14 +5519,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: MarketplaceCategoryTaxonomy.subcategories[category]!,
             setDialog: setDialog,
           ),
-        if ((MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[]).isNotEmpty)
+        if (category != 'Other')
           categorySuggestionField(
             keyName: 'brand',
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
             options: MarketplaceCategoryTaxonomy.brands[category]!,
             setDialog: setDialog,
           ),
-        if (['Vehicles','Motorcycles & Scooters','Car Parts & Accessories','Bicycles','Phones & Tablets','Computers & Accessories','TVs & Audio','Cameras & Photography','Home Appliances'].contains(category))
+        if (category != 'Other')
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
