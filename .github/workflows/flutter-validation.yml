@@ -1,7 +1,7 @@
 name: Flutter validation
 on:
   push:
-    branches: [release-readiness/order-lifecycle-seller-status]
+    branches: [release-readiness/order-lifecycle-seller-status, feature/live-four-tile-showcase-category-catalog]
   pull_request:
     branches: [main, tanzania-3d-marketplace-polish]
   workflow_dispatch:
