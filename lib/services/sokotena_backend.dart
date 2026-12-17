@@ -28,12 +28,12 @@ class SokoTenaBackend {
     required String location,
     required String emoji,
     required String imageUrl,
-    required String videoUrl,
+    String videoUrl = '',
   }) async {
     final user = currentUser;
     if (user == null) throw StateError('Sign in before adding a product.');
-    if (imageUrl.trim().isEmpty || videoUrl.trim().isEmpty) {
-      throw ArgumentError('A listing photo and video are required.');
+    if (imageUrl.trim().isEmpty) {
+      throw ArgumentError('At least one listing photo is required.');
     }
     final row = await _client.from('products').insert({
       'seller_id': user.id,
@@ -46,7 +46,7 @@ class SokoTenaBackend {
       'emoji': emoji,
       'image_url': imageUrl,
       'image_urls': [imageUrl],
-      'video_url': videoUrl,
+      'video_url': videoUrl.trim().isEmpty ? null : videoUrl.trim(),
       'is_active': false,
     }).select('id').single();
     final productId = row['id'].toString();
