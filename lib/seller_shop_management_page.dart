@@ -93,34 +93,46 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> reviewAndDraft(XFile original,List<int> bytes,List<Map<String,dynamic>> found)async{
-    final titles=found.map((p)=>TextEditingController(text:p['title']?.toString()??'Product')).toList();
-    final prices=found.map((_)=>TextEditingController()).toList();final selected=List<bool>.filled(found.length,true);
-    final accepted=await showDialog<List<int>>(context:context,barrierDismissible:false,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text('Review AI suggestions'),content:SizedBox(width:480,height:MediaQuery.of(c).size.height*.62,child:ListView(children:[
-      const Text('Check every item. AI does not guess prices. Enter the price yourself or leave it blank. Nothing is published automatically.'),
-      for(var i=0;i<found.length;i++)Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
-        CheckboxListTile(value:selected[i],onChanged:(v)=>refresh(()=>selected[i]=v??false),title:Text('Item ${i+1} • ${found[i]['confidence']??'low'} confidence')),
-        TextField(controller:titles[i],decoration:const InputDecoration(labelText:'Product title')),
-        TextField(controller:prices[i],keyboardType:TextInputType.number,decoration:InputDecoration(labelText:'Your price (TZS, optional)',helperText:found[i]['price_text']==null? 'No readable shelf price detected':'Visible tag text: ${found[i]['price_text']}')),
-      ]))),
-    ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,null),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,List.generate(found.length,(i)=>i).where((i)=>selected[i]).toList()),child:const Text('Create drafts'))])));
-    if(accepted==null||accepted.isEmpty)return;
     final decoded=img.decodeImage(bytes);if(decoded==null)throw Exception('Could not decode the shelf image.');
-    final sourcePath='$uid/shelf-source/${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await db.storage.from('sokotena-ai-drafts').uploadBinary(
-      sourcePath,img.encodeJpg(decoded,quality:90),
-      fileOptions:const FileOptions(contentType:'image/jpeg'),
-    );
-    var created=0;
-    for(final i in accepted){
-      final box=Map<String,dynamic>.from(found[i]['box'] as Map);
+    final crops=<List<int>>[];
+    for(final item in found){
+      final box=Map<String,dynamic>.from(item['box'] as Map);
       final x=(box['x'] as num).toDouble(),y=(box['y'] as num).toDouble(),w=(box['width'] as num).toDouble(),h=(box['height'] as num).toDouble();
       final left=(x*decoded.width).floor().clamp(0,decoded.width-1),top=(y*decoded.height).floor().clamp(0,decoded.height-1);
       final right=((x+w)*decoded.width).ceil().clamp(left+1,decoded.width),bottom=((y+h)*decoded.height).ceil().clamp(top+1,decoded.height);
-      final crop=img.encodeJpg(img.copyCrop(decoded,x:left,y:top,width:right-left,height:bottom-top),quality:88);
+      crops.add(img.encodeJpg(img.copyCrop(decoded,x:left,y:top,width:right-left,height:bottom-top),quality:88));
+    }
+    final titles=found.map((p)=>TextEditingController(text:p['title']?.toString()??'Product')).toList();
+    final prices=found.map((_)=>TextEditingController()).toList();final selected=List<bool>.filled(found.length,true);
+    final accepted=await showDialog<List<int>>(context:context,barrierDismissible:false,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(
+      title:const Text('Review AI suggestions'),
+      content:SizedBox(width:480,height:MediaQuery.of(c).size.height*.62,child:ListView(children:[
+        const Text('Check each crop. AI does not guess prices. Enter your own price or leave it blank. Nothing is published automatically.'),
+        for(var i=0;i<found.length;i++)Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
+          Image.memory(crops[i],height:105,fit:BoxFit.contain),
+          CheckboxListTile(value:selected[i],onChanged:(v)=>refresh(()=>selected[i]=v??false),title:Text('Item ${i+1} • ${found[i]['confidence']??'low'} confidence')),
+          TextField(controller:titles[i],decoration:const InputDecoration(labelText:'Product title')),
+          TextField(controller:prices[i],keyboardType:TextInputType.number,decoration:InputDecoration(labelText:'Your price (TZS, optional)',helperText:found[i]['price_text']==null?'No readable shelf price detected':'Visible tag text: ${found[i]['price_text']}')),
+        ]))),
+      ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(c,null),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,List.generate(found.length,(i)=>i).where((i)=>selected[i]).toList()),child:const Text('Create drafts'))],
+    )));
+    if(accepted==null||accepted.isEmpty){for(final c in [...titles,...prices]){c.dispose();}return;}
+    final sourcePath='$uid/shelf-source/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await db.storage.from('sokotena-ai-drafts').uploadBinary(sourcePath,img.encodeJpg(decoded,quality:90),fileOptions:const FileOptions(contentType:'image/jpeg'));
+    var created=0;
+    for(final i in accepted){
       final path='$uid/shelf-drafts/${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
-      await db.storage.from('sokotena-ai-drafts').uploadBinary(path,crop,fileOptions:const FileOptions(contentType:'image/jpeg'));
+      await db.storage.from('sokotena-ai-drafts').uploadBinary(path,crops[i],fileOptions:const FileOptions(contentType:'image/jpeg'));
       final price=int.tryParse(prices[i].text.replaceAll(',','').trim());
-      await db.from('seller_ai_listing_drafts').insert({'seller_id':uid,'input_language':widget.languageCode,'source_image_paths':[path,sourcePath],'product_category':(found[i]['category']??'Other').toString(),'suggested_title':titles[i].text.trim(),'suggested_description':'Draft extracted from a seller-reviewed shop shelf photo. Complete all details before publishing.','suggested_price_tzs':price,'missing_details':price==null?['price','condition','location']:['condition','location'],'seller_edits':{'source':'shop_shelf_ai','seller_confirmed_crop':true,'visible_price_text':found[i]['price_text']}});
+      await db.from('seller_ai_listing_drafts').insert({
+        'seller_id':uid,'input_language':widget.languageCode,'source_image_paths':[path,sourcePath],
+        'product_category':(found[i]['category']??'Other').toString(),
+        'suggested_title':titles[i].text.trim().isEmpty?'Product from shop shelf':titles[i].text.trim(),
+        'suggested_description':'Draft extracted from a seller-reviewed crop of a shop shelf photo. Complete all details before publishing.',
+        'suggested_price_tzs':price,'missing_details':price==null?['price','condition','location']:['condition','location'],
+        'seller_edits':{'source':'shop_shelf_ai','seller_confirmed_crop':true,'visible_price_text':found[i]['price_text']},
+      });
       created++;
     }
     await shelfDetails(original);note('$created drafts created. Complete and publish each one yourself.');
