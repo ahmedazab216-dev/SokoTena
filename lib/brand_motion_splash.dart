@@ -43,7 +43,7 @@ class SokoLinkBrandLoop extends StatelessWidget {
                           Positioned(
                             left: 72,
                             top: 0,
-                            child: SokoLinkLogo(size: logoSize),
+                            child: SvgPicture.asset('assets/branding/sokolink_logo.svg', width: logoSize, height: logoSize, fit: BoxFit.contain, semanticsLabel: 'SokoLink official logo'),
                           ),
                         ],
                       ),
