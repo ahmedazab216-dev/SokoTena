@@ -96,6 +96,11 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,null),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,List.generate(found.length,(i)=>i).where((i)=>selected[i]).toList()),child:const Text('Create drafts'))])));
     if(accepted==null||accepted.isEmpty)return;
     final decoded=img.decodeImage(bytes);if(decoded==null)throw Exception('Could not decode the shelf image.');
+    final sourcePath='$uid/shelf-source/${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await db.storage.from('sokotena-ai-drafts').uploadBinary(
+      sourcePath,img.encodeJpg(decoded,quality:90),
+      fileOptions:const FileOptions(contentType:'image/jpeg'),
+    );
     var created=0;
     for(final i in accepted){
       final box=Map<String,dynamic>.from(found[i]['box'] as Map);
@@ -106,7 +111,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
       final path='$uid/shelf-drafts/${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
       await db.storage.from('sokotena-ai-drafts').uploadBinary(path,crop,fileOptions:const FileOptions(contentType:'image/jpeg'));
       final price=int.tryParse(prices[i].text.replaceAll(',','').trim());
-      await db.from('seller_ai_listing_drafts').insert({'seller_id':uid,'input_language':widget.languageCode,'source_image_paths':[path],'product_category':(found[i]['category']??'Other').toString(),'suggested_title':titles[i].text.trim(),'suggested_description':'Draft extracted from a seller-reviewed shop shelf photo. Complete all details before publishing.','suggested_price_tzs':price,'missing_details':price==null?['price','condition','location']:['condition','location'],'seller_edits':{'source':'shop_shelf_ai','seller_confirmed_crop':true,'visible_price_text':found[i]['price_text']}});
+      await db.from('seller_ai_listing_drafts').insert({'seller_id':uid,'input_language':widget.languageCode,'source_image_paths':[path,sourcePath],'product_category':(found[i]['category']??'Other').toString(),'suggested_title':titles[i].text.trim(),'suggested_description':'Draft extracted from a seller-reviewed shop shelf photo. Complete all details before publishing.','suggested_price_tzs':price,'missing_details':price==null?['price','condition','location']:['condition','location'],'seller_edits':{'source':'shop_shelf_ai','seller_confirmed_crop':true,'visible_price_text':found[i]['price_text']}});
       created++;
     }
     await shelfDetails(original);note('$created drafts created. Complete and publish each one yourself.');
