@@ -34,6 +34,7 @@ import 'buyer_product_offer_page.dart';
 import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
+import 'seller_store_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
@@ -3050,6 +3051,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
             backgroundColor:Color(0xFF1EB53A),
           )),
+        if ((rating?['seller_id'] ?? '').toString().isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SellerStorePage(
+                  sellerId: rating!['seller_id'].toString(),
+                  languageCode: appLanguage,
+                  onOpenListing: (productId) => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SharedProductPage(productId: productId),
+                  )),
+                ),
+              )),
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(tr('Visit seller store')),
+            ),
+          ),
         if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
           Align(
             alignment: Alignment.centerLeft,
