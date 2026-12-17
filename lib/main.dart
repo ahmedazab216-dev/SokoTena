@@ -5281,6 +5281,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
     String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    final attributes = restoreDraft && draft?['attributes'] is Map
+        ? Map<String, dynamic>.from(draft!['attributes'] as Map)
+        : <String, dynamic>{};
     final conditionChecks = <String>{
       if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
     };
@@ -5309,6 +5312,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
         'name': name.text, 'price': price.text, 'description': description.text,
         'location': location, 'category': category, 'condition': condition,
+        'attributes': attributes,
         'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
         'savedAt': DateTime.now().toIso8601String(),
       }));
@@ -5397,6 +5401,73 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         handlingClose = false;
       }
     }
+    Widget categorySuggestionField({
+      required String keyName,
+      required String label,
+      required List<String> options,
+      required StateSetter setDialog,
+    }) => Autocomplete<String>(
+      initialValue: TextEditingValue(text: (attributes[keyName] ?? '').toString()),
+      optionsBuilder: (value) {
+        final query = value.text.trim().toLowerCase();
+        if (query.isEmpty) return options.take(10);
+        return options.where((option) => option.toLowerCase().contains(query)).take(12);
+      },
+      onSelected: (value) {
+        setDialog(() => attributes[keyName] = value);
+        scheduleDraftSave();
+      },
+      fieldViewBuilder: (context, controller, focusNode, onEditingComplete) => TextFormField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: !publishing,
+        textCapitalization: TextCapitalization.words,
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: MarketplaceCategoryTaxonomy.label('Choose a suggestion or type your own', appLanguage),
+          prefixIcon: const Icon(Icons.search_rounded),
+        ),
+        onChanged: (value) {
+          attributes[keyName] = value.trim();
+          if (keyName == 'brand') {
+            attributes.remove('model');
+          }
+          scheduleDraftSave();
+        },
+        onEditingComplete: onEditingComplete,
+      ),
+    );
+
+    Widget categoryChoiceField({
+      required String keyName,
+      required String label,
+      required List<String> options,
+      required StateSetter setDialog,
+    }) {
+      final current = (attributes[keyName] ?? '').toString();
+      return DropdownButtonFormField<String>(
+        key: ValueKey('${keyName}_${category}_${options.length}'),
+        value: options.contains(current) ? current : null,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+        onChanged: publishing ? null : (value) {
+          setDialog(() => attributes[keyName] = value ?? '');
+          scheduleDraftSave();
+        },
+      );
+    }
+
+    Widget categoryTextField(String keyName, String label, StateSetter setDialog, {TextInputType keyboard = TextInputType.text}) =>
+      TextFormField(
+        key: ValueKey('${keyName}_${attributes[keyName] ?? ''}'),
+        initialValue: (attributes[keyName] ?? '').toString(),
+        enabled: !publishing,
+        keyboardType: keyboard,
+        decoration: InputDecoration(labelText: label),
+        onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
+      );
+
     await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
@@ -5428,7 +5499,80 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>location=v??'Dar es Salaam');scheduleDraftSave();}),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
-        DropdownButtonFormField<String>(value:category,decoration:InputDecoration(labelText:'Category'),isExpanded:true,items:cats.where((v)=>v!='All').map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>category=v??'Other');scheduleDraftSave();}),
+        DropdownButtonFormField<String>(
+          value: category,
+          decoration: InputDecoration(labelText: tr('Category')),
+          isExpanded: true,
+          items: cats.where((v) => v != 'All').map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+          onChanged: publishing ? null : (v) {
+            setDialog(() {
+              category = v ?? 'Other';
+              attributes.clear();
+            });
+            scheduleDraftSave();
+          },
+        ),
+        if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
+          categoryChoiceField(
+            keyName: 'subcategory',
+            label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
+            options: MarketplaceCategoryTaxonomy.subcategories[category]!,
+            setDialog: setDialog,
+          ),
+        if ((MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[]).isNotEmpty)
+          categorySuggestionField(
+            keyName: 'brand',
+            label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
+            options: MarketplaceCategoryTaxonomy.brands[category]!,
+            setDialog: setDialog,
+          ),
+        if (['Vehicles','Motorcycles & Scooters','Car Parts & Accessories','Bicycles','Phones & Tablets','Computers & Accessories','TVs & Audio','Cameras & Photography','Home Appliances'].contains(category))
+          categorySuggestionField(
+            keyName: 'model',
+            label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
+            options: MarketplaceCategoryTaxonomy.suggestionsFor(category, (attributes['brand'] ?? '').toString()),
+            setDialog: setDialog,
+          ),
+        if (category == 'Vehicles' || category == 'Motorcycles & Scooters') ...[
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'body_type',
+              label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
+              options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
+              setDialog: setDialog,
+            ),
+          categorySuggestionField(
+            keyName: 'year',
+            label: MarketplaceCategoryTaxonomy.label('Year', appLanguage),
+            options: List<String>.generate(47, (i) => (2026 - i).toString()),
+            setDialog: setDialog,
+          ),
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'transmission',
+              label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
+              options: ['Automatic','Manual','CVT','Semi-automatic'],
+              setDialog: setDialog,
+            ),
+          categoryChoiceField(
+            keyName: 'fuel_type',
+            label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
+            options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
+        ],
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters')
+          categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
+        categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            MarketplaceCategoryTaxonomy.label('Seller-supplied details; not independently verified.', appLanguage),
+            style: const TextStyle(fontSize: 10, color: Colors.black54),
+          ),
+        ),
         const SizedBox(height:10),
         Text(tr('Condition checks (seller reported)'),style:const TextStyle(fontWeight:FontWeight.w800,fontSize:13)),
         const SizedBox(height:4),
@@ -5483,13 +5627,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'emoji':'🛍️','is_active':true}).select().single();
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition);
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory']], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
             final paths=await Future.wait(photos.map(_persistPickedImage));
-            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition);
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
