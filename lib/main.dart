@@ -5825,6 +5825,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
 
+    Widget categoryBooleanField(String keyName, String label, StateSetter setDialog) {
+      final raw = attributes[keyName];
+      final current = raw is bool ? raw : null;
+      return DropdownButtonFormField<bool>(
+        key: ValueKey('${keyName}_${current ?? 'unset'}'),
+        value: current,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          DropdownMenuItem<bool>(value: true, child: Text(tr('Yes'))),
+          DropdownMenuItem<bool>(value: false, child: Text(tr('No'))),
+        ],
+        onChanged: publishing ? null : (value) {
+          setDialog(() {
+            if (value == null) {
+              attributes.remove(keyName);
+            } else {
+              attributes[keyName] = value;
+            }
+          });
+          scheduleDraftSave();
+        },
+      );
+    }
+
     Widget categoryTextField(String keyName, String label, StateSetter setDialog, {TextInputType keyboard = TextInputType.text}) =>
       TextFormField(
         key: ValueKey('${keyName}_${attributes[keyName] ?? ''}'),
@@ -5852,7 +5877,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const alreadyHandled = <String>{
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
-        'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour',
+        'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour','drivetrain','registered',
         'additional_details',
       };
       return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
@@ -6058,6 +6083,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
+          categoryChoiceField(
+            keyName: 'body_type',
+            label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
+            options: ['Sedan','Hatchback','SUV','Wagon','Pickup','Van','Minibus','Bus','Truck','Coupe','Convertible'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'drivetrain',
+            label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
+            options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
+            setDialog: setDialog,
+          ),
+          categoryBooleanField('registered', MarketplaceCategoryTaxonomy.label('Registered in Tanzania', appLanguage), setDialog),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryChoiceField(
