@@ -1,6 +1,16 @@
 name: Build SokoLink Android APK and AAB
 # Android release APK/AAB builds run on relevant main updates; manual dispatch supports private test builds.
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apk.yml"
+      - "lib/**"
+      - "test/**"
+      - "assets/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
+      - "pubspec.yaml"
   # Automatically build and publish when this workflow is updated on main.
   push:
     branches: [main]
