@@ -48,7 +48,9 @@ create policy "Public can view active shop departments"
 drop policy if exists "Sellers manage own shop departments" on public.seller_shop_departments;
 create policy "Sellers manage own shop departments"
   on public.seller_shop_departments for all to authenticated
-  using (auth.uid() = seller_id)
+  using (auth.uid() = seller_id and exists (
+    select 1 from public.profiles p where p.id = auth.uid() and p.role = 'seller'
+  ))
   with check (auth.uid() = seller_id and exists (
     select 1 from public.profiles p where p.id = auth.uid() and p.role = 'seller'
   ));
@@ -63,7 +65,9 @@ create policy "Public can view active shelves in public shops"
 drop policy if exists "Sellers manage own shop shelves" on public.seller_shop_shelves;
 create policy "Sellers manage own shop shelves"
   on public.seller_shop_shelves for all to authenticated
-  using (auth.uid() = seller_id)
+  using (auth.uid() = seller_id and exists (
+    select 1 from public.profiles p where p.id = auth.uid() and p.role = 'seller'
+  ))
   with check (auth.uid() = seller_id and exists (
     select 1 from public.profiles p where p.id = auth.uid() and p.role = 'seller'
   ) and (
