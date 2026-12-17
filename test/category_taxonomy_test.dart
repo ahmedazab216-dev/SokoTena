@@ -11,7 +11,14 @@ void main() {
 
     test('provides a separate Real Estate category with selectable subcategories', () {
       expect(MarketplaceCategoryTaxonomy.subcategories['Real Estate'], containsAll([
-        'Apartments', 'Houses', 'Land', 'Shops', 'Offices',
+        'Houses for sale', 'Houses for rent', 'Apartments for sale',
+        'Land & plots for sale', 'Commercial property for rent',
+        'Short stays & holiday rentals',
+      ]));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Vehicles'], containsAll([
+        'Cars', 'Luxury cars', 'SUVs', 'Sedans', 'Pickup trucks',
+        'Buses & microbuses', 'Trucks & trailers', 'Motorcycles & scooters',
+        'Construction & heavy machinery', 'Vehicle parts & accessories',
       ]));
     });
 
