@@ -5,6 +5,7 @@ void main() {
   group('MarketplaceCategoryTaxonomy', () {
     test('uses database-compatible keys for vehicle manufacturer and fuel', () {
       expect(MarketplaceCategoryTaxonomy.brandAttributeKeyFor('Vehicles'), 'make');
+      expect(MarketplaceCategoryTaxonomy.brandAttributeKeyFor('Motorcycles & Scooters'), 'make');
       expect(MarketplaceCategoryTaxonomy.brandAttributeKeyFor('Phones & tablets'), 'brand');
       expect(MarketplaceCategoryTaxonomy.vehicleFuelAttributeKey, 'fuel');
     });
