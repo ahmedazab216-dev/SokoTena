@@ -2766,8 +2766,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose Vehicles or Real Estate first.')));
       return;
     }
-    final selectedCategory = cats[category];
-    final isVehicle = selectedCategory == 'Vehicles' || selectedCategory == 'Motorcycles & Scooters';
+    // These browse chips are aliases for the canonical root categories stored on listings.
+    final selectedCategory = switch (cats[category]) {
+      'Real Estate' => 'Property',
+      'Motorcycles & Scooters' => 'Vehicles',
+      final value => value,
+    };
+    final isVehicle = selectedCategory == 'Vehicles';
     final isProperty = selectedCategory == 'Real Estate' || selectedCategory == 'Property';
     if (!isVehicle && !isProperty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('These filters are available for Vehicles and Real Estate categories.')));
