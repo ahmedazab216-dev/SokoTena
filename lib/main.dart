@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:app_links/app_links.dart';
 import 'money_formatter.dart';
 import 'marketplace_motion.dart';
+import 'category_taxonomy.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -803,13 +804,14 @@ class _ProductVideoPlayerState extends State<ProductVideoPlayer> {
 class Product {
   final String id, name, category, emoji, price, location, description;
   final String? imagePath, imageUrl, videoUrl, condition;
-  final List<String> imagePaths, imageUrls;
+  final List<String> imagePaths, imageUrls, categoryPath;
+  final Map<String, dynamic> attributes;
   final bool isFeatured;
   final int views;
   final DateTime? createdAt;
-  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath,this.imageUrl,this.videoUrl,this.condition,this.imagePaths=const [],this.imageUrls=const [],this.isFeatured=false,this.views=0,this.createdAt});
-  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl,'videoUrl':videoUrl,'condition':condition,'imagePaths':imagePaths,'imageUrls':imageUrls,'isFeatured':isFeatured,'views':views,'createdAt':createdAt?.toIso8601String()};
-  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl'],videoUrl:j['videoUrl'],condition:j['condition'],imagePaths:List<String>.from(j['imagePaths'] ?? (j['imagePath']==null?[]:[j['imagePath']])),imageUrls:List<String>.from(j['imageUrls'] ?? (j['imageUrl']==null?[]:[j['imageUrl']])),isFeatured:j['isFeatured']==true,views:(j['views'] as num?)?.toInt()??0,createdAt:DateTime.tryParse((j['createdAt']??'').toString()));
+  const Product(this.id, this.name, this.category, this.emoji, this.price, this.location, this.description, {this.imagePath,this.imageUrl,this.videoUrl,this.condition,this.imagePaths=const [],this.imageUrls=const [],this.categoryPath=const [],this.attributes=const {},this.isFeatured=false,this.views=0,this.createdAt});
+  Map<String,dynamic> toJson() => {'id':id,'name':name,'category':category,'emoji':emoji,'price':price,'location':location,'description':description,'imagePath':imagePath,'imageUrl':imageUrl,'videoUrl':videoUrl,'condition':condition,'imagePaths':imagePaths,'imageUrls':imageUrls,'categoryPath':categoryPath,'attributes':attributes,'isFeatured':isFeatured,'views':views,'createdAt':createdAt?.toIso8601String()};
+  factory Product.fromJson(Map<String,dynamic> j) => Product(j['id'],j['name'],j['category'],j['emoji'],j['price'],j['location'],j['description'],imagePath:j['imagePath'],imageUrl:j['imageUrl'],videoUrl:j['videoUrl'],condition:j['condition'],imagePaths:List<String>.from(j['imagePaths'] ?? (j['imagePath']==null?[]:[j['imagePath']])),imageUrls:List<String>.from(j['imageUrls'] ?? (j['imageUrl']==null?[]:[j['imageUrl']])),categoryPath:List<String>.from(j['categoryPath'] ?? const []),attributes:Map<String,dynamic>.from(j['attributes'] ?? const {}),isFeatured:j['isFeatured']==true,views:(j['views'] as num?)?.toInt()??0,createdAt:DateTime.tryParse((j['createdAt']??'').toString()));
 }
 
 const products = [
@@ -1812,7 +1814,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final start = loadMore ? productsOffset : 0;
       final rows = await Supabase.instance.client
           .from('marketplace_products')
-          .select('id,name,category,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
+          .select('id,name,category,category_path,attributes,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
           .eq('country_code', 'TZ')
           .eq('price_currency', 'TZS')
@@ -1843,6 +1845,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         return Product(
           row['id'].toString(), row['name'] ?? '', row['category'] ?? 'Other', row['emoji'] ?? '🛍️',
           (row['price_amount'] ?? 0).toString(), row['location'] ?? '', row['description'] ?? '',
+          categoryPath: List<String>.from(row['category_path'] ?? const []),
+          attributes: Map<String, dynamic>.from(row['attributes'] ?? const {}),
           imageUrl: row['image_url'] as String?,
           imageUrls: List<String>.from(row['image_urls'] ?? (row['image_url']==null?[]:[row['image_url']])),
           videoUrl: row['video_url'] as String?, condition: row['condition'] as String?,
@@ -2199,12 +2203,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return values.toList()..sort();
   }
 
+  List<Product> get _liveShowcaseProducts => supabaseReady
+      ? shown.where((p) => !p.id.startsWith('user-') && !p.id.startsWith('p') &&
+          (p.imageUrls.isNotEmpty || p.imagePaths.isNotEmpty || p.imageUrl != null || p.imagePath != null))
+          .take(12).toList()
+      : <Product>[];
+
   List<Product> get shown {
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
       .toList();
     final items = myProducts.where((p) {
-      final searchable = '${p.name} ${p.description} ${p.category} ${p.location} ${p.condition ?? ''}'.toLowerCase();
+      final searchable = '${p.name} ${p.description} ${p.category} ${p.categoryPath.join(' ')} ${p.attributes} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       final matchesMode = discoveryMode != 1 || p.isFeatured;
       return matchesMode && (category == 0 || p.category == cats[category]) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
@@ -2760,6 +2770,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Restore the branded welcome and rotating promotions directly at the top of Home.
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    SliverToBoxAdapter(child: MarketplaceLiveGridShowcase(
+      items: _liveShowcaseProducts.map((p) => MarketplaceMediaItem(
+        name: p.name,
+        price: '$currencyCode ${money(priceOf(p))}',
+        imagePaths: p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? const [] : [p.imagePath!]),
+        imageUrls: p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? const [] : [p.imageUrl!]),
+        videoUrl: p.videoUrl,
+      )).toList(),
+      onTap: (index) { final items = _liveShowcaseProducts; if (index < items.length) _details(items[index]); },
+    )),
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(12,2,12,4), child: Row(children: [
       Expanded(child: SizedBox(height:40,child:TextField(controller:_searchController,onChanged:(v)=>setState(()=>search=v),
         style:const TextStyle(fontSize:12),
@@ -3155,6 +3175,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height:8),
       Text('${tr('Category:')} ${p.category}'),
       Text('${tr('Condition:')} ${p.condition == null ? tr('Not specified') : p.condition}'),
+      if (p.categoryPath.isNotEmpty) Text('${tr('Category path:')} ${p.categoryPath.join('  ›  ')}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      if (p.attributes.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ...p.attributes.entries.where((e) => e.value != null && e.value.toString().trim().isNotEmpty).map((e) => Padding(
+          padding: const EdgeInsets.only(bottom: 3),
+          child: Text('${e.key.replaceAll('_', ' ')}: ${e.value}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        )),
+      ],
       Row(children:[const Icon(Icons.visibility_outlined,size:16,color:Colors.black54),const SizedBox(width:5),Text('${p.views} ${tr('views in the last 7 days')}',style:const TextStyle(fontSize:12,color:Colors.black54,fontWeight:FontWeight.w600))]),
       const SizedBox(height:12),
       Text(p.description.isEmpty ? 'No additional description provided by the seller.' : p.description),
