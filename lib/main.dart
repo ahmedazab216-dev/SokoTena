@@ -1827,7 +1827,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .eq('country_code', 'TZ')
           .eq('price_currency', 'TZS');
       if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
-        productQuery = productQuery.eq('category', _marketplaceAttributeFilterCategory);
+        final categories = _marketplaceAttributeFilterCategory == 'Property'
+            ? ['Property','Real Estate']
+            : _marketplaceAttributeFilterCategory == 'Vehicles'
+                ? ['Vehicles','Motorcycles & Scooters']
+                : [_marketplaceAttributeFilterCategory];
+        productQuery = productQuery.inFilter('category', categories);
         for (final entry in _marketplaceAttributeFilters.entries) {
           productQuery = entry.key == 'condition'
               ? productQuery.ilike('condition', '%${entry.value}%')
@@ -2240,15 +2245,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final items = myProducts.where((p) {
       final searchable = '${p.name} ${p.description} ${p.category} ${p.categoryPath.join(' ')} ${p.attributes} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       final matchesMode = discoveryMode != 1 || p.isFeatured;
+      final matchesAttributeCategory = p.category == _marketplaceAttributeFilterCategory ||
+          (_marketplaceAttributeFilterCategory == 'Property' && p.category == 'Real Estate') ||
+          (_marketplaceAttributeFilterCategory == 'Vehicles' && p.category == 'Motorcycles & Scooters');
       final matchesAttributes = _marketplaceAttributeFilters.isEmpty ||
-          (p.category == _marketplaceAttributeFilterCategory &&
+          (matchesAttributeCategory &&
            _marketplaceAttributeFilters.entries.every((entry) {
              final stored = entry.key == 'condition'
                  ? (p.condition ?? '')
                  : (p.attributes[entry.key] ?? '').toString();
              return stored.toLowerCase().contains(entry.value.toLowerCase());
            }));
-      return matchesMode && matchesAttributes && (category == 0 || p.category == canonicalBrowseCategory) &&
+      final matchesBrowseCategory = p.category == canonicalBrowseCategory ||
+          (selectedBrowseCategory == 'Real Estate' && p.category == 'Real Estate') ||
+          (selectedBrowseCategory == 'Motorcycles & Scooters' && p.category == 'Motorcycles & Scooters');
+      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
