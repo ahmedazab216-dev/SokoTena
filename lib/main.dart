@@ -2800,6 +2800,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'engine_cc','label':'Engine capacity (cc)'},
           {'key':'drivetrain','label':'Drivetrain (FWD / RWD / AWD / 4WD)'},
           {'key':'registered','label':'Registered in Tanzania (true / false)'},
+          {'key':'powertrain_type','label':'Powertrain type'},
+          {'key':'colour','label':'Colour'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
@@ -5850,7 +5852,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const alreadyHandled = <String>{
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
-        'ownership','floor','property_type','fuel_type','engine_cc','colour',
+        'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour',
         'additional_details',
       };
       return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
@@ -6058,6 +6060,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryChoiceField(
+            keyName: 'powertrain_type',
+            label: MarketplaceCategoryTaxonomy.label('Powertrain type', appLanguage),
+            options: ['ICE','Hybrid','Plug-in hybrid','Battery electric'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ],
         if (category == 'Real Estate' || category == 'Property') ...[
           categoryChoiceField(
