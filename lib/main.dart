@@ -2238,7 +2238,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           (p.category == _marketplaceAttributeFilterCategory &&
            _marketplaceAttributeFilters.entries.every((entry) {
              final stored = entry.key == 'condition'
-                 ? p.condition
+                 ? (p.condition ?? '')
                  : (p.attributes[entry.key] ?? '').toString();
              return stored.toLowerCase().contains(entry.value.toLowerCase());
            }));
