@@ -1471,13 +1471,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final rawCart = prefs.getString('sokolink_cart_v1');
     final rawSaved = prefs.getStringList('sokolink_saved_v1') ?? <String>[];
     final rawTab = prefs.getInt('sokolink_last_tab_v1') ?? 0;
+    final restoredCart = rawCart == null
+        ? <String, int>{}
+        : Map<String, int>.fromEntries(
+            (jsonDecode(rawCart) as Map).entries
+                .where((entry) => (entry.value as num).toInt() > 0)
+                .map((entry) => MapEntry(entry.key.toString(), 1)),
+          );
     if (!mounted) return;
     setState(() {
       cart
         ..clear()
         // Every used-item listing represents one physical item unless stock
         // management is explicitly added. Clamp legacy saved carts to one.
-        ..addAll(rawCart == null ? <String, int>{} : Map<String, int>.from(jsonDecode(rawCart).map((key, value) => MapEntry(key.toString(), (value as num).toInt() > 0 ? 1 : 0)))..removeWhere((key, value) => value == 0));
+        ..addAll(restoredCart);
       saved
         ..clear()
         ..addAll(rawSaved);
