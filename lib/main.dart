@@ -969,6 +969,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String sortMode = 'recommended';
   Map<String, String> _marketplaceAttributeFilters = <String, String>{};
   String _marketplaceAttributeFilterCategory = '';
+  String _browseSubcategory = '';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -2232,7 +2233,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final matchesBrowseCategory = p.category == canonicalBrowseCategory ||
           (selectedBrowseCategory == 'Real Estate' && p.category == 'Real Estate') ||
           (selectedBrowseCategory == 'Motorcycles & Scooters' && p.category == 'Motorcycles & Scooters');
-      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) &&
+      final storedSubcategories = <String>{
+        ...p.categoryPath.map(MarketplaceCategoryTaxonomy.slugFor),
+        if ((p.attributes['subcategory'] ?? '').toString().trim().isNotEmpty)
+          MarketplaceCategoryTaxonomy.slugFor(p.attributes['subcategory'].toString()),
+      };
+      final matchesBrowseSubcategory = _browseSubcategory.isEmpty || storedSubcategories.contains(_browseSubcategory);
+      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) && matchesBrowseSubcategory &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
@@ -2759,10 +2766,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'powertrain_type','label':'Powertrain type'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
-          {'key':'drivetrain','label':'Drivetrain'},
-          {'key':'registered','label':'Registered in Tanzania'},
-          {'key':'powertrain_type','label':'Powertrain type'},
-          {'key':'colour','label':'Colour'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
@@ -2772,7 +2775,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'bathrooms','label':'Bathrooms'},
           {'key':'area_m2','label':'Area (m²)'},
           {'key':'furnished','label':'Furnished'},
-          {'key':'facilities','label':'Facilities & amenities'},
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
           {'key':'facilities','label':'Facilities & amenities'},
@@ -3073,6 +3075,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final shouldReload = _marketplaceAttributeFilters.isNotEmpty && selected != _marketplaceAttributeFilterCategory;
               setState(() {
                 category=i;
+                _browseSubcategory='';
                 if (shouldReload) {
                   _marketplaceAttributeFilters.clear();
                   _marketplaceAttributeFilterCategory='';
@@ -3080,6 +3083,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               });
               if (shouldReload) _loadOnlineProducts();
             },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    if (category > 0 && (MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[]).isNotEmpty)
+      SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
+        scrollDirection:Axis.horizontal,
+        padding:const EdgeInsets.fromLTRB(12,0,12,2),
+        children:(MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[]).map((value) {
+          final key=MarketplaceCategoryTaxonomy.slugFor(value);
+          final selected=_browseSubcategory==key;
+          return Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            visualDensity:VisualDensity.compact,
+            label:Text(value,style:TextStyle(fontSize:10,color:selected?Colors.white:ink)),
+            selected:selected,
+            onSelected:(_){setState(()=>_browseSubcategory=selected?'':key);},
+            selectedColor:green,
+            backgroundColor:Theme.of(context).colorScheme.surface,
+            side:BorderSide.none,
+            padding:const EdgeInsets.symmetric(horizontal:5),
+          ));
+        }).toList(),
+      ))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
@@ -5772,7 +5795,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         onChanged: (value) {
           attributes[keyName] = value.trim();
-          if (keyName == 'brand') {
+          if (keyName == MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)) {
             attributes.remove('model');
           }
           scheduleDraftSave();
