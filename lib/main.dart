@@ -47,7 +47,6 @@ import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
 import 'terms_acceptance_page.dart';
-import 'brand_motion_splash.dart';
 import 'my_listings_orders_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
@@ -360,7 +359,7 @@ class SokoLinkSplashGate extends StatefulWidget {
 class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
-  final AudioPlayer _hoofPlayer = AudioPlayer();
+  final AudioPlayer _coinPlayer = AudioPlayer();
   bool showHome = false;
   bool showTerms = false;
   bool soundEnabled = true;
@@ -372,7 +371,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 4200),
+      duration: const Duration(milliseconds: 3400),
     );
     _loadSoundPreference();
     _prepareIntro();
@@ -385,16 +384,16 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
       setState(() { showTerms = true; _introChecked = true; });
       return;
     }
-    _startBrandIntro();
+    _startCoinIntro();
   }
 
-  void _startBrandIntro() {
+  void _startCoinIntro() {
     if (!mounted) return;
     setState(() { showTerms = false; _introChecked = true; showHome = false; });
-    _controller.repeat();
-    Future.delayed(const Duration(milliseconds: 2100), _playRhinoHoofSound);
-    Future.delayed(const Duration(milliseconds: 6200), () {
-      if (mounted) { _controller.stop(); setState(() => showHome = true); }
+    _controller.forward(from: 0);
+    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 3400), () {
+      if (mounted) setState(() => showHome = true);
     });
   }
 
@@ -409,12 +408,12 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     });
   }
 
-  Future<void> _playRhinoHoofSound() async {
+  Future<void> _playCoinSound() async {
     if (!mounted || !soundEnabled) return;
     try {
-      await _hoofPlayer.play(BytesSource(_buildRhinoHoofWave()));
+      await _coinPlayer.play(BytesSource(_buildCoinWave()));
     } catch (error) {
-      debugPrint('SokoLink rhinoceros hoof sound unavailable: $error');
+      debugPrint('SokoLink coin sound unavailable: $error');
     }
   }
 
@@ -422,30 +421,38 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     setState(() => soundEnabled = !soundEnabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('sokolink_coin_sound_enabled', soundEnabled);
-    if (!soundEnabled) await _hoofPlayer.stop();
+    if (!soundEnabled) await _coinPlayer.stop();
   }
 
-  Uint8List _buildRhinoHoofWave() {
-    // Four soft, low-frequency hoof beats accompany the rhinoceros chase.
+  Uint8List _buildCoinWave() {
+    // A tiny synthesized metallic strike and short rolling shimmer.
     const sampleRate = 8000;
-    const duration = 1.35;
+    const duration = 0.78;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
-    const hits = <double>[0, .36, .72, 1.08];
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
       var sample = 0.0;
-      for (final hit in hits) {
-        final elapsed = t - hit;
-        if (elapsed >= 0) {
-          final body = math.exp(-42 * elapsed);
-          sample += .72 * math.sin(2 * math.pi * 88 * elapsed) * body;
-          sample += .24 * math.sin(2 * math.pi * 148 * elapsed) * math.exp(-58 * elapsed);
-          sample += .18 * math.sin(2 * math.pi * 520 * elapsed) * math.exp(-95 * elapsed);
-        }
+      const tones = <List<double>>[
+        [170, .72, 22], [440, .48, 14], [920, .62, 7],
+        [1710, .42, 5], [2750, .20, 8], [3850, .08, 10],
+      ];
+      for (final tone in tones) {
+        sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
+            math.exp(-tone[2] * t);
       }
-      final fade = math.min(1.0, math.max(0.0, (duration - t) / .10)).toDouble();
-      pcm[i] = (sample * fade * 12500).round().clamp(-32768, 32767).toInt();
+      if (t > .12) {
+        sample += .13 *
+            math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
+            math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
+            math.exp(-4 * (t - .12)).toDouble();
+      }
+      for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
+        final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
+        sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
+      }
+      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
+      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
     }
 
     final bytes = ByteData(44 + count * 2);
@@ -476,14 +483,14 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
   @override
   void dispose() {
     _controller.dispose();
-    _hoofPlayer.dispose();
+    _coinPlayer.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (showTerms) {
-      return TermsAcceptancePage(onAccepted: _startBrandIntro);
+      return TermsAcceptancePage(onAccepted: _startCoinIntro);
     }
     if (showHome) {
       return Stack(
@@ -537,7 +544,12 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          SokoLinkBrandLoop(controller: _controller),
+          AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => CustomPaint(
+              painter: SokoCoinIntroPainter(_controller.value),
+            ),
+          ),
           Positioned(
             top: MediaQuery.of(context).padding.top + 12,
             right: 16,
@@ -550,14 +562,39 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
               ),
             ),
           ),
-          const Positioned(
-            left: 0,
-            right: 0,
-            bottom: 54,
-            child: Text(
-              'Your market. Your choice.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600),
+          Center(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0).toDouble();
+                return Opacity(
+                  opacity: opacity,
+                  child: Transform.scale(
+                    scale: .88 + .12 * opacity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SokoLinkLogo(size: 154),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'SokoLink',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        const Text(
+                          'Your market. Your choice.',
+                          style: TextStyle(color: Colors.white70, fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
