@@ -2,6 +2,13 @@
 /// Suggestions are deliberately local and deterministic; sellers can still type
 /// a make/model that is not in the catalogue. AI drafts remain advisory only.
 class MarketplaceCategoryTaxonomy {
+  // Canonical keys used by marketplace_category_attributes and products.attributes.
+  static const String vehicleMakeAttributeKey = 'make';
+  static const String vehicleFuelAttributeKey = 'fuel';
+
+  static String brandAttributeKeyFor(String category) =>
+      category == 'Vehicles' ? vehicleMakeAttributeKey : 'brand';
+
   static const Map<String, List<String>> subcategories = {
     'Vehicles': ['Cars','SUVs','Pickup trucks','Vans','Buses','Trucks','Trailers','Other vehicles'],
     'Real Estate': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
