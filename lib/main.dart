@@ -1756,7 +1756,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},
       'Home':{'ar':'الرئيسية','sw':'Nyumbani','fr':'Accueil'},
-      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -3743,6 +3743,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
+    if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
+      FutureBuilder<String>(
+        future: _currentUserRole(),
+        builder: (context, snapshot) {
+          final role = snapshot.data ?? '';
+          if (!['seller', 'admin', 'owner'].contains(role)) {
+            return const SizedBox.shrink();
+          }
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _addProduct,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF1EB53A),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                ),
+                icon: const Icon(Icons.post_add_rounded),
+                label: Text(tr('Add listing')),
+              ),
+            ),
+          );
+        },
+      ),
+
     Padding(
       padding: const EdgeInsets.symmetric(horizontal:20, vertical:6),
       child: SizedBox(width:double.infinity,child:FilledButton.icon(
@@ -3989,7 +4016,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         future:_currentUserRole(),
         builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
           ? Column(children:[
-              Padding(padding:const EdgeInsets.symmetric(horizontal:20),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_addProduct,icon:const Icon(Icons.add_box_outlined),label:Text(tr('Add a product'))))),
               Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
               const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
             ])
