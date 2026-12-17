@@ -77,7 +77,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
   Future<void> shelfDetails(XFile f)async{
     final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Shelf details'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:shelfTitle,decoration:const InputDecoration(labelText:'Shelf name')),TextField(controller:shelfCaption,decoration:const InputDecoration(labelText:'Caption')),TextField(controller:shelfPrices,maxLines:3,decoration:const InputDecoration(labelText:'Price labels (one item per line)',hintText:'Samsung A15 — TZS 280,000'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save shelf'))]));
     if(ok!=true)return;
-    try{final url=await upload(f,'shelves');await db.from('seller_shop_shelves').insert({'seller_id':uid,'department_id':departmentId,'title':shelfTitle.text.trim().isEmpty?'Shop shelf':shelfTitle.text.trim(),'caption':shelfCaption.text.trim(),'image_url':url,'price_notes':shelfPrices.text.split('\\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty).toList(),'sort_order':shelves.length});await load();}
+    try{final url=await upload(f,'shelves');await db.from('seller_shop_shelves').insert({'seller_id':uid,'department_id':departmentId,'title':shelfTitle.text.trim().isEmpty?'Shop shelf':shelfTitle.text.trim(),'caption':shelfCaption.text.trim(),'image_url':url,'price_notes':shelfPrices.text.split('\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty).toList(),'sort_order':shelves.length});await load();}
     catch(e){note('Could not save shelf: $e');}
   }
   Future<void> analyzeShelf(XFile f)async{
