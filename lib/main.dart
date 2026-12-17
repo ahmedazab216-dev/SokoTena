@@ -2466,6 +2466,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
           if(badge>0)Positioned(right:-9,top:-7,child:Container(padding:const EdgeInsets.all(3),decoration:const BoxDecoration(color:Colors.red,shape:BoxShape.circle),child:Text('$badge',style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w900)))),
+          if(index==4)Positioned(
+            top:-10,
+            right:-6,
+            child:Container(
+              width:16,
+              height:16,
+              decoration:BoxDecoration(
+                color:Theme.of(context).colorScheme.surface,
+                shape:BoxShape.circle,
+                border:Border.all(color:green,width:1.1),
+                boxShadow:[BoxShadow(color:Colors.black.withOpacity(.12),blurRadius:3,offset:const Offset(0,1))],
+              ),
+              child:Icon(Icons.more_vert,size:11,color:green),
+            ),
+          ),
         ]),
         const SizedBox(height:1),
         Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:9,fontWeight:selected?FontWeight.w900:FontWeight.w600,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant)),
