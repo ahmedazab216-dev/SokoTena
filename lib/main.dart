@@ -6110,13 +6110,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
-            options: ['Apartment','House','Land','Commercial building','Shop','Office','Warehouse','Room / studio'],
+            options: ['Apartment','House','Villa','Bungalow','Studio apartment','Bedsitter','Land','Commercial building','Shop','Office','Warehouse','Townhouse','Duplex','Penthouse','Condo','Farm house','Room / studio','Other'],
             setDialog: setDialog,
           ),
           categoryChoiceField(
             keyName: 'listing_type',
             label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
-            options: ['For sale','For rent'],
+            options: ['For sale','For rent','Short stay'],
             setDialog: setDialog,
           ),
           categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
