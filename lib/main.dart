@@ -2751,8 +2751,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     },
     selectedColor: const Color(0xFF1EB53A),
-    backgroundColor: Colors.white,
-    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):const Color(0xFFE7D9B2)),
+    backgroundColor: Theme.of(context).colorScheme.surface,
+    side: BorderSide(color:discoveryMode==value?const Color(0xFF1EB53A):Theme.of(context).dividerColor),
   );
 
   Widget _shop() => CustomScrollView(controller: _shopScrollController, slivers: [
@@ -2765,7 +2765,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         style:const TextStyle(fontSize:12),
         decoration:InputDecoration(hintText:tr('Search products...'),hintStyle:const TextStyle(fontSize:11),
           prefixIcon:const Icon(Icons.search,color:green,size:18),prefixIconConstraints:const BoxConstraints(minWidth:32),
-          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Colors.white,
+          contentPadding:const EdgeInsets.symmetric(horizontal:8,vertical:6),filled:true,fillColor:Theme.of(context).colorScheme.surface,
           border:OutlineInputBorder(borderRadius:BorderRadius.circular(11),borderSide:BorderSide.none))))),
       SizedBox(width:31,height:36,child:VoiceSearchButton(
         languageCode:appLanguage,
@@ -2809,7 +2809,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       Expanded(child:SizedBox(height:36,child:Autocomplete<String>(
         optionsBuilder:(v){final q=v.text.trim().toLowerCase();if(q.isEmpty)return const Iterable<String>.empty();return _locationSuggestions.where((x)=>x.toLowerCase().contains(q)).take(8);},
         onSelected:(v)=>setState(()=>locationFilter=v),
-        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Colors.white,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
+        fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Theme.of(context).colorScheme.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
       ))),
       SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
@@ -2819,7 +2819,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
       _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Colors.white,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
@@ -2919,7 +2919,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Positioned(left:5,top:5,child:IconButton(
           tooltip:tr(compareSelection.contains(p.id)?'Remove from compare':'Add to compare'),
           onPressed:()=>_toggleCompare(p),
-          style:IconButton.styleFrom(backgroundColor:Colors.white.withOpacity(.92)),
+          style:IconButton.styleFrom(backgroundColor:Theme.of(context).colorScheme.surface.withOpacity(.92)),
           icon:Icon(compareSelection.contains(p.id)?Icons.check_circle:Icons.compare_arrows_rounded,
             color:compareSelection.contains(p.id)?green:ink),
         ))
