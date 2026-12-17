@@ -26,7 +26,7 @@ void main() {
 
     test('normalizes static labels and database subcategory slugs consistently', () {
       expect(MarketplaceCategoryTaxonomy.slugFor('Cars'), 'cars');
-      expect(MarketplaceCategoryTaxonomy.slugFor('Motorcycles & Scooters'), 'motorcycles-and-scooters');
+      expect(MarketplaceCategoryTaxonomy.slugFor('Motorcycles & Scooters'), 'motorcycles');
       expect(MarketplaceCategoryTaxonomy.slugFor('Houses for sale'), 'houses-for-sale');
       expect(MarketplaceCategoryTaxonomy.slugFor('  Land & plots for rent  '), 'land-for-rent');
       expect(MarketplaceCategoryTaxonomy.slugFor('Land & plots for sale'), 'land-for-sale');
