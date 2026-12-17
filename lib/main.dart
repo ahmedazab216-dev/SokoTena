@@ -5973,7 +5973,7 @@ class ProductComparePage extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(height: 112, child: ProductCardMedia(product: product)),
+                        SizedBox(height: 112, child: ProductCardMedia(product: product, backgroundColor: Theme.of(context).scaffoldBackgroundColor)),
                         const SizedBox(height: 8),
                         Text(product.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
