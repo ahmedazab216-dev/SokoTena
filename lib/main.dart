@@ -2198,19 +2198,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   List<Map<String, dynamic>> get _browseSubcategories {
     if (category <= 0 || category >= cats.length) return const <Map<String, dynamic>>[];
-    final rootSlug = switch (cats[category]) {
-      'Real Estate' || 'Property' => 'property',
-      'Vehicles' => 'vehicles',
+    final selectedLabel = cats[category].trim().toLowerCase();
+    final canonicalSlug = switch (selectedLabel) {
+      'real estate' || 'property' => 'property',
+      'vehicles' => 'vehicles',
       _ => '',
     };
-    if (rootSlug.isNotEmpty) {
-      final roots = _marketplaceCategoryRows.where((row) => row['slug']?.toString() == rootSlug);
-      if (roots.isNotEmpty) {
-        final rootId = roots.first['id']?.toString();
-        return _marketplaceCategoryRows
-            .where((row) => row['parent_id']?.toString() == rootId)
-            .toList();
-      }
+    final roots = _marketplaceCategoryRows.where((row) {
+      if (row['parent_id'] != null) return false;
+      final slug = row['slug']?.toString() ?? '';
+      if (slug != 'vehicles' && slug != 'property') return false;
+      final names = row['name_translations'] is Map
+          ? Map<String, dynamic>.from(row['name_translations'] as Map)
+          : <String, dynamic>{};
+      return slug == canonicalSlug ||
+          names.values.any((name) => name.toString().trim().toLowerCase() == selectedLabel);
+    });
+    if (roots.isNotEmpty) {
+      final rootId = roots.first['id']?.toString();
+      return _marketplaceCategoryRows
+          .where((row) => row['parent_id']?.toString() == rootId)
+          .toList();
     }
     final fallback = MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[];
     return fallback.map((label) => <String, dynamic>{
