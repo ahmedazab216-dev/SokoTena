@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 /// A seamless horizontal brand loop: the official SokoLink logo leads while
 /// a rhinoceros follows it from behind. The existing SVG logo is never altered.
@@ -37,7 +38,7 @@ class SokoLinkBrandLoop extends StatelessWidget {
                           Positioned(
                             left: 0,
                             top: 25,
-                            child: const Text('🦏', style: TextStyle(fontSize: rhinoSize, height: 1)),
+                            child: SvgPicture.asset('assets/branding/rhino_chasing.svg', width: 70, height: rhinoSize, fit: BoxFit.contain),
                           ),
                           Positioned(
                             left: 72,
