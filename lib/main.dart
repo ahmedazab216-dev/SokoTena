@@ -5287,6 +5287,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       try { draft = Map<String, dynamic>.from(jsonDecode(draftRaw) as Map); }
       catch (_) { await prefs.remove('sokolink_listing_draft_v1'); }
     }
+    // Use the centrally managed Tanzania category tree when it has been deployed.
+    // Keep the curated offline taxonomy as a safe fallback for older databases.
+    var taxonomyRows = <Map<String, dynamic>>[];
+    try {
+      final rows = await Supabase.instance.client
+          .from('marketplace_categories')
+          .select('id,slug,parent_id,name_translations,sort_order')
+          .eq('is_active', true)
+          .order('sort_order');
+      taxonomyRows = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+    } catch (error) {
+      debugPrint('SokoLink database taxonomy unavailable; using offline categories: $error');
+    }
+    String taxonomyLabel(Map<String, dynamic> row) {
+      final translations = row['name_translations'] is Map
+          ? Map<String, dynamic>.from(row['name_translations'] as Map)
+          : <String, dynamic>{};
+      return (translations[appLanguage] ?? translations['en'] ?? row['slug']).toString();
+    }
     final restoreDraft = draft != null && await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -5307,6 +5326,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final attributes = restoreDraft && draft?['attributes'] is Map
         ? Map<String, dynamic>.from(draft!['attributes'] as Map)
         : <String, dynamic>{};
+    final rootTaxonomy = taxonomyRows.where((row) => row['parent_id'] == null).toList();
+    Map<String, dynamic>? selectedRoot;
+    for (final row in rootTaxonomy) {
+      final label = taxonomyLabel(row);
+      if (label.toLowerCase() == category.toLowerCase() ||
+          row['slug'].toString() == category) {
+        selectedRoot = row;
+        category = label;
+        break;
+      }
+    }
+    String? selectedCategoryId = selectedRoot?['id']?.toString();
+    String? selectedCategorySlug = selectedRoot?['slug']?.toString();
+    String? selectedSubcategorySlug;
+    if (selectedCategoryId != null && attributes['subcategory'] != null) {
+      final savedSubcategory = attributes['subcategory'].toString();
+      for (final row in taxonomyRows.where((item) => item['parent_id']?.toString() == selectedCategoryId)) {
+        if (row['slug'].toString() == savedSubcategory ||
+            taxonomyLabel(row).toLowerCase() == savedSubcategory.toLowerCase()) {
+          selectedSubcategorySlug = row['slug'].toString();
+          attributes['subcategory'] = selectedSubcategorySlug;
+          break;
+        }
+      }
+    }
     final conditionChecks = <String>{
       if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
     };
@@ -5524,19 +5568,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
         DropdownButtonFormField<String>(
-          value: category,
+          value: rootTaxonomy.isNotEmpty && !rootTaxonomy.any((row) => taxonomyLabel(row) == category)
+              ? null : category,
           decoration: InputDecoration(labelText: tr('Category')),
           isExpanded: true,
-          items: cats.where((v) => v != 'All').map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-          onChanged: publishing ? null : (v) {
+          items: (rootTaxonomy.isNotEmpty
+                  ? rootTaxonomy.map(taxonomyLabel).toList()
+                  : cats.where((v) => v != 'All').toList())
+              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .toList(),
+          onChanged: publishing ? null : (value) {
+            final selected = rootTaxonomy.where((row) => taxonomyLabel(row) == value).toList();
             setDialog(() {
-              category = v ?? 'Other';
+              category = value ?? 'Other';
+              selectedRoot = selected.isEmpty ? null : selected.first;
+              selectedCategoryId = selectedRoot?['id']?.toString();
+              selectedCategorySlug = selectedRoot?['slug']?.toString();
+              selectedSubcategorySlug = null;
               attributes.clear();
             });
             scheduleDraftSave();
           },
         ),
-        if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
+        if (taxonomyRows.isNotEmpty && selectedCategoryId != null)
+          DropdownButtonFormField<String>(
+            key: ValueKey('taxonomy_subcategory_$selectedCategoryId'),
+            value: selectedSubcategorySlug,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage)),
+            items: taxonomyRows
+                .where((row) => row['parent_id']?.toString() == selectedCategoryId)
+                .map((row) => DropdownMenuItem<String>(
+                  value: row['slug'].toString(),
+                  child: Text(taxonomyLabel(row)),
+                )).toList(),
+            onChanged: publishing ? null : (value) {
+              setDialog(() {
+                selectedSubcategorySlug = value;
+                attributes['subcategory'] = value ?? '';
+              });
+              scheduleDraftSave();
+            },
+          )
+        else if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
           categoryChoiceField(
             keyName: 'subcategory',
             label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
@@ -5681,8 +5755,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory']], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
