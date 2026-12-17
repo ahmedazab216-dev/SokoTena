@@ -94,7 +94,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> reviewAndDraft(XFile original,List<int> bytes,List<Map<String,dynamic>> found)async{
-    final decoded=img.decodeImage(bytes);if(decoded==null)throw Exception('Could not decode the shelf image.');
+    final decoded=img.decodeImage(Uint8List.fromList(bytes));if(decoded==null)throw Exception('Could not decode the shelf image.');
     final crops=<Uint8List>[];
     for(final item in found){
       final box=Map<String,dynamic>.from(item['box'] as Map);
