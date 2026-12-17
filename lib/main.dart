@@ -973,13 +973,13 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
   }
   @override Widget build(BuildContext context){
     final photos=_photos;
-    if(photos.isEmpty)return const Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Colors.black38));
+    if(photos.isEmpty)return Center(child:Icon(Icons.image_not_supported_outlined,size:48,color:Theme.of(context).colorScheme.onSurface.withOpacity(.35)));
     return ClipRRect(borderRadius:BorderRadius.circular(14),child:AnimatedSwitcher(
       duration:const Duration(milliseconds:320),
       switchInCurve:Curves.easeOut,
       switchOutCurve:Curves.easeIn,
       child:_showLogo && photos.length==1
-        ? const ColoredBox(key:ValueKey('sokolink-card-logo-bg'),color:Color(0xFFF7FAF8),
+        ? const ColoredBox(key:ValueKey('sokolink-card-logo-bg'),color:Colors.transparent,
             child:Center(child:SokoLinkLogo(size:68)))
         : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
     ));
@@ -2742,10 +2742,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final hasSinglePhoto = (p.imagePath?.isNotEmpty ?? false) || (p.imageUrl?.isNotEmpty ?? false);
     final photoCount = hasPhotoList ? p.imagePaths.length + p.imageUrls.length : (hasSinglePhoto ? 1 : 0);
     return InkWell(onTap:()=>_details(p),borderRadius:BorderRadius.circular(18),child:Container(
-    decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(18),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.035),blurRadius:12,offset:const Offset(0,4))]),
+    decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
     child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Expanded(child:Stack(children:[
-        Container(width:double.infinity,decoration:const BoxDecoration(color:Color(0xFFF0F5FC),borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
+        Container(width:double.infinity,decoration:const BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.vertical(top:Radius.circular(18))),
           child:_productVisual(p)),
         Positioned(left:8,bottom:8,child:Container(
           padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),
@@ -2767,9 +2767,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ))
       ])),
       Padding(padding:const EdgeInsets.fromLTRB(11,10,11,11),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:ink)),
-        Row(children:[const Icon(Icons.location_on_outlined,size:12,color:Colors.black45),Expanded(child:Text(p.location,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:10,color:Colors.black54)))]),
-        Row(children:[const Icon(Icons.visibility_outlined,size:12,color:Colors.black45),const SizedBox(width:3),Text('${p.views} ${tr('views in the last 7 days')}',style:const TextStyle(fontSize:10,color:Colors.black54))]),
+        Text(p.name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontWeight:FontWeight.w700,fontSize:13,color:Theme.of(context).colorScheme.onSurface)),
+        Row(children:[Icon(Icons.location_on_outlined,size:12,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)),Expanded(child:Text(p.location,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.72))))]),
+        Row(children:[Icon(Icons.visibility_outlined,size:12,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)),const SizedBox(width:3),Text('${p.views} ${tr('views in the last 7 days')}',style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.72)))]),
         const SizedBox(height:8),Row(children:[Expanded(child:Text('$currencyCode ${money(priceOf(p))}',style:const TextStyle(fontWeight:FontWeight.w900,color:green,fontSize:13))),
           InkWell(onTap:()=>add(p),borderRadius:BorderRadius.circular(10),child:Container(padding:const EdgeInsets.all(7),decoration:BoxDecoration(color:green,borderRadius:BorderRadius.circular(10)),child:const Icon(Icons.add,color:Colors.white,size:17)))])
       ]))
@@ -2910,16 +2910,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           return SizedBox(width:132,child:InkWell(borderRadius:BorderRadius.circular(14),onTap:(){
             Navigator.pop(context);
             Future<void>.delayed(const Duration(milliseconds:180),()=>_details(item));
-          },child:Container(decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(14),border:Border.all(color:const Color(0xFFE4EDF4)),boxShadow:[BoxShadow(color:ink.withOpacity(.06),blurRadius:9)]),
+          },child:Container(decoration:BoxDecoration(color:Colors.transparent,borderRadius:BorderRadius.circular(14),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.22))),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Expanded(child:Stack(fit:StackFit.expand,children:[
                 ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(14)),child:url==null||url.isEmpty
-                  ?const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo pending',style:TextStyle(fontSize:10,color:Colors.black45))))
+                  ?ColoredBox(color:Colors.transparent,child:Center(child:Text('Photo pending',style:TextStyle(fontSize:10,color:Theme.of(context).colorScheme.onSurface.withOpacity(.55)))))
                   :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFFEAF3F7),child:Center(child:Text('Photo unavailable',style:TextStyle(fontSize:9,color:Colors.black45)))))),
                 if(item.videoUrl!=null&&item.videoUrl!.isNotEmpty)const Positioned(right:6,top:6,child:CircleAvatar(radius:13,backgroundColor:Colors.black54,child:Icon(Icons.play_arrow,color:Colors.white,size:18))),
               ])),
               Padding(padding:const EdgeInsets.fromLTRB(8,7,8,7),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:ink)),
+                Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
                 Text('TZS ${money(priceOf(item))}',maxLines:1,style:const TextStyle(fontSize:10,fontWeight:FontWeight.w900,color:green)),
               ]))
             ]))));
