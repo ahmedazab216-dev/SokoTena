@@ -4,3 +4,5 @@ verify_jwt = false
 [functions.sokolink-marketplace-ai]
 verify_jwt = true
 
+[functions.share-product]
+verify_jwt = false
