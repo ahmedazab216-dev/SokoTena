@@ -44,6 +44,10 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !anonKey || !providerKey) {
     return respond({ error: "AI listing and search service is not configured. Contact SokoLink support." }, 503);
   }
+  if (!providerKey.trim().startsWith("sk-") || providerKey.trim().length < 30) {
+    console.error("Marketplace AI provider key is missing or still a placeholder.");
+    return respond({ error: "AI is not activated yet: the OpenAI API key must be configured in Supabase. Regular search and listing remain available." }, 503);
+  }
 
   const authorization = req.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return respond({ error: "Please sign in first." }, 401);
@@ -68,7 +72,7 @@ Deno.serve(async (req: Request) => {
     const content: Json[] = [{
       type: "input_text",
       text: `Analyze these real product photos and draft a truthful marketplace listing for Tanzania. Reply in language ${language}. Allowed categories: ${categories.join(" | ")}.
-Return only one JSON object with keys title, description, category.
+Return only one valid json object with keys title, description, category.
 Rules: do not invent brand, model, age, technical specifications, ownership, warranty, functionality, defects, or condition not clearly visible. If uncertain, describe only visible characteristics. Do not infer the item works. Use a concise searchable title, a helpful description of visible details, and choose exactly one allowed category. Do not include a price. The seller must review and edit before publishing.`,
     }];
     let totalChars = 0;
@@ -101,7 +105,7 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
       {
         type: "input_text",
         text: `Identify the main visible second-hand product in this photo for a local Tanzania marketplace search. Reply in language ${language}. Allowed categories: ${categories.join(" | ")}.
-Return JSON only with keys search_text and category.
+Return valid json only with keys search_text and category.
 Rules: describe only visible product characteristics; do not infer condition, functionality, authenticity, age, ownership, or hidden specifications. Do not guess a brand/model unless clearly legible. Use concise product keywords suitable for text search. Category must exactly match an allowed category or null.`,
       },
       { type: "input_image", image_url: `data:${mime};base64,${data}`, detail: "high" },
@@ -111,7 +115,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
   } else if (mode === "search_parse") {
     const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
     if (query.length < 2) return respond({ error: "Enter a longer search request." }, 400);
-    instructions = `Convert a buyer's natural-language request into safe marketplace search filters. Reply in ${language}. Return a JSON object only with keys search_text, location, min_price_tzs, max_price_tzs, category. Allowed categories: ${categories.join(" | ")}. Use null for filters not clearly specified. Prices must be whole Tanzanian shillings (TZS), not KES. Understand English, Kiswahili, Arabic and French. Do not invent constraints or broaden the request. Keep search_text to the product words only. Category must exactly match an allowed category or null.`;
+    instructions = `Convert a buyer's natural-language request into safe marketplace search filters. Reply in ${language}. Return a valid json object only with keys search_text, location, min_price_tzs, max_price_tzs, category. Allowed categories: ${categories.join(" | ")}. Use null for filters not clearly specified. Prices must be whole Tanzanian shillings (TZS), not KES. Understand English, Kiswahili, Arabic and French. Do not invent constraints or broaden the request. Keep search_text to the product words only. Category must exactly match an allowed category or null.`;
     // The Responses API requires the input itself (not only instructions) to
     // contain the word "json" when text.format=json_object is enabled.
     input = `Buyer search request: ${query}. Return the interpretation as JSON.`;

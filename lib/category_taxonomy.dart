@@ -4,6 +4,8 @@
 class MarketplaceCategoryTaxonomy {
   static const Map<String, List<String>> subcategories = {
     'Vehicles': ['Cars','SUVs','Pickup trucks','Vans','Buses','Trucks','Trailers','Other vehicles'],
+    'Real Estate': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
+    'Property': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
     'Car Parts & Accessories': ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries'],
     'Bicycles': ['Mountain bikes','Road bikes','City bikes','Kids bicycles','Electric bicycles','Bicycle parts'],
@@ -68,11 +70,14 @@ class MarketplaceCategoryTaxonomy {
 
   static const Map<String, List<String>> brands = {
     'Phones & Tablets': ['Apple','Samsung','Tecno','Infinix','Xiaomi','Redmi','Oppo','Vivo','Huawei','Nokia','Google Pixel','OnePlus','Itel','Realme'],
+    'Phones & tablets': ['Apple','Samsung','Tecno','Infinix','Xiaomi','Redmi','Oppo','Vivo','Huawei','Nokia','Google Pixel','OnePlus','Itel','Realme'],
     'Computers & Accessories': ['Apple','HP','Dell','Lenovo','Asus','Acer','Microsoft','MSI','Toshiba','Samsung'],
     'TVs & Audio': ['Samsung','LG','Sony','Hisense','TCL','Skyworth','JBL','Bose','Panasonic','Toshiba'],
     'Cameras & Photography': ['Canon','Nikon','Sony','Fujifilm','Panasonic','GoPro','DJI'],
     'Home Appliances': ['Samsung','LG','Hisense','Haier','Whirlpool','Bosch','Midea','TCL','Von','Ramtons'],
     'Vehicles': vehicleMakes,
+    'Real Estate': [],
+    'Property': [],
     'Motorcycles & Scooters': vehicleMakes,
     'Car Parts & Accessories': vehicleMakes,
     'Bicycles': ['Giant','Trek','Specialized','Cannondale','Scott','Phoenix','Other'],
@@ -84,6 +89,7 @@ class MarketplaceCategoryTaxonomy {
     }
     const commonModels = <String, List<String>>{
       'Phones & Tablets': ['iPhone 13','iPhone 14','iPhone 15','iPhone 16','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy A15','Galaxy A25','Galaxy A55','Redmi Note 13','Tecno Camon 30','Infinix Note 40'],
+      'Phones & tablets': ['iPhone 13','iPhone 14','iPhone 15','iPhone 16','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy A15','Galaxy A25','Galaxy A55','Redmi Note 13','Tecno Camon 30','Infinix Note 40'],
       'Computers & Accessories': ['MacBook Air','MacBook Pro','ThinkPad','Latitude','Pavilion','EliteBook','Inspiron','Vostro','Aspire','IdeaPad'],
       'TVs & Audio': ['4K Smart TV','Android TV','OLED TV','Bluetooth speaker','Soundbar','Home theatre'],
       'Home Appliances': ['Double-door fridge','Chest freezer','Front-load washer','Top-load washer','Inverter AC','Microwave oven'],
@@ -94,6 +100,15 @@ class MarketplaceCategoryTaxonomy {
   static String label(String key, String language) {
     const translations = <String, Map<String, String>>{
       'Subcategory': {'sw':'Kategoria ndogo','fr':'Sous-catégorie','ar':'الفئة الفرعية'},
+      'Property type': {'sw':'Aina ya mali','fr':'Type de bien','ar':'نوع العقار'},
+      'Sale or rent': {'sw':'Uuzaji au upangishaji','fr':'Vente ou location','ar':'بيع أم إيجار'},
+      'Bedrooms': {'sw':'Vyumba vya kulala','fr':'Chambres','ar':'غرف النوم'},
+      'Bathrooms': {'sw':'Bafu','fr':'Salles de bain','ar':'الحمامات'},
+      'Area (m²)': {'sw':'Eneo (m²)','fr':'Surface (m²)','ar':'المساحة (م²)'},
+      'Furnished': {'sw':'Ina samani','fr':'Meublé','ar':'مفروش'},
+      'Ownership': {'sw':'Umiliki','fr':'Propriété','ar':'الملكية'},
+      'Floor': {'sw':'Ghorofa','fr':'Étage','ar':'الطابق'},
+
       'Brand / make': {'sw':'Chapa / kampuni','fr':'Marque / constructeur','ar':'العلامة التجارية / الشركة المصنعة'},
       'Model': {'sw':'Muundo / modeli','fr':'Modèle','ar':'الموديل'},
       'Year': {'sw':'Mwaka','fr':'Année','ar':'سنة الصنع'},

@@ -34,6 +34,7 @@ import 'buyer_product_offer_page.dart';
 import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
+import 'seller_store_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
@@ -956,16 +957,11 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
     }
   }
   void _startSlideshow(){
+    // Marketplace grids load only the first thumbnail to conserve mobile data.
+    // Buyers can open a listing to browse its full gallery on demand.
     _timer?.cancel();
-    if(_photos.isEmpty)return;
-    final interval=_photos.length>1?const Duration(milliseconds:1450):const Duration(milliseconds:2600);
-    _timer=Timer.periodic(interval,(_){
-      if(!mounted)return;
-      setState((){
-        if(_photos.length>1){_index=(_index+1)%_photos.length;}
-        else{_showLogo=!_showLogo;}
-      });
-    });
+    _index=0;
+    _showLogo=false;
   }
   @override void dispose(){_timer?.cancel();super.dispose();}
   Widget _photo(String path){
@@ -981,14 +977,17 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
       borderRadius:BorderRadius.circular(14),
       child:ColoredBox(
         color:widget.backgroundColor,
-        child:AnimatedSwitcher(
-          duration:const Duration(milliseconds:320),
-          switchInCurve:Curves.easeOut,
-          switchOutCurve:Curves.easeIn,
-          child:_showLogo && photos.length==1
-            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:widget.backgroundColor,
-                child:Center(child:SokoLinkLogo(size:68)))
-            : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
+        child:Stack(
+          fit:StackFit.expand,
+          children:[
+            _photo(photos.first),
+            if(photos.length>1)
+              Positioned(right:7,top:7,child:Container(
+                padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+                decoration:BoxDecoration(color:Colors.black.withOpacity(.68),borderRadius:BorderRadius.circular(20)),
+                child:Text('${photos.length} photos',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+              )),
+          ],
         ),
       ),
     );
@@ -1809,6 +1808,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!loadMore) { productsOffset = 0; hasMoreProducts = true; }
     if (!supabaseReady || (loadMore && (loadingMoreProducts || !hasMoreProducts))) return;
     if (loadMore && mounted) setState(() => loadingMoreProducts = true);
+    // Keep marketplace category filters in sync with the database-managed roots.
+    try {
+      final categoryRows = await Supabase.instance.client
+          .from('marketplace_categories')
+          .select('parent_id,name_translations')
+          .eq('is_active', true)
+          .order('sort_order');
+      for (final row in categoryRows) {
+        if (row['parent_id'] != null || row['name_translations'] is! Map) continue;
+        final names = Map<String, dynamic>.from(row['name_translations'] as Map);
+        final label = (names[appLanguage] ?? names['en'] ?? '').toString();
+        if (label.isNotEmpty && !cats.any((existing) => existing.toLowerCase() == label.toLowerCase())) {
+          cats.add(label);
+        }
+      }
+    } catch (error) {
+      debugPrint('SokoLink category filter taxonomy unavailable: $error');
+    }
     try {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
@@ -1964,6 +1981,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     'Toys & Games',
     'Sports & Outdoors',
     'Vehicles',
+    'Real Estate',
     'Motorcycles & Scooters',
     'Car Parts & Accessories',
     'Bicycles',
@@ -2549,13 +2567,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     } catch (error) {
       debugPrint('SokoLink Smart Search request failed: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Smart Search is temporarily unavailable. Your original search is still available; please try again later.'),
-          ),
-        );
+      if (!mounted) return;
+      // No-cost fallback: preserve the user's words and extract only explicit
+      // category, Tanzania location and TZS price hints without inventing filters.
+      final normalized = query.toLowerCase();
+      var fallbackMin = '';
+      var fallbackMax = '';
+      var fallbackLocation = '';
+      final range = RegExp(r'(\\d[\\d,]*)\\s*(?:-|to)\\s*(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+      if (range != null) {
+        fallbackMin = range.group(1)!.replaceAll(',', '');
+        fallbackMax = range.group(2)!.replaceAll(',', '');
+      } else {
+        final upper = RegExp(r'(?:under|below|less than|up to|maximum|max)\\s*(?:tzs\\s*)?(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+        final lower = RegExp(r'(?:over|above|more than|from|at least|minimum|min)\\s*(?:tzs\\s*)?(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+        if (upper != null) fallbackMax = upper.group(1)!.replaceAll(',', '');
+        if (lower != null) fallbackMin = lower.group(1)!.replaceAll(',', '');
       }
+      for (final entry in regionDistricts.entries) {
+        final regionMatch = normalized.contains(entry.key.toLowerCase());
+        final district = entry.value.cast<String?>().firstWhere(
+          (value) => value != null && normalized.contains(value.toLowerCase()),
+          orElse: () => null,
+        );
+        if (regionMatch || district != null) {
+          fallbackLocation = district ?? entry.key;
+          break;
+        }
+      }
+      final matchedCategory = cats.indexWhere((value) =>
+          value != 'All' && normalized.contains(value.toLowerCase()));
+      setState(() {
+        search = query;
+        locationFilter = fallbackLocation;
+        minPriceFilter = fallbackMin;
+        maxPriceFilter = fallbackMax;
+        if (matchedCategory > 0) category = matchedCategory;
+        _budgetController.text = fallbackMin.isNotEmpty && fallbackMax.isNotEmpty
+            ? '$fallbackMin - $fallbackMax TZS'
+            : fallbackMin.isNotEmpty
+                ? 'From $fallbackMin TZS'
+                : fallbackMax.isNotEmpty ? 'Up to $fallbackMax TZS' : '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('AI search is offline. Basic Tanzania category, location and price filters were applied; your full text search is preserved.'),
+        ),
+      );
     }
   }
 
@@ -2633,42 +2691,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  String _productShareText(Product p) {
+    final baseUrl = supabaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    final link = '$baseUrl/functions/v1/share-product?id=${Uri.encodeQueryComponent(p.id)}';
+    return [
+      p.name,
+      'TZS ${money(priceOf(p))} • ${p.location}',
+      if (p.description.trim().isNotEmpty) p.description.trim(),
+      'View this listing on SokoLink: $link',
+      'Install SokoLink for Android: https://github.com/ahmedazab216-dev/SokoTena/releases/latest/download/app-release.apk',
+    ].join('\n');
+  }
+
   Future<void> _shareProduct(Product p) async {
     if (p.id.isEmpty || p.id.startsWith('user-')) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
       return;
     }
-    final remote = p.imageUrls.isNotEmpty ? p.imageUrls : (p.imageUrl == null ? <String>[] : [p.imageUrl!]);
-    final local = p.imagePaths.isNotEmpty ? p.imagePaths : (p.imagePath == null ? <String>[] : [p.imagePath!]);
-    final link = 'sokolink://product/${p.id}';
-    final imageLine = remote.isNotEmpty ? '\nPhoto: ${remote.first}' : '';
-    final text = '${p.name}\nTZS ${money(priceOf(p))} • ${p.location}\n${p.description}\nOpen in SokoLink: $link$imageLine';
-    final files = <XFile>[];
-    try {
-      if (local.isNotEmpty && await File(local.first).exists()) {
-        files.add(XFile(local.first));
-      } else if (remote.isNotEmpty) {
-        final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-        try {
-          final request = await client.getUrl(Uri.parse(remote.first)).timeout(const Duration(seconds: 12));
-          final response = await request.close().timeout(const Duration(seconds: 15));
-          if (response.statusCode == 200) {
-            final bytes = await response.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
-            final dir = await getTemporaryDirectory();
-            final file = File('${dir.path}/sokolink-share-${DateTime.now().microsecondsSinceEpoch}.jpg');
-            await file.writeAsBytes(bytes, flush: true);
-            files.add(XFile(file.path));
-          }
-        } finally { client.close(force: true); }
-      }
-    } catch (e) {
-      debugPrint('SokoLink share image unavailable: $e');
-    }
     await SharePlus.instance.share(ShareParams(
       title: 'SokoLink • ${p.name}',
-      text: text,
-      files: files.isEmpty ? null : files,
+      text: _productShareText(p),
     ));
+  }
+
+  Future<void> _shareProductViaWhatsApp(Product p) async {
+    if (p.id.isEmpty || p.id.startsWith('user-')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Only online listings can be shared with a product link.')));
+      return;
+    }
+    final whatsapp = Uri.https('wa.me', '/', {'text': _productShareText(p)});
+    try {
+      final opened = await launchUrl(whatsapp, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) await _shareProduct(p);
+    } catch (error) {
+      debugPrint('SokoLink WhatsApp share unavailable: $error');
+      if (mounted) await _shareProduct(p);
+    }
   }
 
   Future<void> _showBudgetPicker() async {
@@ -3051,6 +3109,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label:Text('VERIFIED SELLER',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),
             backgroundColor:Color(0xFF1EB53A),
           )),
+        if ((rating?['seller_id'] ?? '').toString().isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.tonalIcon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SellerStorePage(
+                  sellerId: rating!['seller_id'].toString(),
+                  languageCode: appLanguage,
+                  onOpenListing: (productId) => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => SharedProductPage(productId: productId),
+                  )),
+                ),
+              )),
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(tr('Visit seller store')),
+            ),
+          ),
         if (supabaseReady && Supabase.instance.client.auth.currentUser != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -3193,12 +3268,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const SizedBox(height:16),
       Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFFFFF7E6),borderRadius:BorderRadius.circular(12)),child:Text('${tr('SAFETY NOTICE')}: Keep all communication and arrangements inside SokoLink. Do not share phone numbers, email addresses or external links, and do not pay or complete a deal outside the app. This helps protect both buyer and seller.',style:TextStyle(fontSize:12,fontWeight:FontWeight.w600))),
       const SizedBox(height:12),
-      if(p.id.isNotEmpty && !p.id.startsWith('user-'))
+      if(p.id.isNotEmpty && !p.id.startsWith('user-')) ...[
+        SizedBox(width:double.infinity,child:FilledButton.icon(
+          onPressed:()=>_shareProductViaWhatsApp(p),
+          icon:const Icon(Icons.chat_outlined),
+          label:const Text('Share on WhatsApp'),
+        )),
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           onPressed:()=>_shareProduct(p),
           icon:const Icon(Icons.share_outlined),
-          label:const Text('Share product • WhatsApp and more'),
+          label:const Text('Share with other apps'),
         )),
+      ],
       if(p.id.isNotEmpty && !p.id.startsWith('user-'))
         SizedBox(width:double.infinity,child:OutlinedButton.icon(
           onPressed:()=>ListingQrDialog.show(context,productId:p.id,productName:p.name,languageCode:appLanguage),
@@ -3401,7 +3482,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ] else
           const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
-        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:78,maxWidth:1280); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
@@ -5264,6 +5345,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       try { draft = Map<String, dynamic>.from(jsonDecode(draftRaw) as Map); }
       catch (_) { await prefs.remove('sokolink_listing_draft_v1'); }
     }
+    // Use the centrally managed Tanzania category tree when it has been deployed.
+    // Keep the curated offline taxonomy as a safe fallback for older databases.
+    var taxonomyRows = <Map<String, dynamic>>[];
+    var taxonomyAttributeRows = <Map<String, dynamic>>[];
+    try {
+      final rows = await Supabase.instance.client
+          .from('marketplace_categories')
+          .select('id,slug,parent_id,name_translations,sort_order')
+          .eq('is_active', true)
+          .order('sort_order');
+      taxonomyRows = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      final attributes = await Supabase.instance.client
+          .from('marketplace_category_attributes')
+          .select('attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order,marketplace_categories!inner(slug)')
+          .order('sort_order');
+      taxonomyAttributeRows = attributes.map((row) => Map<String, dynamic>.from(row)).toList();
+    } catch (error) {
+      debugPrint('SokoLink database taxonomy unavailable; using offline categories: $error');
+    }
+    String taxonomyLabel(Map<String, dynamic> row) {
+      final translations = row['name_translations'] is Map
+          ? Map<String, dynamic>.from(row['name_translations'] as Map)
+          : <String, dynamic>{};
+      return (translations[appLanguage] ?? translations['en'] ?? row['slug']).toString();
+    }
     final restoreDraft = draft != null && await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -5284,6 +5390,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final attributes = restoreDraft && draft?['attributes'] is Map
         ? Map<String, dynamic>.from(draft!['attributes'] as Map)
         : <String, dynamic>{};
+    final rootTaxonomy = taxonomyRows.where((row) => row['parent_id'] == null).toList();
+    Map<String, dynamic>? selectedRoot;
+    for (final row in rootTaxonomy) {
+      final label = taxonomyLabel(row);
+      if (label.toLowerCase() == category.toLowerCase() ||
+          row['slug'].toString() == category) {
+        selectedRoot = row;
+        category = label;
+        break;
+      }
+    }
+    String? selectedCategoryId = selectedRoot?['id']?.toString();
+    String? selectedCategorySlug = selectedRoot?['slug']?.toString();
+    String? selectedSubcategorySlug;
+    if (selectedCategoryId != null && attributes['subcategory'] != null) {
+      final savedSubcategory = attributes['subcategory'].toString();
+      for (final row in taxonomyRows.where((item) => item['parent_id']?.toString() == selectedCategoryId)) {
+        if (row['slug'].toString() == savedSubcategory ||
+            taxonomyLabel(row).toLowerCase() == savedSubcategory.toLowerCase()) {
+          selectedSubcategorySlug = row['slug'].toString();
+          attributes['subcategory'] = selectedSubcategorySlug;
+          break;
+        }
+      }
+    }
     final conditionChecks = <String>{
       if (restoreDraft && draft?['conditionChecks'] is List) ...List<String>.from(draft!['conditionChecks'] as List),
     };
@@ -5468,6 +5599,93 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
       );
 
+    List<Widget> databaseAttributeFields(StateSetter setDialog) {
+      if (taxonomyAttributeRows.isEmpty) return const <Widget>[];
+      final selectedSlug = selectedSubcategorySlug ?? selectedCategorySlug;
+      if (selectedSlug == null) return const <Widget>[];
+      var definitions = taxonomyAttributeRows.where((row) {
+        final categoryRow = row['marketplace_categories'];
+        return categoryRow is Map && categoryRow['slug']?.toString() == selectedSlug;
+      }).toList();
+      if (definitions.isEmpty && selectedCategorySlug != null && selectedSlug != selectedCategorySlug) {
+        definitions = taxonomyAttributeRows.where((row) {
+          final categoryRow = row['marketplace_categories'];
+          return categoryRow is Map && categoryRow['slug']?.toString() == selectedCategorySlug;
+        }).toList();
+      }
+      const alreadyHandled = <String>{
+        'make','model','year','mileage_km','transmission','fuel','body_type',
+        'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
+        'ownership','floor','property_type','fuel_type','engine_cc','colour',
+        'additional_details',
+      };
+      return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
+        final key = row['attribute_key'].toString();
+        final translations = row['label_translations'] is Map
+            ? Map<String, dynamic>.from(row['label_translations'] as Map)
+            : <String, dynamic>{};
+        final label = (translations[appLanguage] ?? translations['en'] ?? key).toString();
+        final type = row['input_type']?.toString() ?? 'text';
+        final required = row['is_required'] == true;
+        final rawOptions = row['options'];
+        final options = rawOptions is List ? rawOptions.map((value) => value.toString()).toList() : <String>[];
+        if (type == 'select' && options.isNotEmpty) {
+          final current = attributes[key]?.toString();
+          return DropdownButtonFormField<String>(
+            key: ValueKey('db_attr_${key}_${selectedSlug}'),
+            value: options.contains(current) ? current : null,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: label),
+            items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+            validator: required ? (value) => value == null ? 'Required' : null : null,
+            onChanged: publishing ? null : (value) {
+              setDialog(() => attributes[key] = value ?? '');
+              scheduleDraftSave();
+            },
+          );
+        }
+        if (type == 'boolean') {
+          return CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(label),
+            value: attributes[key] == true,
+            onChanged: publishing ? null : (value) {
+              setDialog(() => attributes[key] = value == true);
+              scheduleDraftSave();
+            },
+          );
+        }
+        if (type == 'multiselect' && options.isNotEmpty) {
+          final selected = (attributes[key] is List)
+              ? List<String>.from(attributes[key] as List)
+              : <String>[];
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+            Wrap(spacing: 6, children: options.map((value) => FilterChip(
+              label: Text(value),
+              selected: selected.contains(value),
+              onSelected: publishing ? null : (checked) {
+                setDialog(() {
+                  if (checked) { selected.add(value); } else { selected.remove(value); }
+                  attributes[key] = List<String>.from(selected);
+                });
+                scheduleDraftSave();
+              },
+            )).toList()),
+          ]);
+        }
+        return TextFormField(
+          key: ValueKey('db_attr_${key}_${selectedSlug}'),
+          initialValue: (attributes[key] ?? '').toString(),
+          enabled: !publishing,
+          keyboardType: type == 'number' || type == 'year' ? TextInputType.number : TextInputType.text,
+          decoration: InputDecoration(labelText: label),
+          validator: required ? (value) => value == null || value.trim().isEmpty ? 'Required' : null : null,
+          onChanged: (value) { attributes[key] = value.trim(); scheduleDraftSave(); },
+        );
+      }).toList();
+    }
+
     await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
@@ -5475,7 +5693,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:78,maxWidth:1280);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
         OutlinedButton.icon(
           onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
           icon:const Icon(Icons.auto_awesome_rounded),
@@ -5484,6 +5702,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
         if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:(){setDialog(()=>photos.removeAt(i));scheduleDraftSave();},child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clip can help buyers see the item clearly and may help it sell faster. You can skip video and publish with photos only.',style:TextStyle(fontSize:11,color:Colors.black54)))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
@@ -5500,19 +5719,49 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
         DropdownButtonFormField<String>(
-          value: category,
+          value: rootTaxonomy.isNotEmpty && !rootTaxonomy.any((row) => taxonomyLabel(row) == category)
+              ? null : category,
           decoration: InputDecoration(labelText: tr('Category')),
           isExpanded: true,
-          items: cats.where((v) => v != 'All').map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-          onChanged: publishing ? null : (v) {
+          items: (rootTaxonomy.isNotEmpty
+                  ? rootTaxonomy.map(taxonomyLabel).toList()
+                  : cats.where((v) => v != 'All').toList())
+              .map((value) => DropdownMenuItem(value: value, child: Text(value)))
+              .toList(),
+          onChanged: publishing ? null : (value) {
+            final selected = rootTaxonomy.where((row) => taxonomyLabel(row) == value).toList();
             setDialog(() {
-              category = v ?? 'Other';
+              category = value ?? 'Other';
+              selectedRoot = selected.isEmpty ? null : selected.first;
+              selectedCategoryId = selectedRoot?['id']?.toString();
+              selectedCategorySlug = selectedRoot?['slug']?.toString();
+              selectedSubcategorySlug = null;
               attributes.clear();
             });
             scheduleDraftSave();
           },
         ),
-        if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
+        if (taxonomyRows.isNotEmpty && selectedCategoryId != null)
+          DropdownButtonFormField<String>(
+            key: ValueKey('taxonomy_subcategory_$selectedCategoryId'),
+            value: selectedSubcategorySlug,
+            isExpanded: true,
+            decoration: InputDecoration(labelText: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage)),
+            items: taxonomyRows
+                .where((row) => row['parent_id']?.toString() == selectedCategoryId)
+                .map((row) => DropdownMenuItem<String>(
+                  value: row['slug'].toString(),
+                  child: Text(taxonomyLabel(row)),
+                )).toList(),
+            onChanged: publishing ? null : (value) {
+              setDialog(() {
+                selectedSubcategorySlug = value;
+                attributes['subcategory'] = value ?? '';
+              });
+              scheduleDraftSave();
+            },
+          )
+        else if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
           categoryChoiceField(
             keyName: 'subcategory',
             label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
@@ -5523,7 +5772,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categorySuggestionField(
             keyName: 'brand',
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[category]!,
+            options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
           ),
         if (category != 'Other')
@@ -5563,8 +5812,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
         ],
-        if (category != 'Vehicles' && category != 'Motorcycles & Scooters')
+        if (category == 'Real Estate' || category == 'Property') ...[
+          categoryChoiceField(
+            keyName: 'property_type',
+            label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
+            options: ['Apartment','House','Land','Commercial building','Shop','Office','Warehouse','Room / studio'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'listing_type',
+            label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
+            options: ['For sale','For rent'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          categoryChoiceField(
+            keyName: 'furnished',
+            label: MarketplaceCategoryTaxonomy.label('Furnished', appLanguage),
+            options: ['Furnished','Unfurnished','Partly furnished'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
+            keyName: 'ownership',
+            label: MarketplaceCategoryTaxonomy.label('Ownership', appLanguage),
+            options: ['Freehold','Leasehold','Title deed available','Customary','Not specified'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
+        ],
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
+        ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
         Padding(
           padding: const EdgeInsets.only(top: 4),
@@ -5627,8 +5907,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory']], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':true}).select().single();
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');

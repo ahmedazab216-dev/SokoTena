@@ -132,12 +132,14 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     var listings = <Map<String, dynamic>>[];
     var inventoryAvailable = false;
     try {
-      final rows = await client.from('products')
-          .select('id,name,category,price_tzs,location,is_active,image_url,created_at,featured_until')
+      const pageSize = 30;
+      final page = await client.from('products')
+          .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
           .eq('seller_id', user.id)
           .order('created_at', ascending: false)
-          .limit(50);
-      listings = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+          .order('id', ascending: false)
+          .range(0, pageSize - 1);
+      listings = page.map((row) => Map<String, dynamic>.from(row)).toList();
       inventoryAvailable = true;
     } catch (_) {
       // Inventory access depends on the user's existing product RLS permissions.
@@ -210,7 +212,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
                     _MetricCard(title: sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: sellerAccountText(widget.languageCode, 'pointsNote')),
           _MetricCard(title: sellerAccountText(widget.languageCode, 'openCases'), value: data.casesAvailable ? '${data.openCases}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.support_agent),
           const SizedBox(height: 10),
-          _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode),
+          _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode, onChanged: () { if (mounted) setState(() => _snapshot = _load()); }),
           if (data.isStaff) ...[
             const SizedBox(height: 14),
             Card(child: ListTile(
@@ -259,17 +261,66 @@ class _SellerInventorySection extends StatefulWidget {
     required this.listings,
     required this.available,
     required this.languageCode,
+    required this.onChanged,
   });
   final List<Map<String, dynamic>> listings;
   final bool available;
   final String languageCode;
+  final VoidCallback onChanged;
 
   @override
   State<_SellerInventorySection> createState() => _SellerInventorySectionState();
 }
 
 class _SellerInventorySectionState extends State<_SellerInventorySection> {
+  static const int _pageSize = 30;
   String _filter = 'all';
+  late List<Map<String, dynamic>> _items = List<Map<String, dynamic>>.from(widget.listings);
+  bool _loadingMore = false;
+  bool _hasMore = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _hasMore = widget.listings.length == _pageSize;
+  }
+
+  @override
+  void didUpdateWidget(covariant _SellerInventorySection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.listings, widget.listings)) {
+      _items = List<Map<String, dynamic>>.from(widget.listings);
+      _hasMore = widget.listings.length == _pageSize;
+    }
+  }
+
+  Future<void> _loadMore() async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null || _loadingMore || !_hasMore) return;
+    setState(() => _loadingMore = true);
+    try {
+      final rows = await Supabase.instance.client.from('products')
+          .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
+          .eq('seller_id', user.id)
+          .order('created_at', ascending: false)
+          .order('id', ascending: false)
+          .range(_items.length, _items.length + _pageSize - 1);
+      final page = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(page);
+        _hasMore = page.length == _pageSize;
+        _loadingMore = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _loadingMore = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not load more listings: $error')),
+        );
+      }
+    }
+  }
 
   String _text(String key) {
     const copy = <String, Map<String, String>>{
@@ -282,16 +333,95 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
     return copy[lang]![key]!;
   }
 
+  Future<void> _toggleListing(Map<String, dynamic> item) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('products')
+          .update({'is_active': item['is_active'] != true, 'updated_at': DateTime.now().toIso8601String()})
+          .eq('id', item['id']).eq('seller_id', user.id);
+      widget.onChanged();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update listing: ${error}')));
+    }
+  }
+
+  Future<void> _editListing(Map<String, dynamic> item) async {
+    final name = TextEditingController(text: '${item['name'] ?? ''}');
+    final description = TextEditingController(text: '${item['description'] ?? ''}');
+    final price = TextEditingController(text: '${item['price_amount'] ?? item['price_tzs'] ?? ''}');
+    final location = TextEditingController(text: '${item['location'] ?? ''}');
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit listing'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Product name')),
+        TextField(controller: description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Description')),
+        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (TZS)')),
+        TextField(controller: location, decoration: const InputDecoration(labelText: 'Location')),
+        const SizedBox(height: 8),
+        const Text('Existing photos, video and category specifications are kept unchanged in this quick edit.', style: TextStyle(fontSize: 12)),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save changes')),
+      ],
+    ));
+    if (saved == true && mounted) {
+      final amount = int.tryParse(price.text.replaceAll(',', '').trim());
+      if (name.text.trim().length < 3 || description.text.trim().isEmpty || amount == null || amount <= 0 || location.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid name, description, price and location.')));
+      } else {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user != null) {
+          try {
+            await Supabase.instance.client.from('products').update({
+              'name': name.text.trim(), 'description': description.text.trim(),
+              'price_tzs': amount, 'price_amount': amount, 'location': location.text.trim(),
+              'updated_at': DateTime.now().toIso8601String(),
+            }).eq('id', item['id']).eq('seller_id', user.id);
+            widget.onChanged();
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save listing: ${error}')));
+          }
+        }
+      }
+    }
+    name.dispose(); description.dispose(); price.dispose(); location.dispose();
+  }
+
+  Future<void> _archiveListing(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Remove listing from the marketplace?'),
+      content: const Text('The listing will be hidden but kept in your account history so existing orders and transaction records remain safe.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep listing')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide listing')),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('products').update({
+        'is_active': false, 'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', item['id']).eq('seller_id', user.id);
+      widget.onChanged();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing hidden. Existing order history is preserved.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not hide listing: ${error}')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final active = widget.listings.where((item) => item['is_active'] == true).length;
-    final paused = widget.listings.length - active;
+    final active = _items.where((item) => item['is_active'] == true).length;
+    final paused = _items.length - active;
     final now = DateTime.now();
-    final featured = widget.listings.where((item) {
+    final featured = _items.where((item) {
       final until = DateTime.tryParse('${item['featured_until'] ?? ''}');
       return until != null && until.isAfter(now);
     }).length;
-    final visible = widget.listings.where((item) {
+    final visible = _items.where((item) {
       if (_filter == 'active') return item['is_active'] == true;
       if (_filter == 'paused') return item['is_active'] != true;
       return true;
@@ -305,12 +435,12 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
             const Icon(Icons.inventory_2_outlined),
             const SizedBox(width: 8),
             Expanded(child: Text(_text('title'), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800))),
-            Text('${widget.listings.length}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+            Text('${_items.length}${_hasMore ? '+' : ''}', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 12),
           if (!widget.available)
             Text(_text('unavailable'))
-          else if (widget.listings.isEmpty)
+          else if (_items.isEmpty)
             Text(_text('empty'))
           else ...[
             Wrap(spacing: 8, runSpacing: 8, children: [
@@ -328,9 +458,17 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
             if (visible.isEmpty)
               Text(_text('noMatch'))
             else
-              for (final item in visible.take(20)) _InventoryListingTile(item: item, languageCode: widget.languageCode),
-            if (visible.length > 20)
-              Text('+ ${visible.length - 20} more listings', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              for (final item in visible) _InventoryListingTile(item: item, languageCode: widget.languageCode, onEdit: () => _editListing(item), onToggle: () => _toggleListing(item), onArchive: () => _archiveListing(item)),
+            if (_hasMore) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _loadingMore ? null : _loadMore,
+                icon: _loadingMore
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.expand_more),
+                label: Text(_loadingMore ? 'Loading…' : 'Load more listings'),
+              ),
+            ],
           ],
         ]),
       ),
@@ -351,9 +489,10 @@ class _InventoryCount extends StatelessWidget {
 }
 
 class _InventoryListingTile extends StatelessWidget {
-  const _InventoryListingTile({required this.item, required this.languageCode});
+  const _InventoryListingTile({required this.item, required this.languageCode, required this.onEdit, required this.onToggle, required this.onArchive});
   final Map<String, dynamic> item;
   final String languageCode;
+  final VoidCallback onEdit, onToggle, onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -383,7 +522,22 @@ class _InventoryListingTile extends StatelessWidget {
       title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • ${sellerAccountText(languageCode, 'featured')}' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
       isThreeLine: true,
-      trailing: Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+        PopupMenuButton<String>(
+          tooltip: 'Manage listing',
+          onSelected: (value) {
+            if (value == 'edit') onEdit();
+            if (value == 'toggle') onToggle();
+            if (value == 'archive') onArchive();
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+            PopupMenuItem(value: 'toggle', child: Text(isActive ? 'Pause listing' : 'Activate listing')),
+            const PopupMenuItem(value: 'archive', child: Text('Hide from marketplace')),
+          ],
+        ),
+      ]),
     );
   }
 }
