@@ -567,7 +567,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             child: AnimatedBuilder(
               animation: _controller,
               builder: (context, child) {
-                final opacity = ((_controller.value - .62) / .25).clamp(0.0, 1.0).toDouble();
+                final opacity = ((_controller.value - .86) / .12).clamp(0.0, 1.0).toDouble();
                 return Opacity(
                   opacity: opacity,
                   child: Transform.scale(
