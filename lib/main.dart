@@ -35,6 +35,7 @@ import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'seller_store_page.dart';
+import 'seller_shop_management_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
@@ -981,11 +982,11 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
           fit:StackFit.expand,
           children:[
             _photo(photos.first),
-            if(photos.length>1)
+            if(photos.isNotEmpty)
               Positioned(right:7,top:7,child:Container(
                 padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
                 decoration:BoxDecoration(color:Colors.black.withOpacity(.68),borderRadius:BorderRadius.circular(20)),
-                child:Text('${photos.length} photos',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+                child:Text('${photos.length} ${photos.length == 1 ? 'photo' : 'photos'}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
               )),
           ],
         ),
@@ -2410,11 +2411,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
-        floatingActionButton: FloatingActionButton.small(
+        floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
           backgroundColor: green, foregroundColor: Colors.white,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
-          child: const Icon(Icons.auto_awesome_rounded, size: 20),
+          icon: const Icon(Icons.auto_awesome_rounded),
+          label: const Text('Ask AI',style:TextStyle(fontWeight:FontWeight.w800)),
         ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
           margin:const EdgeInsets.fromLTRB(8,2,8,4),
@@ -2828,6 +2830,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Restore the branded welcome and rotating promotions directly at the top of Home.
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(12,8,12,8),
+      child: Material(
+        color: const Color(0xFFE8F5E9),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())),
+          child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+            const CircleAvatar(radius:24,backgroundColor:Color(0xFF1EB53A),child:Icon(Icons.auto_awesome,color:Colors.white)),
+            const SizedBox(width:12),
+            const Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text('Need help? Your AI assistant is here',style:TextStyle(fontWeight:FontWeight.w800,fontSize:14)),
+              SizedBox(height:3),
+              Text('Create an ad, choose a title, understand prices or find the right product.',style:TextStyle(fontSize:12),maxLines:2),
+            ])),
+            const Icon(Icons.arrow_forward_ios,size:16),
+          ])),
+        ),
+      ),
+    )),
     SliverToBoxAdapter(child: MarketplaceLiveGridShowcase(
       items: _liveShowcaseProducts.map((p) => MarketplaceMediaItem(
         name: p.name,
@@ -3681,8 +3704,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
               if (order.online && order.id != null &&
-                  const ['awaiting_payment','pending','confirmed'].contains(order.status) &&
-                  (order.details?['payment_status'] ?? '') != 'paid')
+                  const ['pending','confirmed'].contains(order.status) &&
+                  const ['pending','failed'].contains((order.details?['payment_status'] ?? '').toString()))
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
@@ -4024,6 +4047,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               icon:const Icon(Icons.fact_check_outlined),label:const Text('View seller request status')))),
           ]);
           if(role=='seller') return Column(children:[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
+              icon:const Icon(Icons.storefront),label:const Text('My Shop • Manage store, shelves & departments')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:const Text('My seller commission • 5%')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
@@ -5702,8 +5728,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
         if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:(){setDialog(()=>photos.removeAt(i));scheduleDraftSave();},child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
-        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clip can help buyers see the item clearly and may help it sell faster. You can skip video and publish with photos only.',style:TextStyle(fontSize:11,color:Colors.black54)))),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
+        if(photos.isNotEmpty) ...[
+          const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:8,bottom:4),child:Text('Need a little help?',style:TextStyle(fontWeight:FontWeight.w800)))),
+          Wrap(spacing:8,runSpacing:6,children:[
+            ActionChip(avatar:const Icon(Icons.price_change_outlined,size:17),label:const Text('Help me choose a price'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'I am listing a product on SokoLink. Help me choose a fair asking price in Tanzanian shillings. Ask for its name, model, condition, age and location. Do not invent or claim an exact current market price.')))),
+            ActionChip(avatar:const Icon(Icons.checklist_outlined,size:17),label:const Text('What else should I add?'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'Guide me through the details and photos buyers need for a clear, trustworthy used-item listing.')))),
+          ]),
+        ],
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('A product video is required before publishing. Add a clear clip up to 60 seconds so buyers can inspect the item.',style:TextStyle(fontSize:11,color:Colors.black54)))),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add required video (up to 60 seconds)':'Required video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
@@ -5770,7 +5803,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
         if (category != 'Other')
           categorySuggestionField(
-            keyName: 'brand',
+            // The live taxonomy stores vehicle manufacturers under the canonical
+            // "make" key. Other departments use the general "brand" key.
+            keyName: MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
             options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
@@ -5779,7 +5814,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
-            options: MarketplaceCategoryTaxonomy.suggestionsFor(category, (attributes['brand'] ?? '').toString()),
+            options: MarketplaceCategoryTaxonomy.suggestionsFor(
+              category,
+              (attributes[MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)] ?? '').toString(),
+            ),
             setDialog: setDialog,
           ),
         if (category == 'Vehicles' || category == 'Motorcycles & Scooters') ...[
@@ -5804,7 +5842,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog: setDialog,
             ),
           categoryChoiceField(
-            keyName: 'fuel_type',
+            // Keep the attribute key aligned with marketplace_category_attributes.
+            keyName: MarketplaceCategoryTaxonomy.vehicleFuelAttributeKey,
             label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
@@ -5862,6 +5901,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+         if(video==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A product video is required before publishing. Add a clip up to 60 seconds.')));return;}
         final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
         final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {

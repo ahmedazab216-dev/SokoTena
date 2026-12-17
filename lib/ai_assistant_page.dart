@@ -5,7 +5,8 @@ const _aiGreen = Color(0xFF1EB53A);
 const _aiInk = Color(0xFF102544);
 
 class AiAssistantPage extends StatefulWidget {
-  const AiAssistantPage({super.key});
+  const AiAssistantPage({super.key, this.initialPrompt});
+  final String? initialPrompt;
   @override State<AiAssistantPage> createState() => _AiAssistantPageState();
 }
 
@@ -16,10 +17,21 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialPrompt != null) _input.text = widget.initialPrompt!;
+  }
+
+  @override
   void dispose() {
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _sendPrompt(String prompt) {
+    _input.text = prompt;
+    _send();
   }
 
   Future<void> _send() async {
@@ -66,6 +78,18 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
   }
 
+  Widget _suggestion(IconData icon, String title, String prompt) => Card(
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 8),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    child: ListTile(
+      leading: CircleAvatar(backgroundColor: const Color(0xFFE8F5E9), child: Icon(icon,color:_aiGreen)),
+      title: Text(title,style:const TextStyle(fontWeight:FontWeight.w700,color:_aiInk)),
+      trailing: const Icon(Icons.arrow_forward_ios,size:15,color:_aiGreen),
+      onTap: _busy ? null : () => _sendPrompt(prompt),
+    ),
+  );
+
   void _jumpToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scroll.hasClients) {
@@ -97,9 +121,18 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         ]),
       ),
       Expanded(child: _messages.isEmpty
-        ? const Center(child: Padding(padding: EdgeInsets.all(28), child: Text(
-            'Hello! I am your SokoTena assistant. How can I help you today?',
-            textAlign: TextAlign.center, style: TextStyle(color: _aiInk, fontSize: 18, fontWeight: FontWeight.w600))))
+        ? SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16,8,16,18),child:Column(children:[
+            const Text('Hello! I am your SokoTena assistant. I can guide you step by step so using the app feels simple.',textAlign:TextAlign.center,style:TextStyle(color:_aiInk,fontSize:18,fontWeight:FontWeight.w700)),
+            const SizedBox(height:16),
+            _suggestion(Icons.campaign_outlined,'Help me advertise an item','Help me create a clear and attractive listing. Ask me for the product photo and details.'),
+            _suggestion(Icons.title,'Suggest a good title','Help me write a searchable title for my product.'),
+            _suggestion(Icons.price_change_outlined,'Help me choose a price','Help me understand how to set a fair price in Tanzanian shillings. Ask for the item details and condition.'),
+            _suggestion(Icons.photo_camera_back_outlined,'I have a product photo','Guide me on what you can identify from my photo and what details I must confirm.'),
+            _suggestion(Icons.search,'Help me find something','Help me describe what I want to buy so I can search more accurately.'),
+            _suggestion(Icons.shopping_bag_outlined,'Help with an order or return','Explain how to manage, cancel or ask about an order.'),
+            const SizedBox(height:8),
+            const Text('You stay in control: the assistant suggests; you review before an ad, price or order is changed.',textAlign:TextAlign.center,style:TextStyle(color:_aiInk,fontSize:12)),
+          ]))
         : ListView.builder(
             controller: _scroll,
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'ai_assistant_page.dart';
 
 class SellerAiListingAssistantPage extends StatefulWidget {
   const SellerAiListingAssistantPage({super.key, this.languageCode = 'en'});
@@ -180,6 +181,23 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
           icon: const Icon(Icons.add_a_photo_outlined),
           label: Text(_photos.isEmpty ? 'Choose product photos (1–3)' : 'Change photos (${_photos.length}/3)'),
         ),
+        if (_photos.isNotEmpty) ...[
+          Container(
+            margin: const EdgeInsets.only(top:10,bottom:8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color:const Color(0xFFE8F5E9),borderRadius:BorderRadius.circular(14)),
+            child: const Row(children:[
+              Icon(Icons.lightbulb_outline,color:Color(0xFF1EB53A)),
+              SizedBox(width:8),
+              Expanded(child:Text('I can help with your photo. Choose what you need next.',style:TextStyle(fontWeight:FontWeight.w700))),
+            ]),
+          ),
+          Wrap(spacing:8,runSpacing:8,children:[
+            ActionChip(avatar:const Icon(Icons.title,size:18),label:const Text('Suggest a title & description'),onPressed:_generating||_saving?null:_generate),
+            ActionChip(avatar:const Icon(Icons.price_change_outlined,size:18),label:const Text('Help me choose a price'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'I have uploaded product photos in the listing workflow. Help me choose a fair asking price in Tanzanian shillings. Ask me for the product name, model, condition, age and location if needed. Do not invent a market price.')))),
+            ActionChip(avatar:const Icon(Icons.checklist,size:18),label:const Text('What details are missing?'),onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'Guide me through the important details to confirm before publishing my product listing: condition, model, included accessories, defects, location and price.')))),
+          ]),
+        ],
         if (_photos.isNotEmpty) SizedBox(
           height: 112,
           child: ListView.separated(

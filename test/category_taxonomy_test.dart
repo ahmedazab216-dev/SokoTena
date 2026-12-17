@@ -3,6 +3,12 @@ import 'package:sokotena/category_taxonomy.dart';
 
 void main() {
   group('MarketplaceCategoryTaxonomy', () {
+    test('uses database-compatible keys for vehicle manufacturer and fuel', () {
+      expect(MarketplaceCategoryTaxonomy.brandAttributeKeyFor('Vehicles'), 'make');
+      expect(MarketplaceCategoryTaxonomy.brandAttributeKeyFor('Phones & tablets'), 'brand');
+      expect(MarketplaceCategoryTaxonomy.vehicleFuelAttributeKey, 'fuel');
+    });
+
     test('provides a separate Real Estate category with selectable subcategories', () {
       expect(MarketplaceCategoryTaxonomy.subcategories['Real Estate'], containsAll([
         'Apartments', 'Houses', 'Land', 'Shops', 'Offices',

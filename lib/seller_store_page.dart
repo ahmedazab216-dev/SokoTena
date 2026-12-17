@@ -25,6 +25,8 @@ class _SellerStorePageState extends State<SellerStorePage> {
   Map<String, dynamic>? _contacts;
   Map<String, dynamic>? _rating;
   List<Map<String, dynamic>> _products = [];
+  List<Map<String, dynamic>> _departments = [];
+  List<Map<String, dynamic>> _shelves = [];
   bool _loading = true;
   bool _loadingMore = false;
   bool _hasMore = true;
@@ -49,7 +51,7 @@ class _SellerStorePageState extends State<SellerStorePage> {
       final db = Supabase.instance.client;
       final business = await db
           .from('seller_business_profiles')
-          .select('id,business_name,business_category,description,city,area,avatar_url,avatar_icon,is_public,created_at')
+          .select('id,business_name,business_category,description,city,area,avatar_url,avatar_icon,banner_url,gallery_urls,is_public,created_at')
           .eq('id', widget.sellerId)
           .eq('is_public', true)
           .maybeSingle();
@@ -61,12 +63,16 @@ class _SellerStorePageState extends State<SellerStorePage> {
         db.from('seller_public_profiles').select('full_name').eq('id', widget.sellerId).maybeSingle(),
         db.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id', widget.sellerId).eq('contact_visible', true).maybeSingle(),
         db.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id', widget.sellerId).maybeSingle(),
+        db.from('seller_shop_departments').select('id,name,description').eq('seller_id', widget.sellerId).eq('is_active', true).order('sort_order'),
+        db.from('seller_shop_shelves').select('id,title,caption,image_url,price_notes').eq('seller_id', widget.sellerId).eq('is_active', true).order('sort_order'),
       ]);
       if (!mounted) return;
       setState(() {
         _business = Map<String, dynamic>.from(business);
         _contacts = results[1] == null ? null : Map<String, dynamic>.from(results[1] as Map);
         _rating = results[2] == null ? null : Map<String, dynamic>.from(results[2] as Map);
+        _departments = List<Map<String,dynamic>>.from(results[3] as List);
+        _shelves = List<Map<String,dynamic>>.from(results[4] as List);
       });
       await _loadProducts(reset: true);
     } catch (error) {
@@ -131,6 +137,17 @@ class _SellerStorePageState extends State<SellerStorePage> {
                   : RefreshIndicator(
                       onRefresh: () async { _error = null; await _loadProducts(reset: true); },
                       child: CustomScrollView(slivers: [
+                        if ((business?['banner_url'] ?? '').toString().isNotEmpty)
+                          SliverToBoxAdapter(child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16,12,16,0),
+                            child: ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(business!['banner_url'].toString(),height:140,width:double.infinity,fit:BoxFit.cover)),
+                          )),
+                        if ((business?['gallery_urls'] as List? ?? const []).isNotEmpty)
+                          SliverToBoxAdapter(child:SizedBox(height:116,child:ListView(
+                            padding:const EdgeInsets.symmetric(horizontal:16,vertical:8),
+                            scrollDirection:Axis.horizontal,
+                            children:(business!['gallery_urls'] as List).map((url)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(url.toString(),width:120,height:100,fit:BoxFit.cover)))).toList(),
+                          ))),
                         SliverToBoxAdapter(child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Card(child: Padding(
@@ -171,6 +188,40 @@ class _SellerStorePageState extends State<SellerStorePage> {
                             ]),
                           )),
                         )),
+                        if (_departments.isNotEmpty)
+                          SliverToBoxAdapter(child:Padding(
+                            padding:const EdgeInsets.fromLTRB(14,4,14,10),
+                            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                              Text(_t('Shop departments','Sehemu za duka','Rayons de la boutique','أقسام المتجر'),style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+                              const SizedBox(height:6),
+                              Wrap(spacing:7,runSpacing:5,children:_departments.map((d)=>Chip(label:Text(d['name'].toString()),avatar:const Icon(Icons.category_outlined,size:16))).toList()),
+                            ]),
+                          )),
+                        if (_shelves.isNotEmpty)
+                          SliverToBoxAdapter(child:Padding(
+                            padding:const EdgeInsets.fromLTRB(14,4,14,12),
+                            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                              Text(_t('Shop shelves','Rafu za duka','Étagères de la boutique','أرفف المتجر'),style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w800)),
+                              const SizedBox(height:8),
+                              ..._shelves.map((shelf)=>Card(clipBehavior:Clip.antiAlias,child:InkWell(
+                                onTap:()=>showDialog<void>(context:context,builder:(ctx)=>Dialog(child:InteractiveViewer(child:Image.network(shelf['image_url'].toString(),fit:BoxFit.contain)))),
+                                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                                  Image.network(shelf['image_url'].toString(),height:190,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox(height:100,child:Icon(Icons.broken_image_outlined))),
+                                  Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                    Text(shelf['title'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
+                                    if((shelf['caption']??'').toString().isNotEmpty)Text(shelf['caption'].toString()),
+                                    if((shelf['price_notes'] as List? ?? const []).isNotEmpty)
+                                      Padding(padding:const EdgeInsets.only(top:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                        Text(_t('Prices / item labels','Bei za bidhaa','Prix / articles','الأسعار / المنتجات'),style:const TextStyle(fontWeight:FontWeight.w700)),
+                                        ...((shelf['price_notes'] as List).map((v)=>Text('• ${v.toString()}'))),
+                                      ])),
+                                    const SizedBox(height:4),
+                                    Text(_t('Tap photo to zoom','Gusa picha ili kukuza','Touchez la photo pour zoomer','اضغط على الصورة للتكبير'),style:Theme.of(context).textTheme.bodySmall),
+                                  ])),
+                                ]),
+                              ))),
+                            ]),
+                          )),
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           sliver: _products.isEmpty
