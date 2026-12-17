@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'seller_order_details_page.dart';
 
 /// Seller-facing listing and incoming-order manager. Product removal is a
 /// reversible soft-hide so order history and audit references remain intact.
@@ -166,7 +167,15 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
         :ListView.builder(itemCount:_orders.length,itemBuilder:(ctx,i){
           final row=_orders[i], order=Map<String,dynamic>.from(row['orders'] as Map? ?? {});
           final status=(order['status']??row['fulfillment_status']??'pending').toString();
-          return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:InkWell(
+            borderRadius:BorderRadius.circular(12),
+            onTap:() async {
+              final changed=await Navigator.of(ctx).push<bool>(MaterialPageRoute<bool>(
+                builder:(_)=>SellerOrderDetailsPage(row:row,order:order,languageCode:widget.languageCode),
+              ));
+              if(changed==true && mounted) await _loadOrders();
+            },
+            child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Order ${order['order_number']??row['order_id']}',style:const TextStyle(fontWeight:FontWeight.w800)),
             Text((row['product_name']??'Product').toString()),
             Text('Qty: ${row['quantity']??1} • TZS ${row['line_total_tzs']??0}'),
@@ -178,7 +187,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
                 if(status=='preparing')TextButton(onPressed:()=>_advanceOrder(row,'out_for_delivery'),child:const Text('Out for delivery')),
                 if(status=='pending')TextButton(onPressed:()=>_advanceOrder(row,'confirmed'),child:const Text('Confirm order')),
               ]),
-          ])));
+          ]))));
         })),
     ]),
   );
