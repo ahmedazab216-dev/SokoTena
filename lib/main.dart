@@ -47,6 +47,8 @@ import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
 import 'terms_acceptance_page.dart';
+import 'brand_motion_splash.dart';
+import 'my_listings_orders_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -987,6 +989,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
+  final GlobalKey<ScaffoldState> _homeScaffoldKey = GlobalKey<ScaffoldState>();
   bool darkMode = false;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -2389,6 +2392,32 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Directionality(
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
+        key: _homeScaffoldKey,
+        drawer: Drawer(
+          child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
+            DrawerHeader(decoration: const BoxDecoration(color: Color(0xFF0B5D1E)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SokoLinkLogo(size: 68),
+              const SizedBox(height: 8),
+              const Text('SokoLink', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text(Supabase.instance.client.auth.currentUser?.email ?? 'My Account', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ])),
+            ListTile(leading: const Icon(Icons.inventory_2_outlined), title: const Text('My listings & orders'), onTap: () {
+              Navigator.pop(context);
+              if (Supabase.instance.client.auth.currentUser == null) { _emailSignIn(); return; }
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyListingsOrdersPage(languageCode: appLanguage)));
+            }),
+            ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text(tr('Orders')), onTap: () { Navigator.pop(context); setState(() => tab = 3); }),
+            ListTile(leading: const Icon(Icons.favorite_border), title: Text(tr('Saved')), onTap: () { Navigator.pop(context); setState(() => tab = 1); }),
+            ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: Text(tr('Cart')), onTap: () { Navigator.pop(context); setState(() => tab = 2); }),
+            if (role == 'seller') ListTile(leading: const Icon(Icons.storefront_outlined), title: const Text('My Shop'), onTap: () {
+              Navigator.pop(context);
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerShopManagementPage(languageCode: appLanguage)));
+            }),
+            const Divider(),
+            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('Account settings & more'), onTap: () { Navigator.pop(context); setState(() => tab = 4); }),
+            ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); _signOut(); }),
+          ])),
+        ),
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
@@ -2422,7 +2451,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(()=>tab=index); _saveShoppingState(); } },
+      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(()=>tab=index); _saveShoppingState(); if(index==4){ WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) _homeScaffoldKey.currentState?.openDrawer(); }); } } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
