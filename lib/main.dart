@@ -6084,12 +6084,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setDialog: setDialog,
           ),
           categoryChoiceField(
-            keyName: 'body_type',
-            label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
-            options: ['Sedan','Hatchback','SUV','Wagon','Pickup','Van','Minibus','Bus','Truck','Coupe','Convertible'],
-            setDialog: setDialog,
-          ),
-          categoryChoiceField(
             keyName: 'drivetrain',
             label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
             options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
