@@ -6137,7 +6137,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
-            options: ['Apartment','House','Villa','Bungalow','Studio apartment','Bedsitter','Land','Commercial building','Shop','Office','Warehouse','Townhouse','Duplex','Penthouse','Condo','Farm house','Room / studio','Other'],
+            options: ['Apartment','House','Villa','Bungalow','Studio apartment','Bedsitter','Block of flats','Chalet','Condo','Duplex','Farm house','Maisonette','Mansion','Mini flat','Penthouse','Room & parlour','Shared apartment','Townhouse / terrace','Land','Commercial building','Shop','Office','Warehouse','Room / studio','Other'],
             setDialog: setDialog,
           ),
           categoryChoiceField(
