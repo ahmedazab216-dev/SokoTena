@@ -91,6 +91,42 @@ on conflict(category_id,attribute_key) do update set
  options=excluded.options,is_filterable=excluded.is_filterable,
  is_required=excluded.is_required,sort_order=excluded.sort_order;
 
+-- Add Jiji-style vehicle filters and Tanzania-specific land due-diligence fields.
+insert into public.marketplace_category_attributes(
+  category_id,attribute_key,label_translations,input_type,options,
+  is_filterable,is_required,sort_order
+)
+select c.id,d.attribute_key,jsonb_build_object('en',d.en,'sw',d.sw,'fr',d.fr,'ar',d.ar),
+       d.input_type,d.options,true,false,d.sort_order
+from public.marketplace_categories c
+cross join (values
+  ('drivetrain','Drivetrain','Mfumo wa kuendesha','Transmission','نظام الدفع','select','["FWD","RWD","4WD","AWD","2WD"]'::jsonb,10),
+  ('registered','Registered in Tanzania','Imesajiliwa Tanzania','Immatriculé en Tanzanie','مسجلة في تنزانيا','select','["Registered","Not registered","Import pending"]'::jsonb,11),
+  ('colour','Colour','Rangi','Couleur','اللون','text','[]'::jsonb,12),
+  ('powertrain_type','Powertrain type','Aina ya mfumo wa nguvu','Type de motorisation','نوع منظومة الدفع','select','["Petrol","Diesel","Hybrid","Plug-in hybrid","Electric","LPG"]'::jsonb,13)
+) as d(attribute_key,en,sw,fr,ar,input_type,options,sort_order)
+where c.slug='cars'
+on conflict(category_id,attribute_key) do nothing;
+
+insert into public.marketplace_category_attributes(
+  category_id,attribute_key,label_translations,input_type,options,
+  is_filterable,is_required,sort_order
+)
+select c.id,d.attribute_key,jsonb_build_object('en',d.en,'sw',d.sw,'fr',d.fr,'ar',d.ar),
+       d.input_type,d.options,true,false,d.sort_order
+from public.marketplace_categories c
+cross join (values
+  ('land_size_m2','Land size (m²)','Ukubwa wa kiwanja (m²)','Superficie du terrain (m²)','مساحة الأرض (م²)','number','[]'::jsonb,10),
+  ('land_use','Land use','Matumizi ya ardhi','Usage du terrain','استخدام الأرض','select','["Residential","Commercial","Agricultural","Industrial","Mixed use"]'::jsonb,11),
+  ('title_status','Title / document status','Hali ya hati','Statut du titre / document','حالة سند الملكية / المستندات','select','["Title deed available","Offer letter","Customary ownership","Leasehold","Not specified"]'::jsonb,12),
+  ('zoning','Zoning / permitted use','Matumizi yanayoruhusiwa','Zonage / usage autorisé','التصنيف التنظيمي / الاستخدام المسموح','text','[]'::jsonb,13),
+  ('road_access','Road access','Ufikiaji wa barabara','Accès routier','الوصول إلى الطريق','select','["Paved road","Gravel road","Unpaved road","No direct access"]'::jsonb,14),
+  ('frontage_m','Road frontage (m)','Upana wa mbele (m)','Façade sur route (m)','واجهة الطريق (م)','number','[]'::jsonb,15),
+  ('utilities','Utilities available','Huduma zilizopo','Raccordements disponibles','الخدمات المتاحة','multiselect','["Electricity","Water","Sewage","Internet","Street lighting"]'::jsonb,16)
+) as d(attribute_key,en,sw,fr,ar,input_type,options,sort_order)
+where c.slug='property'
+on conflict(category_id,attribute_key) do nothing;
+
 -- Reuse the correct filter schema on every browse branch, not just the parent
 -- Cars/Property categories. Existing specialized definitions take precedence.
 insert into public.marketplace_category_attributes(
