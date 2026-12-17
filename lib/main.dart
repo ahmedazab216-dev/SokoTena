@@ -2567,13 +2567,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }
     } catch (error) {
       debugPrint('SokoLink Smart Search request failed: $error');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Smart Search is temporarily unavailable. Your original search is still available; please try again later.'),
-          ),
-        );
+      if (!mounted) return;
+      // No-cost fallback: preserve the user's words and extract only explicit
+      // category, Tanzania location and TZS price hints without inventing filters.
+      final normalized = query.toLowerCase();
+      var fallbackMin = '';
+      var fallbackMax = '';
+      var fallbackLocation = '';
+      final range = RegExp(r'(\\d[\\d,]*)\\s*(?:-|to)\\s*(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+      if (range != null) {
+        fallbackMin = range.group(1)!.replaceAll(',', '');
+        fallbackMax = range.group(2)!.replaceAll(',', '');
+      } else {
+        final upper = RegExp(r'(?:under|below|less than|up to|maximum|max)\\s*(?:tzs\\s*)?(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+        final lower = RegExp(r'(?:over|above|more than|from|at least|minimum|min)\\s*(?:tzs\\s*)?(\\d[\\d,]*)', caseSensitive: false).firstMatch(query);
+        if (upper != null) fallbackMax = upper.group(1)!.replaceAll(',', '');
+        if (lower != null) fallbackMin = lower.group(1)!.replaceAll(',', '');
       }
+      for (final entry in regionDistricts.entries) {
+        final regionMatch = normalized.contains(entry.key.toLowerCase());
+        final district = entry.value.cast<String?>().firstWhere(
+          (value) => value != null && normalized.contains(value.toLowerCase()),
+          orElse: () => null,
+        );
+        if (regionMatch || district != null) {
+          fallbackLocation = district ?? entry.key;
+          break;
+        }
+      }
+      final matchedCategory = cats.indexWhere((value) =>
+          value != 'All' && normalized.contains(value.toLowerCase()));
+      setState(() {
+        search = query;
+        locationFilter = fallbackLocation;
+        minPriceFilter = fallbackMin;
+        maxPriceFilter = fallbackMax;
+        if (matchedCategory > 0) category = matchedCategory;
+        _budgetController.text = fallbackMin.isNotEmpty && fallbackMax.isNotEmpty
+            ? '$fallbackMin - $fallbackMax TZS'
+            : fallbackMin.isNotEmpty
+                ? 'From $fallbackMin TZS'
+                : fallbackMax.isNotEmpty ? 'Up to $fallbackMax TZS' : '';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('AI search is offline. Basic Tanzania category, location and price filters were applied; your full text search is preserved.'),
+        ),
+      );
     }
   }
 
