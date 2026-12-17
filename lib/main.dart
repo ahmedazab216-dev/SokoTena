@@ -297,6 +297,10 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     canvas.drawCircle(coin,radius,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.1),accent.withOpacity(.02),Colors.transparent]).createShader(coinRect));
     final line=Paint()..color=accent.withOpacity(.1)..style=PaintingStyle.stroke..strokeWidth=1;
     for(var i=0;i<4;i++){final r=size.width*(.22+i*.055);canvas.drawArc(Rect.fromCircle(center:Offset(size.width*.94,size.height*.82),radius:r),math.pi*1.05,math.pi*.72,false,line);}
+    if (!darkMode && style == 0) {
+      // Bright yellow means a true vivid yellow background, not a pale cream gradient.
+      canvas.drawColor(flagYellow, BlendMode.src);
+    }
   }
   @override
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style||oldDelegate.darkMode!=darkMode;
