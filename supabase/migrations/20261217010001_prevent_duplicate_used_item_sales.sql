@@ -142,3 +142,17 @@ BEGIN
   RETURN v_order_id;
 END;
 $function$;
+
+-- Hide existing listings that already have an open order. Keep all order
+-- records intact for the seller/admin to review and resolve.
+UPDATE public.products p
+SET is_active = false
+WHERE p.is_active = true
+  AND EXISTS (
+    SELECT 1
+    FROM public.order_items oi
+    JOIN public.orders o ON o.id = oi.order_id
+    WHERE oi.product_id = p.id
+      AND o.status NOT IN ('cancelled', 'returned', 'refunded')
+      AND o.payment_status IS DISTINCT FROM 'failed'
+  );
