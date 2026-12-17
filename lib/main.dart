@@ -982,11 +982,11 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
           fit:StackFit.expand,
           children:[
             _photo(photos.first),
-            if(photos.length>1)
+            if(photos.isNotEmpty)
               Positioned(right:7,top:7,child:Container(
                 padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
                 decoration:BoxDecoration(color:Colors.black.withOpacity(.68),borderRadius:BorderRadius.circular(20)),
-                child:Text('${photos.length} photos',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+                child:Text('${photos.length} ${photos.length == 1 ? 'photo' : 'photos'}',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
               )),
           ],
         ),
@@ -5735,8 +5735,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ActionChip(avatar:const Icon(Icons.checklist_outlined,size:17),label:const Text('What else should I add?'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'Guide me through the details and photos buyers need for a clear, trustworthy used-item listing.')))),
           ]),
         ],
-        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clip can help buyers see the item clearly and may help it sell faster. You can skip video and publish with photos only.',style:TextStyle(fontSize:11,color:Colors.black54)))),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('A product video is required before publishing. Add a clear clip up to 60 seconds so buyers can inspect the item.',style:TextStyle(fontSize:11,color:Colors.black54)))),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add required video (up to 60 seconds)':'Required video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
@@ -5901,6 +5901,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+         if(video==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A product video is required before publishing. Add a clip up to 60 seconds.')));return;}
         final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
         final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {
