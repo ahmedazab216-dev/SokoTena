@@ -9,10 +9,10 @@ required = (
     "WelcomeMarketplaceHero(",
     "MarketplacePromoBanner(",
     "TanzaniaFlagBackgroundPainter",
-    "SokoCoinIntroPainter",
+    "SokoLinkBrandLoop",
 )
 missing = [token for token in required if token not in source]
 if missing:
     raise SystemExit("Missing required marketplace UI components: " + ", ".join(missing))
 
-print("Verified animated welcome, promo banner, Tanzania background and coin intro; source left unchanged.")
+print("Verified animated welcome, promo banner, Tanzania background and horizontal rhino-led SokoLink brand loop; source left unchanged.")
