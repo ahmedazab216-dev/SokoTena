@@ -3704,8 +3704,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 style: TextStyle(fontSize: 11, color: Colors.deepOrange),
               ),
               if (order.online && order.id != null &&
-                  const ['awaiting_payment','pending','confirmed'].contains(order.status) &&
-                  (order.details?['payment_status'] ?? '') != 'paid')
+                  const ['pending','confirmed'].contains(order.status) &&
+                  const ['pending','failed'].contains((order.details?['payment_status'] ?? '').toString()))
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
