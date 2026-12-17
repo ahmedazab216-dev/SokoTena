@@ -377,8 +377,24 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
             await Supabase.instance.client.from('products').update({
               'name': name.text.trim(), 'description': description.text.trim(),
               'price_tzs': amount, 'price_amount': amount, 'location': location.text.trim(),
-              'updated_at': DateTime.now().toIso8601String(),
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
             }).eq('id', item['id']).eq('seller_id', user.id);
+            try {
+              final review = await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai', body: {
+                'mode': 'listing_moderate', 'product_id': item['id'].toString(),
+                'language': widget.languageCode,
+              });
+              final reviewData = review.data is Map ? Map<String,dynamic>.from(review.data as Map) : <String,dynamic>{};
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+                reviewData['approved'] == true
+                  ? 'Listing updated and approved by AI.'
+                  : 'Listing saved but remains hidden: ${reviewData['reason'] ?? reviewData['error'] ?? 'AI review is pending.'}',
+              )));
+            } catch (reviewError) {
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+                'Listing saved but remains hidden until AI review completes: $reviewError',
+              )));
+            }
             widget.onChanged();
           } catch (error) {
             if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save listing: ${error}')));
