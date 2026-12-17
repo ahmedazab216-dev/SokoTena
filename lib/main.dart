@@ -1813,6 +1813,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
         }
       }
+      if (_browseSubcategory.isNotEmpty) {
+        productQuery = productQuery.ilike('attributes->>subcategory', '%$_browseSubcategory%');
+      }
       final rows = await productQuery
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
@@ -3095,7 +3098,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             visualDensity:VisualDensity.compact,
             label:Text(value,style:TextStyle(fontSize:10,color:selected?Colors.white:ink)),
             selected:selected,
-            onSelected:(_){setState(()=>_browseSubcategory=selected?'':key);},
+            onSelected:(_){setState(()=>_browseSubcategory=selected?'':key);_loadOnlineProducts();},
             selectedColor:green,
             backgroundColor:Theme.of(context).colorScheme.surface,
             side:BorderSide.none,
@@ -5810,13 +5813,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required List<String> options,
       required StateSetter setDialog,
     }) {
-      final current = (attributes[keyName] ?? '').toString();
+      final storedCurrent = (attributes[keyName] ?? '').toString();
+      final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
       return DropdownButtonFormField<String>(
         key: ValueKey('${keyName}_${category}_${options.length}'),
-        value: options.contains(current) ? current : null,
+        value: keyName == 'subcategory'
+            ? (options.map(MarketplaceCategoryTaxonomy.slugFor).contains(current) ? current : null)
+            : (options.contains(current) ? current : null),
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
-        items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+        items: options.map((value) => DropdownMenuItem(
+          value: keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(value) : value,
+          child: Text(value),
+        )).toList(),
         onChanged: publishing ? null : (value) {
           setDialog(() => attributes[keyName] = value ?? '');
           scheduleDraftSave();
