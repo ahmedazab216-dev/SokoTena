@@ -1765,7 +1765,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},
       'Home':{'ar':'الرئيسية','sw':'Nyumbani','fr':'Accueil'},
-      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Only one unit is available for each used-item listing.':{'ar':'المتاح قطعة واحدة فقط من هذا الإعلان.','sw':'Bidhaa hii inapatikana kwa kipande kimoja tu.','fr':'Un seul exemplaire est disponible pour cette annonce.'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -2259,17 +2259,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
   void changeQty(Product p,int delta) {
+    final current = cart[p.id] ?? 0;
+    final next = current + delta;
+    if (next > 1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Only one unit is available for each used-item listing.'))),
+      );
+      return;
+    }
     setState(() {
-      final current = cart[p.id] ?? 0;
-      final next = current + delta;
       if (next <= 0) {
         cart.remove(p.id);
-      } else if (next == 1) {
-        cart[p.id] = 1;
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Only one unit is available for each used-item listing.'))),
-        );
+        cart[p.id] = 1;
       }
     });
     _saveShoppingState();
