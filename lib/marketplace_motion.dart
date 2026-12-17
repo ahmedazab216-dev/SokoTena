@@ -412,9 +412,9 @@ class _MarketplaceLiveGridShowcaseState extends State<MarketplaceLiveGridShowcas
         if (count > 1) setState(() => _photoIndexes[index] = (_photoIndexes[index] + 1) % count);
       }));
       _timers.add(Timer.periodic(Duration(milliseconds: 3200 + tile * 430), (_) {
-        if (!mounted || widget.items.length <= 4) return;
+        if (!mounted || widget.items.length <= 1) return;
         setState(() {
-          _productIndexes[index] = (_productIndexes[index] + 4) % widget.items.length;
+          _productIndexes[index] = (_productIndexes[index] + 1) % widget.items.length;
           _photoIndexes[index] = 0;
         });
       }));
