@@ -1059,6 +1059,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final existing = await client.from('user_terms_acceptances')
           .select('terms_version').eq('user_id', userId).maybeSingle();
       if (existing != null && existing['terms_version'] == version) return true;
+      final localPrefs = await SharedPreferences.getInstance();
+      if (localPrefs.getBool('sokolink_terms_accepted_v1') == true) {
+        await client.from('user_terms_acceptances').upsert({
+          'user_id': userId,
+          'terms_version': version,
+          'language_code': appLanguage,
+          'accepted': true,
+          'accepted_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'user_id');
+        return true;
+      }
     } catch (error) {
       debugPrint('SokoLink terms acceptance lookup failed: $error');
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
