@@ -2822,13 +2822,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'plot_frontage_m','label':'Plot frontage (m)'},
           {'key':'utilities','label':'Utilities available'},
           {'key':'condition','label':'Condition'},
-          {'key':'land_size_m2','label':'Land size (m²)'},
-          {'key':'land_use','label':'Land use'},
-          {'key':'title_status','label':'Title / document status'},
-          {'key':'zoning','label':'Zoning / permitted use'},
-          {'key':'road_access','label':'Road access'},
           {'key':'frontage_m','label':'Road frontage (m)'},
-          {'key':'utilities','label':'Utilities available'},
         ];
     final controllers = <String, TextEditingController>{
       for (final field in fields)
