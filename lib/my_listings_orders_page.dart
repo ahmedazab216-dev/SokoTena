@@ -24,7 +24,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
   Future<void> _loadProducts() async {
     try {
       final rows = await _db.from('products')
-        .select('id,name,category,description,price_tzs,location,image_url,is_active,created_at')
+        .select('id,name,category,description,price_tzs,location,image_url,is_active,moderation_status,moderation_reason,created_at')
         .eq('seller_id', _uid).eq('country_code','TZ')
         .order('created_at', ascending:false);
       if (!mounted) return;
@@ -122,7 +122,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
           return Card(margin:const EdgeInsets.symmetric(horizontal:12,vertical:6),child:ListTile(
             leading:(row['image_url']??'').toString().isEmpty?const CircleAvatar(child:Icon(Icons.inventory_2_outlined)):CircleAvatar(backgroundImage:NetworkImage(row['image_url'].toString())),
             title:Text((row['name']??'Listing').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
-            subtitle:Text('TZS ${row['price_tzs']??0} • ${active?'Active':'Hidden'}'),
+            subtitle:Text('TZS ${row['price_tzs']??0} • ${(row['moderation_status']??'approved').toString()} • ${active?'Visible':'Not visible'}${(row['moderation_reason']??'').toString().isEmpty?'':'\n${row['moderation_reason']}'}'),
             isThreeLine:false,
             trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(row);if(v=='remove')_hide(row);if(v=='restore')_restore(row);},itemBuilder:(_)=>[
               const PopupMenuItem(value:'edit',child:Text('Edit listing')),
