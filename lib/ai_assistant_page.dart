@@ -5,7 +5,8 @@ const _aiGreen = Color(0xFF1EB53A);
 const _aiInk = Color(0xFF102544);
 
 class AiAssistantPage extends StatefulWidget {
-  const AiAssistantPage({super.key});
+  const AiAssistantPage({super.key, this.initialPrompt});
+  final String? initialPrompt;
   @override State<AiAssistantPage> createState() => _AiAssistantPageState();
 }
 
@@ -14,6 +15,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   final _scroll = ScrollController();
   final List<Map<String, String>> _messages = [];
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialPrompt != null) _input.text = widget.initialPrompt!;
+  }
 
   @override
   void dispose() {
