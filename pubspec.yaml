@@ -35,7 +35,6 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/sokolink_logo.svg
-    - assets/branding/rhino_chasing.svg
     - assets/branding/sokolink_logo_watermark.svg
 
 flutter_launcher_icons:
