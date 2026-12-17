@@ -73,7 +73,7 @@ with vehicle_categories as (
  ('motorcycles','mileage_km','Mileage (km)','Umbali (km)','Kilométrage (km)','المسافة (كم)','number','[]'::jsonb,true,false,4),
  ('motorcycles','engine_cc','Engine capacity (cc)','Ujazo wa injini (cc)','Cylindrée (cc)','سعة المحرك (cc)','number','[]'::jsonb,true,false,5),
  ('motorcycles','fuel','Fuel type','Mafuta','Carburant','نوع الوقود','select','["Petrol","Electric"]'::jsonb,true,false,6),
- ('property','property_type','Property type','Aina ya mali','Type de bien','نوع العقار','select','["House","Apartment","Villa","Bungalow","Studio","Bedsitter","Land","Commercial building","Shop","Office","Warehouse","Other"]'::jsonb,true,false,1),
+ ('property','property_type','Property type','Aina ya mali','Type de bien','نوع العقار','select','["House","Apartment","Villa","Bungalow","Studio","Bedsitter","Land","Commercial building","Shop","Office","Warehouse","Townhouse","Duplex","Penthouse","Condo","Farm house","Other"]'::jsonb,true,false,1),
  ('property','listing_type','For sale or rent','Inauzwa au inapangwa','Vente ou location','بيع أم إيجار','select','["Sale","Rent","Short stay"]'::jsonb,true,true,2),
  ('property','bedrooms','Bedrooms','Vyumba vya kulala','Chambres','غرف النوم','number','[]'::jsonb,true,false,3),
  ('property','bathrooms','Bathrooms','Bafu','Salles de bain','الحمامات','number','[]'::jsonb,true,false,4),
@@ -81,7 +81,14 @@ with vehicle_categories as (
  ('property','furnished','Furnished','Ina samani','Meublé','مفروش','boolean','[]'::jsonb,true,false,6),
  ('property','facilities','Facilities & amenities','Vifaa na huduma','Équipements','المرافق والخدمات','multiselect','["24-hour electricity","Air conditioning","Balcony","Dining area","Hot water","Backup generator","CCTV","Elevator / lift","En-suite bathroom","Fitted kitchen","Gym","Parking","Pre-paid meter","Security","Swimming pool","TV","Wardrobe","Wi-Fi","Water supply"]'::jsonb,true,false,7),
  ('property','ownership','Ownership / title','Umiliki','Titre de propriété','الملكية / سند الملكية','select','["Title deed available","Leasehold","Customary","Not specified"]'::jsonb,true,false,8),
- ('property','floor','Floor','Ghorofa','Étage','الطابق','number','[]'::jsonb,true,false,9)
+ ('property','floor','Floor','Ghorofa','Étage','الطابق','number','[]'::jsonb,true,false,9),
+ ('property','land_size_m2','Land / plot size (m²)','Ukubwa wa kiwanja (m²)','Superficie du terrain (m²)','مساحة الأرض (م²)','number','[]'::jsonb,true,false,10),
+ ('property','land_use','Land use','Matumizi ya ardhi','Usage du terrain','استخدام الأرض','select','["Residential","Commercial","Agricultural","Industrial","Mixed use","Other"]'::jsonb,true,false,11),
+ ('property','title_status','Title / ownership document status','Hali ya hati ya umiliki','Statut du titre de propriété','حالة سند الملكية','select','["Title deed available","Offer letter","Leasehold","Customary","Application in progress","Not specified"]'::jsonb,true,false,12),
+ ('property','zoning','Zoning / permitted use','Matumizi yaliyoruhusiwa','Zonage / usage autorisé','التصنيف التنظيمي','text','[]'::jsonb,true,false,13),
+ ('property','road_access','Road access','Ufikiaji wa barabara','Accès routier','الوصول إلى الطريق','select','["Tarmac road","Gravel road","Dirt road","No direct road access"]'::jsonb,true,false,14),
+ ('property','plot_frontage_m','Plot frontage (m)','Upana wa mbele wa kiwanja (m)','Façade du terrain (m)','واجهة الأرض (م)','number','[]'::jsonb,true,false,15),
+ ('property','utilities','Available utilities','Huduma zilizopo','Réseaux disponibles','المرافق المتاحة','multiselect','["Electricity","Water","Sewerage","Internet","Street lighting","Drainage","Gas"]'::jsonb,true,false,16)
 )
 insert into public.marketplace_category_attributes(category_id,attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order)
 select c.id,d.attribute_key,jsonb_build_object('en',d.en,'sw',d.sw,'fr',d.fr,'ar',d.ar),d.input_type,d.options,d.filterable,d.required,d.ord
