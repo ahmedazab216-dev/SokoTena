@@ -116,7 +116,7 @@ Reject clear illegal or prohibited goods (weapons, ammunition, explosives, contr
     for (const url of safeUrls) content.push({ type: "input_image", image_url: url, detail: "high" });
     instructions = "You are SokoLink's impartial marketplace content-safety classifier. Apply only the listed rules. Output valid JSON only.";
     input = [{ role: "user", content }];
-
+  } else if (mode === "shelf_parse") {
     const image = body.image;
     if (!image || typeof image !== "object") return respond({ error: "Choose one shelf photo." }, 400);
     const item = image as Json;
@@ -228,7 +228,10 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         is_active: finalDecision === "approved",
       }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
       if (updateError || !updatedRow) {
-        console.error("AI moderation could not finalize listing", { code: updateError.code, message: updateError.message.slice(0, 200) });
+        console.error("AI moderation could not finalize listing", {
+          code: updateError?.code ?? "no_pending_row",
+          message: updateError?.message?.slice(0, 200) ?? "The pending listing was already reviewed or changed.",
+        });
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
       return respond({ moderation_status: finalDecision, approved: finalDecision === "approved", reason });
