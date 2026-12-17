@@ -35,7 +35,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
   Future<void> _loadOrders() async {
     try {
       final rows = await _db.from('order_items')
-        .select('id,order_id,product_id,product_name,unit_price_tzs,quantity,line_total_tzs,fulfillment_status,orders!inner(id,order_number,customer_name,status,created_at,delivery_address)')
+        .select('id,order_id,product_id,product_name,unit_price_tzs,quantity,line_total_tzs,fulfillment_status,orders!inner(id,order_number,customer_name,status,payment_status,created_at,delivery_address)')
         .eq('seller_id', _uid).order('id', ascending:false);
       if (!mounted) return;
       setState(() { _orders = List<Map<String,dynamic>>.from(rows); _loadingOrders=false; _orderError=null; });
@@ -147,8 +147,8 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
             Text((row['product_name']??'Product').toString()),
             Text('Qty: ${row['quantity']??1} • TZS ${row['line_total_tzs']??0}'),
             Text('Buyer: ${order['customer_name']??'Customer'}'),
-            Text('Status: $status'),
-            if(!['cancelled','returned','refunded','completed'].contains(status))
+            Text('Status: $status • Payment: ${order['payment_status']??'unknown'}'),
+            if(order['payment_status']=='paid' && !['cancelled','returned','refunded','completed'].contains(status))
               Wrap(spacing:8,children:[
                 if(status=='pending'||status=='confirmed')TextButton(onPressed:()=>_advanceOrder(row,'preparing'),child:const Text('Mark preparing')),
                 if(status=='preparing')TextButton(onPressed:()=>_advanceOrder(row,'out_for_delivery'),child:const Text('Out for delivery')),
