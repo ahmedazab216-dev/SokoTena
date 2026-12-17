@@ -72,3 +72,7 @@ before insert or update on public.products
 for each row execute function private.guard_product_ai_moderation();
 
 revoke all on function private.guard_product_ai_moderation() from public, anon, authenticated;
+
+-- Table privileges are required in addition to RLS policies. RLS still limits
+-- both operations to the authenticated owner of the listing.
+grant update, delete on table public.products to authenticated;
