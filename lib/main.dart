@@ -3406,7 +3406,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ] else
           const Padding(padding:EdgeInsets.symmetric(vertical:12),child:Text('No delivery address is needed for pickup.',style:TextStyle(color:Colors.black54))),
         const SizedBox(height:12),
-        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:82,maxWidth:1600); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
+        OutlinedButton.icon(onPressed:() async { final picked=await picker.pickMultiImage(imageQuality:78,maxWidth:1280); if(picked.isNotEmpty) { final saved=await Future.wait(picked.map(_persistPickedImage)); setModalState(() { orderImages.addAll(saved.map((path)=>XFile(path))); }); } },icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Attach photos (${orderImages.length})')),
         if(orderImages.isNotEmpty) SizedBox(height:86,child:ListView(scrollDirection:Axis.horizontal,children:orderImages.map((x)=>Padding(padding:const EdgeInsets.only(right:8),child:ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(x.path),width:86,height:86,fit:BoxFit.cover)))).toList())),
         const SizedBox(height:16),
         const Text('Payment method',style:TextStyle(fontSize:16,fontWeight:FontWeight.w800,color:ink)),
@@ -5480,7 +5480,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       title:const Text('Create a used-item listing'),
       content:Form(key:form,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(publishing) Padding(padding:const EdgeInsets.only(bottom:12),child:Row(children:[const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)),const SizedBox(width:10),Expanded(child:Text(publishStatus,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)))])),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:82,maxWidth:1600);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final files=await picker.pickMultiImage(imageQuality:78,maxWidth:1280);if(files.isNotEmpty){setDialog(()=>photos.addAll(files.take(10-photos.length)));scheduleDraftSave();}},icon:const Icon(Icons.add_photo_alternate_outlined),label:Text('Add photos (${photos.length}/10)')),
         OutlinedButton.icon(
           onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
           icon:const Icon(Icons.auto_awesome_rounded),
