@@ -2786,6 +2786,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'fuel','label':'Fuel type'},
           {'key':'drivetrain','label':'Drivetrain'},
           {'key':'registered','label':'Registered in Tanzania'},
+          {'key':'colour','label':'Colour'},
+          {'key':'powertrain_type','label':'Powertrain type'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
         ]
@@ -2799,6 +2801,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'facilities','label':'Facilities & amenities'},
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
+          {'key':'land_size_m2','label':'Land size (m²)'},
+          {'key':'land_use','label':'Land use'},
+          {'key':'title_status','label':'Title / document status'},
+          {'key':'zoning','label':'Zoning / permitted use'},
+          {'key':'road_access','label':'Road access'},
+          {'key':'frontage_m','label':'Road frontage (m)'},
+          {'key':'utilities','label':'Utilities available'},
         ];
     final controllers = <String, TextEditingController>{
       for (final field in fields)
@@ -2825,7 +2834,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: TextField(
                     controller: controllers[field['key']],
                     textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor'}.contains(field['key'])
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m'}.contains(field['key'])
                         ? TextInputType.number : TextInputType.text,
                     decoration: InputDecoration(
                       labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
