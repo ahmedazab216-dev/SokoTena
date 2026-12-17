@@ -289,10 +289,20 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
         child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
           height:220,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
-            AnimatedSwitcher(duration:const Duration(milliseconds:160),child:Image.network(
-              slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
-              errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
-            )),
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, child) {
+                final t = _controller.value * math.pi * 2;
+                return Transform.translate(
+                  offset: Offset(math.sin(t) * 5, math.cos(t) * 3),
+                  child: Transform.scale(scale: 1.02 + .035 * _controller.value, child: child),
+                );
+              },
+              child: AnimatedSwitcher(duration:const Duration(milliseconds:160),child:Image.network(
+                slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
+                errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
+              )),
+            ),
             Positioned(
               right: 10, top: 32, width: 126, height: 126,
               child: IgnorePointer(child: Opacity(
