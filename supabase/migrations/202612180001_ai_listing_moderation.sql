@@ -84,3 +84,6 @@ revoke all on function private.guard_product_ai_moderation() from public, anon, 
 -- Table privileges are required in addition to RLS policies. RLS still limits
 -- both operations to the authenticated owner of the listing.
 grant update, delete on table public.products to authenticated;
+-- The Edge Function uses the service role to read the seller's pending row and
+-- write the AI decision; bypassrls does not replace SQL table privileges.
+grant select, update on table public.products to service_role;
