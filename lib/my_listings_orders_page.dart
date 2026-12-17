@@ -94,6 +94,25 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
     } catch(e) { _note('Could not remove listing: $e'); }
   }
 
+  Future<void> _deletePermanently(Map<String,dynamic> row) async {
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Delete listing permanently?'),
+      content:const Text('If this listing is linked to an order, the app will preserve its order history and hide it instead.'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))],
+    ));
+    if(ok!=true)return;
+    try {
+      await _db.from('products').delete().eq('id',row['id']).eq('seller_id',_uid);
+      await _loadProducts();_note('Listing deleted.');
+    } catch(e) {
+      try {
+        await _db.from('products').update({'is_active':false,'updated_at':DateTime.now().toUtc().toIso8601String()})
+          .eq('id',row['id']).eq('seller_id',_uid);
+        await _loadProducts();_note('Listing is linked to transaction history, so it was hidden instead of deleted.');
+      } catch(fallbackError) { _note('Could not delete or hide listing: $fallbackError'); }
+    }
+  }
+
   Future<void> _restore(Map<String,dynamic> row) async {
     try {
       await _db.from('products').update({'is_active':true,'updated_at':DateTime.now().toUtc().toIso8601String()})
@@ -129,8 +148,9 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
             title:Text((row['name']??'Listing').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
             subtitle:Text('TZS ${row['price_tzs']??0} • ${(row['moderation_status']??'approved').toString()} • ${active?'Visible':'Not visible'}${(row['moderation_reason']??'').toString().isEmpty?'':'\n${row['moderation_reason']}'}'),
             isThreeLine:false,
-            trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(row);if(v=='remove')_hide(row);if(v=='restore')_restore(row);},itemBuilder:(_)=>[
+            trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')_edit(row);if(v=='remove')_hide(row);if(v=='delete')_deletePermanently(row);if(v=='restore')_restore(row);},itemBuilder:(_)=>[
               const PopupMenuItem(value:'edit',child:Text('Edit listing')),
+              const PopupMenuItem(value:'delete',child:Text('Delete listing')),
               if(active)const PopupMenuItem(value:'remove',child:Text('Remove listing')),
               if(!active)const PopupMenuItem(value:'restore',child:Text('Restore listing')),
             ]),
