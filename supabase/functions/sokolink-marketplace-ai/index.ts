@@ -219,15 +219,15 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       const decision = ["approve","reject","needs_review"].includes(String(parsed.decision)) ? String(parsed.decision) : "needs_review";
       const confidence = ["high","medium","low"].includes(String(parsed.confidence)) ? String(parsed.confidence) : "low";
       const reason = typeof parsed.reason === "string" ? parsed.reason.trim().slice(0, 500) : "Automated review could not confirm that this listing meets marketplace rules.";
-      const finalDecision = decision === "approve" && confidence === "high" ? "approved" : decision === "reject" ? "rejected" : "needs_review";
+      const finalDecision = decision === "approve" && confidence === "high" ? "approved" : "rejected";
       const admin = createClient(supabaseUrl, serviceRoleKey!);
-      const { error: updateError } = await admin.from("products").update({
+      const { data: updatedRow, error: updateError } = await admin.from("products").update({
         moderation_status: finalDecision,
         moderation_reason: reason,
         moderation_reviewed_at: new Date().toISOString(),
         is_active: finalDecision === "approved",
-      }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending");
-      if (updateError) {
+      }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
+      if (updateError || !updatedRow) {
         console.error("AI moderation could not finalize listing", { code: updateError.code, message: updateError.message.slice(0, 200) });
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
