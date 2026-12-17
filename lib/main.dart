@@ -1875,7 +1875,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }).toList();
       if (mounted) setState(() {
         myProducts = loadMore ? [...myProducts, ...online] : online;
-        productsOffset = start + online.length;
+        productsOffset = (start + online.length).toInt();
         hasMoreProducts = online.length == pageSize;
         loadingMoreProducts = false;
       });
