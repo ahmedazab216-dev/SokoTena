@@ -286,10 +286,11 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
       : switch (style) {
           1 => const <Color>[Color(0xFFFFFFFF), Color(0xFFF1F5F8), Color(0xFFE8EEF3)],
           2 => const <Color>[Color(0xFFE8F5E9), Color(0xFFCDEBD2), Color(0xFFF2FAF3)],
+          3 => const <Color>[Color(0xFFF1F3E4), Color(0xFFDDE5C1), Color(0xFFE9EED9)],
           _ => const <Color>[Color(0xFFFFFDE7), Color(0xFFFFF59D), Color(0xFFFFF8D6)],
         };
     canvas.drawRect(rect, Paint()..shader=LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:colors).createShader(rect));
-    final accent = darkMode ? const Color(0xFF6FAF78) : style==1 ? const Color(0xFF8BA6B8) : style==2 ? const Color(0xFF1EB53A) : const Color(0xFFD6B900);
+    final accent = darkMode ? const Color(0xFF6FAF78) : style==1 ? const Color(0xFF8BA6B8) : style==2 ? const Color(0xFF1EB53A) : style==3 ? const Color(0xFF66752B) : const Color(0xFFD6B900);
     final glow=Rect.fromCircle(center:Offset(size.width*.84,size.height*.16),radius:size.width*.72);
     canvas.drawRect(rect,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.15),accent.withOpacity(.03),Colors.transparent]).createShader(glow));
     final coin=Offset(size.width*.1,size.height*.76), radius=size.width*.4;
@@ -1526,13 +1527,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _loadPreferences() async {
     final prefs=await SharedPreferences.getInstance();
-    final backgroundResetDone=prefs.getBool('sokotena_static_background_reset_v1')??false;
-    if(!backgroundResetDone){
-      await prefs.setInt('sokotena_background_style',0);
-      await prefs.setBool('sokotena_static_background_reset_v1',true);
-    }
+    final savedBackgroundStyle=prefs.getInt('sokotena_background_style')??0;
     if(!mounted)return;
-    setState(() { backgroundStyle=backgroundResetDone?(prefs.getInt('sokotena_background_style')??0):0; darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
+    setState(() { backgroundStyle=savedBackgroundStyle.clamp(0,3); darkMode=prefs.getBool('sokolink_dark_mode')??false; sokolinkThemeMode.value=darkMode?ThemeMode.dark:ThemeMode.light; appLanguage=prefs.getString('sokotena_language')??'en'; countryCode='TZ'; });
   }
   Future<void> _setDarkMode(bool value) async {
     setState(() => darkMode = value);
@@ -1778,7 +1775,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},
       'Home':{'ar':'الرئيسية','sw':'Nyumbani','fr':'Accueil'},
-      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Only one unit is available for each used-item listing.':{'ar':'المتاح قطعة واحدة فقط من هذا الإعلان.','sw':'Bidhaa hii inapatikana kwa kipande kimoja tu.','fr':'Un seul exemplaire est disponible pour cette annonce.'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'}
+      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Only one unit is available for each used-item listing.':{'ar':'المتاح قطعة واحدة فقط من هذا الإعلان.','sw':'Bidhaa hii inapatikana kwa kipande kimoja tu.','fr':'Un seul exemplaire est disponible pour cette annonce.'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'},'Olive green':{'ar':'الأخضر الزيتوني','sw':'Kijani cha mzeituni','fr':'Vert olive'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -4214,6 +4211,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       ChoiceChip(label:Text(tr('Bright yellow')),selected:backgroundStyle==0,onSelected:(_)=>_setBackground(0),avatar:const Icon(Icons.circle,color:Color(0xFFFFFF00))),
       ChoiceChip(label:Text(tr('Pure white')),selected:backgroundStyle==1,onSelected:(_)=>_setBackground(1),avatar:const Icon(Icons.circle,color:Colors.white)),
       ChoiceChip(label:Text(tr('Tanzania green')),selected:backgroundStyle==2,onSelected:(_)=>_setBackground(2),avatar:const Icon(Icons.circle,color:Color(0xFF1EB53A))),
+      ChoiceChip(label:Text(tr('Olive green')),selected:backgroundStyle==3,onSelected:(_)=>_setBackground(3),avatar:const Icon(Icons.circle,color:Color(0xFF66752B))),
     ])),
     const ListTile(leading:Icon(Icons.business_outlined,color:green),title:Text('AUTOMAN BEY COMPANY LIMITED')),
     ListTile(leading:const Icon(Icons.location_on_outlined,color:green),title:Text(countryName)),
