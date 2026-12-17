@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -94,13 +95,13 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
   }
   Future<void> reviewAndDraft(XFile original,List<int> bytes,List<Map<String,dynamic>> found)async{
     final decoded=img.decodeImage(bytes);if(decoded==null)throw Exception('Could not decode the shelf image.');
-    final crops=<List<int>>[];
+    final crops=<Uint8List>[];
     for(final item in found){
       final box=Map<String,dynamic>.from(item['box'] as Map);
       final x=(box['x'] as num).toDouble(),y=(box['y'] as num).toDouble(),w=(box['width'] as num).toDouble(),h=(box['height'] as num).toDouble();
       final left=(x*decoded.width).floor().clamp(0,decoded.width-1),top=(y*decoded.height).floor().clamp(0,decoded.height-1);
       final right=((x+w)*decoded.width).ceil().clamp(left+1,decoded.width),bottom=((y+h)*decoded.height).ceil().clamp(top+1,decoded.height);
-      crops.add(img.encodeJpg(img.copyCrop(decoded,x:left,y:top,width:right-left,height:bottom-top),quality:88));
+      crops.add(Uint8List.fromList(img.encodeJpg(img.copyCrop(decoded,x:left,y:top,width:right-left,height:bottom-top),quality:88)));
     }
     final titles=found.map((p)=>TextEditingController(text:p['title']?.toString()??'Product')).toList();
     final prices=found.map((_)=>TextEditingController()).toList();final selected=List<bool>.filled(found.length,true);
@@ -119,7 +120,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     )));
     if(accepted==null||accepted.isEmpty){for(final c in [...titles,...prices]){c.dispose();}return;}
     final sourcePath='$uid/shelf-source/${DateTime.now().microsecondsSinceEpoch}.jpg';
-    await db.storage.from('sokotena-ai-drafts').uploadBinary(sourcePath,img.encodeJpg(decoded,quality:90),fileOptions:const FileOptions(contentType:'image/jpeg'));
+    await db.storage.from('sokotena-ai-drafts').uploadBinary(sourcePath,Uint8List.fromList(img.encodeJpg(decoded,quality:90)),fileOptions:const FileOptions(contentType:'image/jpeg'));
     var created=0;
     for(final i in accepted){
       final path='$uid/shelf-drafts/${DateTime.now().microsecondsSinceEpoch}_$i.jpg';
