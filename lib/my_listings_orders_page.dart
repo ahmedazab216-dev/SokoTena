@@ -68,12 +68,16 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
             'description':description.text.trim(),'location':location.text.trim(),
             'updated_at':DateTime.now().toUtc().toIso8601String(),
           }).eq('id',row['id']).eq('seller_id',_uid);
-          final review=await _db.functions.invoke('sokolink-marketplace-ai',body:{
-            'mode':'listing_moderate','product_id':row['id'].toString(),'language':widget.languageCode,
-          });
-          final reviewData=review.data is Map?Map<String,dynamic>.from(review.data as Map):<String,dynamic>{};
+          try {
+            final review=await _db.functions.invoke('sokolink-marketplace-ai',body:{
+              'mode':'listing_moderate','product_id':row['id'].toString(),'language':widget.languageCode,
+            });
+            final reviewData=review.data is Map?Map<String,dynamic>.from(review.data as Map):<String,dynamic>{};
+            _note(reviewData['approved']==true?'Listing updated and approved by AI.':'Listing updated but remains hidden: ${reviewData['reason']??reviewData['error']??'AI review is pending.'}');
+          } catch(reviewError) {
+            _note('Listing saved but remains hidden until AI review completes: $reviewError');
+          }
           await _loadProducts();
-          _note(reviewData['approved']==true?'Listing updated and approved by AI.':'Listing updated but remains hidden: ${reviewData['reason']??reviewData['error']??'AI review is pending.'}');
         } catch(e) { _note('Could not update listing: $e'); }
       }
     }
