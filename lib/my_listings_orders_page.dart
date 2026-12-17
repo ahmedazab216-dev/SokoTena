@@ -170,7 +170,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
             Text('Status: $status • Payment: ${order['payment_status']??'unknown'}'),
             if(order['payment_status']=='paid' && !['cancelled','returned','refunded','completed'].contains(status))
               Wrap(spacing:8,children:[
-                if(status=='pending'||status=='confirmed')TextButton(onPressed:()=>_advanceOrder(row,'preparing'),child:const Text('Mark preparing')),
+                if(status=='confirmed')TextButton(onPressed:()=>_advanceOrder(row,'preparing'),child:const Text('Mark preparing')),
                 if(status=='preparing')TextButton(onPressed:()=>_advanceOrder(row,'out_for_delivery'),child:const Text('Out for delivery')),
                 if(status=='pending')TextButton(onPressed:()=>_advanceOrder(row,'confirmed'),child:const Text('Confirm order')),
               ]),
