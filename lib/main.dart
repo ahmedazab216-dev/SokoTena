@@ -1738,6 +1738,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       "Choose up to 3 products": {'ar': "يمكنك اختيار 3 منتجات كحد أقصى", 'sw': "Chagua hadi bidhaa 3", 'fr': "Choisissez jusqu’à 3 produits"},
       "At least 2 products needed": {'ar': "اختر منتجين على الأقل للمقارنة", 'sw': "Chagua angalau bidhaa 2", 'fr': "Choisissez au moins 2 produits"},
       "Save this search and get new listing alerts": {'ar': "احفظ البحث وتلقَّ تنبيهات بالإعلانات الجديدة", 'sw': "Hifadhi utafutaji na upokee arifa za matangazo mapya", 'fr': "Enregistrer cette recherche et recevoir les nouvelles annonces"},
+       "Smart search filters applied. You can adjust them anytime.": {'ar': "تم تطبيق فلاتر البحث الذكي. يمكنك تعديلها في أي وقت.", 'sw': "Vichujio vya utafutaji mahiri vimetumika. Unaweza kuvibadilisha wakati wowote.", 'fr': "Les filtres de recherche intelligente sont appliqués. Vous pouvez les modifier à tout moment."},
       "Search alerts are temporarily unavailable.": {'ar': "تنبيهات البحث غير متاحة مؤقتًا.", 'sw': "Arifa za utafutaji hazipatikani kwa sasa.", 'fr': "Les alertes de recherche sont temporairement indisponibles."},
       "Enter a search term, location or choose a category before saving.": {'ar': "أدخل كلمة بحث أو موقعًا أو اختر فئة قبل الحفظ.", 'sw': "Weka neno la utafutaji, eneo au chagua kategoria kabla ya kuhifadhi.", 'fr': "Saisissez un terme, un lieu ou choisissez une catégorie avant d’enregistrer."},
       "Search saved. We will notify you when a matching listing is published.": {'ar': "تم حفظ البحث. سنرسل إليك إشعارًا عند نشر إعلان مطابق.", 'sw': "Utafutaji umehifadhiwa. Tutakutumia arifa tangazo linalolingana litakapochapishwa.", 'fr': "Recherche enregistrée. Nous vous avertirons lorsqu’une annonce correspondante sera publiée."},
@@ -2465,8 +2466,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Smart search filters applied. You can adjust them anytime.')),
+        final messenger = ScaffoldMessenger.of(context);
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+            backgroundColor: const Color(0xFF176B45),
+            elevation: 4,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            content: Row(
+              children: [
+                const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    tr('Smart search filters applied. You can adjust them anytime.'),
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
         );
       }
     } catch (error) {
