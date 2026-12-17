@@ -994,6 +994,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   final ScrollController _shopScrollController = ScrollController();
   final TextEditingController _budgetController = TextEditingController();
   String sortMode = 'recommended';
+  Map<String, String> _marketplaceAttributeFilters = <String, String>{};
+  String _marketplaceAttributeFilterCategory = '';
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -1775,7 +1777,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'Search products...':{'ar':'ابحث عن المنتجات...','sw':'Tafuta bidhaa...','fr':'Rechercher des produits...'},'No photo':{'ar':'لا توجد صورة','sw':'Hakuna picha','fr':'Aucune photo'},'photo':{'ar':'صورة','sw':'picha','fr':'photo'},'photos':{'ar':'صور','sw':'picha','fr':'photos'},'Video':{'ar':'فيديو','sw':'Video','fr':'Vidéo'},'Create listing with AI from photos':{'ar':'أنشئ الإعلان بالذكاء الاصطناعي من الصور','sw':'Tengeneza tangazo kwa AI kutoka kwenye picha','fr':'Créer une annonce avec l’IA à partir des photos'},'Suggest a fair local price':{'ar':'اقترح سعراً مناسباً في السوق المحلي','sw':'Pendekeza bei inayofaa sokoni','fr':'Suggérer un prix local équitable'},'Understand this search with AI':{'ar':'افهم البحث بالذكاء الاصطناعي','sw':'Elewa utafutaji kwa AI','fr':'Comprendre cette recherche avec l’IA'},'WELCOME TO SOKOLINK':{'ar':'أهلاً بك في سوكو لينك','sw':'KARIBU SOKOLINK','fr':'BIENVENUE CHEZ SOKOLINK'},'Your market. Your choice.':{'ar':'سوقك.. اختيارك','sw':'Soko lako. Chaguo lako.','fr':'Votre marché. Votre choix.'},
       'Welcome to SokoLink':{'ar':'أهلاً بك في سوكو لينك','sw':'Karibu SokoLink','fr':'Bienvenue sur SokoLink'},
       'Home':{'ar':'الرئيسية','sw':'Nyumbani','fr':'Accueil'},
-      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Only one unit is available for each used-item listing.':{'ar':'المتاح قطعة واحدة فقط من هذا الإعلان.','sw':'Bidhaa hii inapatikana kwa kipande kimoja tu.','fr':'Un seul exemplaire est disponible pour cette annonce.'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'},'Olive green':{'ar':'الأخضر الزيتوني','sw':'Kijani cha mzeituni','fr':'Vert olive'}
+      'Home page refreshed':{'ar':'تم تحديث الصفحة الرئيسية','sw':'Ukurasa wa mwanzo umesasishwa','fr':'Page d’accueil actualisée'},'Sign in with email':{'ar':'الدخول بالبريد الإلكتروني','sw':'Ingia kwa barua pepe','fr':'Se connecter par e-mail'},'Sign out':{'ar':'تسجيل الخروج','sw':'Toka','fr':'Se déconnecter'},'Add a product':{'ar':'أضف منتجاً','sw':'Ongeza bidhaa','fr':'Ajouter un produit'},'Add listing':{'ar':'إضافة إعلان','sw':'Weka tangazo','fr':'Ajouter une annonce'},'Only one unit is available for each used-item listing.':{'ar':'المتاح قطعة واحدة فقط من هذا الإعلان.','sw':'Bidhaa hii inapatikana kwa kipande kimoja tu.','fr':'Un seul exemplaire est disponible pour cette annonce.'},'Choose your background':{'ar':'اختر خلفية التطبيق','sw':'Chagua mandhari','fr':'Choisir l’arrière-plan'},'Vehicle / property filters':{'ar':'فلاتر السيارات والعقارات','sw':'Vichujio vya magari na mali','fr':'Filtres véhicules et immobilier'},'Enter any value':{'ar':'اكتب أي قيمة','sw':'Andika thamani yoyote','fr':'Saisissez une valeur'},'Apply filters':{'ar':'تطبيق الفلاتر','sw':'Tumia vichujio','fr':'Appliquer les filtres'},'Clear filters':{'ar':'مسح الفلاتر','sw':'Futa vichujio','fr':'Effacer les filtres'},'Choose Vehicles or Real Estate first.':{'ar':'اختر قسم السيارات أو العقارات أولاً.','sw':'Chagua magari au mali kwanza.','fr':'Choisissez d’abord Véhicules ou Immobilier.'},'These filters are available for Vehicles and Real Estate categories.':{'ar':'هذه الفلاتر متاحة لقسمي السيارات والعقارات.','sw':'Vichujio hivi vinapatikana kwa magari na mali.','fr':'Ces filtres concernent les véhicules et l’immobilier.'},'Account type':{'ar':'نوع الحساب','sw':'Aina ya akaunti','fr':'Type de compte'},'Language':{'ar':'اللغة','sw':'Lugha','fr':'Langue'},'Classic yellow':{'ar':'الأصفر الكلاسيكي','sw':'Njano ya kawaida','fr':'Jaune classique'},'Elegant ivory':{'ar':'العاجي الأنيق','sw':'Rangi ya pembe ya ndovu','fr':'Ivoire élégant'},'Natural sage':{'ar':'الأخضر الطبيعي الهادئ','sw':'Kijani cha asili','fr':'Vert sauge naturel'},'Olive green':{'ar':'الأخضر الزيتوني','sw':'Kijani cha mzeituni','fr':'Vert olive'}
     };
     return words[key]?[appLanguage]??key;
   }
@@ -1818,12 +1820,26 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       const pageSize = 40;
       final start = loadMore ? productsOffset : 0;
-      final rows = await Supabase.instance.client
+      dynamic productQuery = Supabase.instance.client
           .from('marketplace_products')
           .select('id,name,category,category_path,attributes,emoji,price_amount,price_currency,country_code,location,description,image_url,image_urls,video_url,condition,featured_until,is_super_seller_featured,created_at')
           .eq('is_active', true)
           .eq('country_code', 'TZ')
-          .eq('price_currency', 'TZS')
+          .eq('price_currency', 'TZS');
+      if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
+        final categories = _marketplaceAttributeFilterCategory == 'Property'
+            ? ['Property','Real Estate']
+            : _marketplaceAttributeFilterCategory == 'Vehicles'
+                ? ['Vehicles','Motorcycles & Scooters']
+                : [_marketplaceAttributeFilterCategory];
+        productQuery = productQuery.inFilter('category', categories);
+        for (final entry in _marketplaceAttributeFilters.entries) {
+          productQuery = entry.key == 'condition'
+              ? productQuery.ilike('condition', '%${entry.value}%')
+              : productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
+        }
+      }
+      final rows = await productQuery
           .order('is_super_seller_featured', ascending: false)
           .order('created_at', ascending: false)
           .range(start, start + pageSize - 1);
@@ -1863,7 +1879,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }).toList();
       if (mounted) setState(() {
         myProducts = loadMore ? [...myProducts, ...online] : online;
-        productsOffset = start + online.length;
+        productsOffset = (start + online.length).toInt();
         hasMoreProducts = online.length == pageSize;
         loadingMoreProducts = false;
       });
@@ -2217,13 +2233,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       : <Product>[];
 
   List<Product> get shown {
+    final selectedBrowseCategory = category > 0 && category < cats.length ? cats[category] : '';
+    final canonicalBrowseCategory = switch (selectedBrowseCategory) {
+      'Real Estate' => 'Property',
+      'Motorcycles & Scooters' => 'Vehicles',
+      final value => value,
+    };
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
       .toList();
     final items = myProducts.where((p) {
       final searchable = '${p.name} ${p.description} ${p.category} ${p.categoryPath.join(' ')} ${p.attributes} ${p.location} ${p.condition ?? ''}'.toLowerCase();
       final matchesMode = discoveryMode != 1 || p.isFeatured;
-      return matchesMode && (category == 0 || p.category == cats[category]) &&
+      final matchesAttributeCategory = p.category == _marketplaceAttributeFilterCategory ||
+          (_marketplaceAttributeFilterCategory == 'Property' && p.category == 'Real Estate') ||
+          (_marketplaceAttributeFilterCategory == 'Vehicles' && p.category == 'Motorcycles & Scooters');
+      final matchesAttributes = _marketplaceAttributeFilters.isEmpty ||
+          (matchesAttributeCategory &&
+           _marketplaceAttributeFilters.entries.every((entry) {
+             final stored = entry.key == 'condition'
+                 ? (p.condition ?? '')
+                 : (p.attributes[entry.key] ?? '').toString();
+             return stored.toLowerCase().contains(entry.value.toLowerCase());
+           }));
+      final matchesBrowseCategory = p.category == canonicalBrowseCategory ||
+          (selectedBrowseCategory == 'Real Estate' && p.category == 'Real Estate') ||
+          (selectedBrowseCategory == 'Motorcycles & Scooters' && p.category == 'Motorcycles & Scooters');
+      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
@@ -2748,6 +2784,140 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _showMarketplaceAttributeFilters() async {
+    if (category <= 0 || category >= cats.length) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose Vehicles or Real Estate first.')));
+      return;
+    }
+    // These browse chips are aliases for the canonical root categories stored on listings.
+    final selectedCategory = switch (cats[category]) {
+      'Real Estate' => 'Property',
+      'Motorcycles & Scooters' => 'Vehicles',
+      final value => value,
+    };
+    final isVehicle = selectedCategory == 'Vehicles';
+    final isProperty = selectedCategory == 'Real Estate' || selectedCategory == 'Property';
+    if (!isVehicle && !isProperty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('These filters are available for Vehicles and Real Estate categories.')));
+      return;
+    }
+    final fields = isVehicle
+      ? <Map<String, String>>[
+          {'key':'make','label':'Brand / make'},
+          {'key':'model','label':'Model'},
+          {'key':'year','label':'Year'},
+          {'key':'body_type','label':'Body type'},
+          {'key':'transmission','label':'Transmission'},
+          {'key':'fuel','label':'Fuel type'},
+          {'key':'drivetrain','label':'Drivetrain'},
+          {'key':'registered','label':'Registered in Tanzania'},
+          {'key':'colour','label':'Colour'},
+          {'key':'powertrain_type','label':'Powertrain type'},
+          {'key':'mileage_km','label':'Mileage (km)'},
+          {'key':'engine_cc','label':'Engine capacity (cc)'},
+          {'key':'drivetrain','label':'Drivetrain'},
+          {'key':'registered','label':'Registered in Tanzania'},
+          {'key':'powertrain_type','label':'Powertrain type'},
+          {'key':'colour','label':'Colour'},
+          {'key':'condition','label':'Condition'},
+        ]
+      : <Map<String, String>>[
+          {'key':'property_type','label':'Property type'},
+          {'key':'listing_type','label':'Sale or rent'},
+          {'key':'bedrooms','label':'Bedrooms'},
+          {'key':'bathrooms','label':'Bathrooms'},
+          {'key':'area_m2','label':'Area (m²)'},
+          {'key':'furnished','label':'Furnished'},
+          {'key':'facilities','label':'Facilities & amenities'},
+          {'key':'ownership','label':'Ownership'},
+          {'key':'floor','label':'Floor'},
+          {'key':'facilities','label':'Facilities & amenities'},
+          {'key':'land_size_m2','label':'Land size (m²)'},
+          {'key':'land_use','label':'Land use'},
+          {'key':'title_status','label':'Title / document status'},
+          {'key':'zoning','label':'Zoning / permitted use'},
+          {'key':'road_access','label':'Road access'},
+          {'key':'plot_frontage_m','label':'Plot frontage (m)'},
+          {'key':'utilities','label':'Utilities available'},
+          {'key':'condition','label':'Condition'},
+          {'key':'land_size_m2','label':'Land size (m²)'},
+          {'key':'land_use','label':'Land use'},
+          {'key':'title_status','label':'Title / document status'},
+          {'key':'zoning','label':'Zoning / permitted use'},
+          {'key':'road_access','label':'Road access'},
+          {'key':'frontage_m','label':'Road frontage (m)'},
+          {'key':'utilities','label':'Utilities available'},
+        ];
+    final controllers = <String, TextEditingController>{
+      for (final field in fields)
+        field['key']!: TextEditingController(
+          text: _marketplaceAttributeFilterCategory == selectedCategory
+              ? (_marketplaceAttributeFilters[field['key']] ?? '')
+              : '',
+        ),
+    };
+    String? action;
+    Map<String, String> enteredFilters = <String, String>{};
+    try {
+      action = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(tr('Vehicle / property filters')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: fields.map((field) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextField(
+                    controller: controllers[field['key']],
+                    textCapitalization: TextCapitalization.words,
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
+                        ? TextInputType.number : TextInputType.text,
+                    decoration: InputDecoration(
+                      labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
+                      hintText: tr('Enter any value'),
+                      isDense: true,
+                    ),
+                  ),
+                )).toList(),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'cancel'), child: Text(tr('Cancel'))),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, 'clear'), child: Text(tr('Clear filters'))),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'apply'), child: Text(tr('Apply filters'))),
+          ],
+        ),
+      );
+      if (action == 'apply') {
+        enteredFilters = {
+          for (final entry in controllers.entries)
+            if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
+        };
+      }
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
+    if (action == 'clear') {
+      setState(() {
+        _marketplaceAttributeFilters.clear();
+        _marketplaceAttributeFilterCategory = '';
+      });
+      await _loadOnlineProducts();
+    } else if (action == 'apply') {
+      setState(() {
+        _marketplaceAttributeFilterCategory = selectedCategory;
+        _marketplaceAttributeFilters = enteredFilters;
+      });
+      await _loadOnlineProducts();
+    }
+  }
+
   Future<void> _showBudgetPicker() async {
     final options = <Map<String, Object?>>[
       {'label': 'Any budget', 'min': null, 'max': null},
@@ -2930,14 +3100,42 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         fieldViewBuilder:(context,controller,focus,onSubmit){if(controller.text!=locationFilter)controller.value=TextEditingValue(text:locationFilter,selection:TextSelection.collapsed(offset:locationFilter.length));return TextField(controller:controller,focusNode:focus,style:const TextStyle(fontSize:10),onChanged:(v)=>setState(()=>locationFilter=v),decoration:InputDecoration(hintText:tr('Filter by area'),hintStyle:const TextStyle(fontSize:10),prefixIcon:const Icon(Icons.location_on_outlined,color:green,size:15),prefixIconConstraints:const BoxConstraints(minWidth:28),contentPadding:const EdgeInsets.symmetric(horizontal:6,vertical:5),filled:true,fillColor:Theme.of(context).colorScheme.surface,border:OutlineInputBorder(borderRadius:BorderRadius.circular(10),borderSide:BorderSide.none)));},
         optionsViewBuilder:(context,onSelected,options)=>Align(alignment:Alignment.topLeft,child:Material(elevation:4,child:ConstrainedBox(constraints:const BoxConstraints(maxHeight:160),child:ListView(shrinkWrap:true,children:options.map((x)=>ListTile(dense:true,title:Text(x,style:const TextStyle(fontSize:11)),onTap:()=>onSelected(x))).toList())))),
       ))),
-      SizedBox(width:32,height:36,child:PopupMenuButton<String>(tooltip:'Sort and filter products',initialValue:sortMode,onSelected:(v)=>setState(() { sortMode=v; discoveryMode=0; }),itemBuilder:(_)=>[
-        PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
-      ],child:const Icon(Icons.tune_rounded,color:green,size:19))),
+      SizedBox(width:32,height:36,child:PopupMenuButton<String>(
+        tooltip:'Sort and filter products',
+        initialValue:sortMode,
+        onSelected:(v) {
+          if (v == 'attribute_filters') {
+            _showMarketplaceAttributeFilters();
+          } else {
+            setState(() { sortMode=v; discoveryMode=0; });
+          }
+        },
+        itemBuilder:(_)=>[
+          if (category > 0 && category < cats.length && ['Vehicles','Motorcycles & Scooters','Real Estate','Property'].contains(cats[category]))
+            PopupMenuItem(value:'attribute_filters',child:Text(tr('Vehicle / property filters'))),
+          PopupMenuItem(value:'recommended',child:Text(tr('Recommended'))),PopupMenuItem(value:'price_low',child:Text(tr('Lowest price first'))),PopupMenuItem(value:'price_high',child:Text(tr('Highest price first'))),PopupMenuItem(value:'newest',child:Text(tr('Recently uploaded'))),PopupMenuItem(value:'most_viewed',child:Text(tr('Most viewed'))),
+        ],
+        child:const Icon(Icons.tune_rounded,color:green,size:19))),
     ]))),
     SliverToBoxAdapter(child:SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,1,12,2),children:[
       _discoveryChip('All',0,Icons.storefront_outlined),const SizedBox(width:4),_discoveryChip('Offers',1,Icons.local_offer_outlined),const SizedBox(width:4),_discoveryChip('Trending',2,Icons.trending_up_rounded),const SizedBox(width:4),_discoveryChip('New arrivals',3,Icons.new_releases_outlined),
     ]))),
-    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_)=>setState(()=>category=i),selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    SliverToBoxAdapter(child:SizedBox(height:40,child:ListView.separated(scrollDirection:Axis.horizontal,padding:const EdgeInsets.fromLTRB(12,0,12,2),itemCount:cats.length,separatorBuilder:(_,__)=>const SizedBox(width:4),itemBuilder:(c,i)=>ChoiceChip(materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,visualDensity:VisualDensity.compact,label:Text(cats[i],style:TextStyle(fontSize:10,color:category==i?Colors.white:ink)),selected:category==i,onSelected:(_) {
+              final selected = switch (cats[i]) {
+                'Real Estate' => 'Property',
+                'Motorcycles & Scooters' => 'Vehicles',
+                final value => value,
+              };
+              final shouldReload = _marketplaceAttributeFilters.isNotEmpty && selected != _marketplaceAttributeFilterCategory;
+              setState(() {
+                category=i;
+                if (shouldReload) {
+                  _marketplaceAttributeFilters.clear();
+                  _marketplaceAttributeFilterCategory='';
+                }
+              });
+              if (shouldReload) _loadOnlineProducts();
+            },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
@@ -5659,6 +5857,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
     }
 
+    Widget categoryBooleanField(String keyName, String label, StateSetter setDialog) {
+      final raw = attributes[keyName];
+      final current = raw is bool ? raw : null;
+      return DropdownButtonFormField<bool>(
+        key: ValueKey('${keyName}_${current ?? 'unset'}'),
+        value: current,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: label),
+        items: [
+          DropdownMenuItem<bool>(value: true, child: Text(tr('Yes'))),
+          DropdownMenuItem<bool>(value: false, child: Text(tr('No'))),
+        ],
+        onChanged: publishing ? null : (value) {
+          setDialog(() {
+            if (value == null) {
+              attributes.remove(keyName);
+            } else {
+              attributes[keyName] = value;
+            }
+          });
+          scheduleDraftSave();
+        },
+      );
+    }
+
     Widget categoryTextField(String keyName, String label, StateSetter setDialog, {TextInputType keyboard = TextInputType.text}) =>
       TextFormField(
         key: ValueKey('${keyName}_${attributes[keyName] ?? ''}'),
@@ -5686,7 +5909,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       const alreadyHandled = <String>{
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
-        'ownership','floor','property_type','fuel_type','engine_cc','colour',
+        'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour','drivetrain','registered',
         'additional_details',
       };
       return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
@@ -5779,8 +6002,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ActionChip(avatar:const Icon(Icons.checklist_outlined,size:17),label:const Text('What else should I add?'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'Guide me through the details and photos buyers need for a clear, trustworthy used-item listing.')))),
           ]),
         ],
-        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('A product video is required before publishing. Add a clear clip up to 60 seconds so buyers can inspect the item.',style:TextStyle(fontSize:11,color:Colors.black54)))),
-        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add required video (up to 60 seconds)':'Required video selected • change video')),
+        const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clear clip can help buyers inspect the item and improve buyer confidence.',style:TextStyle(fontSize:11,color:Colors.black54)))),
+        OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add optional video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
         TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
@@ -5845,7 +6068,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: MarketplaceCategoryTaxonomy.subcategories[category]!,
             setDialog: setDialog,
           ),
-        if (category != 'Other')
+        if (category != 'Other' && category != 'Real Estate' && category != 'Property')
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
@@ -5854,7 +6077,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
           ),
-        if (category != 'Other')
+        if (category != 'Other' && category != 'Real Estate' && category != 'Property')
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
@@ -5892,20 +6115,35 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
+          if (category == 'Vehicles')
+            categoryChoiceField(
+              keyName: 'drivetrain',
+              label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
+              options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
+              setDialog: setDialog,
+            ),
+          categoryBooleanField('registered', MarketplaceCategoryTaxonomy.label('Registered in Tanzania', appLanguage), setDialog),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
+          categoryChoiceField(
+            keyName: 'powertrain_type',
+            label: MarketplaceCategoryTaxonomy.label('Powertrain type', appLanguage),
+            options: ['ICE','Hybrid','Plug-in hybrid','Battery electric'],
+            setDialog: setDialog,
+          ),
+          categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ],
         if (category == 'Real Estate' || category == 'Property') ...[
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
-            options: ['Apartment','House','Land','Commercial building','Shop','Office','Warehouse','Room / studio'],
+            options: ['Apartment','House','Villa','Bungalow','Studio apartment','Bedsitter','Block of flats','Chalet','Condo','Duplex','Farm house','Maisonette','Mansion','Mini flat','Penthouse','Room & parlour','Shared apartment','Townhouse / terrace','Land','Commercial building','Shop','Office','Warehouse','Room / studio','Other'],
             setDialog: setDialog,
           ),
           categoryChoiceField(
             keyName: 'listing_type',
             label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
-            options: ['For sale','For rent'],
+            options: ['For sale','For rent','Short stay'],
             setDialog: setDialog,
           ),
           categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
@@ -5925,7 +6163,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
         ],
-        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate' && category != 'Property')
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
@@ -5945,7 +6183,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
-         if(video==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('A product video is required before publishing. Add a clip up to 60 seconds.')));return;}
+
         final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
         final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {

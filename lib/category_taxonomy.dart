@@ -7,12 +7,14 @@ class MarketplaceCategoryTaxonomy {
   static const String vehicleFuelAttributeKey = 'fuel';
 
   static String brandAttributeKeyFor(String category) =>
-      category == 'Vehicles' ? vehicleMakeAttributeKey : 'brand';
+      category == 'Vehicles' || category == 'Motorcycles & Scooters'
+          ? vehicleMakeAttributeKey
+          : 'brand';
 
   static const Map<String, List<String>> subcategories = {
-    'Vehicles': ['Cars','SUVs','Pickup trucks','Vans','Buses','Trucks','Trailers','Other vehicles'],
-    'Real Estate': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
-    'Property': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
+    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans','Buses & microbuses','Trucks & trailers','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Other vehicles'],
+    'Real Estate': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
+    'Property': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
     'Car Parts & Accessories': ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries'],
     'Bicycles': ['Mountain bikes','Road bikes','City bikes','Kids bicycles','Electric bicycles','Bicycle parts'],
@@ -122,9 +124,22 @@ class MarketplaceCategoryTaxonomy {
       'Vehicle type': {'sw':'Aina ya gari','fr':'Type de véhicule','ar':'نوع المركبة'},
       'Transmission': {'sw':'Gia ya kuhamisha nguvu','fr':'Transmission','ar':'ناقل الحركة'},
       'Fuel type': {'sw':'Aina ya mafuta','fr':'Carburant','ar':'نوع الوقود'},
+      'Condition': {'sw':'Hali','fr':'État','ar':'الحالة'},
       'Body type': {'sw':'Aina ya mwili','fr':'Carrosserie','ar':'نوع الهيكل'},
       'Mileage (km)': {'sw':'Umbali (km)','fr':'Kilométrage (km)','ar':'المسافة المقطوعة (كم)'},
       'Engine capacity (cc)': {'sw':'Ujazo wa injini (cc)','fr':'Cylindrée (cc)','ar':'سعة المحرك (cc)'},
+      'Drivetrain': {'sw':'Mfumo wa kuendesha','fr':'Transmission intégrale','ar':'نظام الدفع'},
+      'Registered in Tanzania': {'sw':'Imesajiliwa Tanzania','fr':'Immatriculé en Tanzanie','ar':'مسجلة في تنزانيا'},
+      'Facilities & amenities': {'sw':'Vifaa na huduma','fr':'Équipements et services','ar':'المرافق والخدمات'},
+      'Powertrain type': {'sw':'Aina ya mfumo wa nguvu','fr':'Type de motorisation','ar':'نوع منظومة الدفع'},
+      'Land size (m²)': {'sw':'Ukubwa wa kiwanja (m²)','fr':'Superficie du terrain (m²)','ar':'مساحة الأرض (م²)'},
+      'Land use': {'sw':'Matumizi ya ardhi','fr':'Usage du terrain','ar':'استخدام الأرض'},
+      'Title / document status': {'sw':'Hali ya hati','fr':'Statut du titre / document','ar':'حالة سند الملكية / المستندات'},
+      'Zoning / permitted use': {'sw':'Matumizi yanayoruhusiwa','fr':'Zonage / usage autorisé','ar':'التصنيف التنظيمي / الاستخدام المسموح'},
+      'Road access': {'sw':'Ufikiaji wa barabara','fr':'Accès routier','ar':'الوصول إلى الطريق'},
+      'Road frontage (m)': {'sw':'Upana wa mbele (m)','fr':'Façade sur route (m)','ar':'واجهة الطريق (م)'},
+      'Plot frontage (m)': {'sw':'Upana wa mbele wa kiwanja (m)','fr':'Façade du terrain (m)','ar':'واجهة الأرض (م)'},
+      'Utilities available': {'sw':'Huduma zilizopo','fr':'Raccordements disponibles','ar':'الخدمات المتاحة'},
       'Colour': {'sw':'Rangi','fr':'Couleur','ar':'اللون'},
       'Additional details': {'sw':'Maelezo ya ziada','fr':'Détails supplémentaires','ar':'تفاصيل إضافية'},
       'Choose a suggestion or type your own': {'sw':'Chagua pendekezo au andika mwenyewe','fr':'Choisissez une suggestion ou saisissez votre texte','ar':'اختر اقتراحاً أو اكتب بنفسك'},
