@@ -12,7 +12,7 @@ class MarketplaceCategoryTaxonomy {
           : 'brand';
 
   static const Map<String, List<String>> subcategories = {
-    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans','Buses & microbuses','Trucks & trailers','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Other vehicles'],
+    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans, buses & trucks','Buses & microbuses','Motorcycles','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Trucks & trailers','Sports cars','Classic cars','Electric vehicles'],
     'Real Estate': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Property': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
@@ -91,6 +91,30 @@ class MarketplaceCategoryTaxonomy {
     'Car Parts & Accessories': vehicleMakes,
     'Bicycles': ['Giant','Trek','Specialized','Cannondale','Scott','Phoenix','Other'],
   };
+
+  /// Normalizes both database slugs and seller-entered labels to the same key.
+  static String slugFor(String value) {
+    final normalized = value.trim().toLowerCase();
+    const jijiSlugs = <String, String>{
+      'vans, buses & trucks': 'vans-buses-trucks',
+      'buses & microbuses': 'buses-microbuses',
+      'motorcycles & scooters': 'motorcycles',
+      'trucks & trailers': 'trucks-trailers',
+      'construction & heavy machinery': 'heavy-machinery',
+      'vehicle parts & accessories': 'vehicle-parts',
+      'tyres & wheels': 'tyres-wheels',
+      'land & plots for sale': 'land-for-sale',
+      'land & plots for rent': 'land-for-rent',
+      'commercial property for sale': 'commercial-for-sale',
+      'commercial property for rent': 'commercial-for-rent',
+      'rooms & studios': 'rooms',
+      'short stays & holiday rentals': 'short-stays',
+    };
+    return jijiSlugs[normalized] ?? normalized
+        .replaceAll('&', 'and')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+  }
 
   static List<String> suggestionsFor(String category, String brand) {
     if (category == 'Vehicles' || category == 'Motorcycles & Scooters' || category == 'Car Parts & Accessories') {

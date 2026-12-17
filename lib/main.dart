@@ -297,6 +297,10 @@ class TanzaniaFlagBackgroundPainter extends CustomPainter {
     canvas.drawCircle(coin,radius,Paint()..shader=RadialGradient(colors:[accent.withOpacity(.1),accent.withOpacity(.02),Colors.transparent]).createShader(coinRect));
     final line=Paint()..color=accent.withOpacity(.1)..style=PaintingStyle.stroke..strokeWidth=1;
     for(var i=0;i<4;i++){final r=size.width*(.22+i*.055);canvas.drawArc(Rect.fromCircle(center:Offset(size.width*.94,size.height*.82),radius:r),math.pi*1.05,math.pi*.72,false,line);}
+    if (!darkMode && style == 0) {
+      // Bright yellow means a true vivid yellow background, not a pale cream gradient.
+      canvas.drawColor(flagYellow, BlendMode.src);
+    }
   }
   @override
   bool shouldRepaint(covariant TanzaniaFlagBackgroundPainter oldDelegate)=>oldDelegate.style!=style||oldDelegate.darkMode!=darkMode;
@@ -952,7 +956,6 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int tab = 0, category = 0, backgroundStyle = 0, discoveryMode = 0;
-  final GlobalKey<ScaffoldState> _homeScaffoldKey = GlobalKey<ScaffoldState>();
   bool darkMode = false;
   String appLanguage = 'en';
   String countryCode = 'TZ';
@@ -966,6 +969,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   String sortMode = 'recommended';
   Map<String, String> _marketplaceAttributeFilters = <String, String>{};
   String _marketplaceAttributeFilterCategory = '';
+  String _browseSubcategory = '';
+  List<Map<String, dynamic>> _marketplaceCategoryRows = <Map<String, dynamic>>[];
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -1773,9 +1778,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final categoryRows = await Supabase.instance.client
           .from('marketplace_categories')
-          .select('parent_id,name_translations')
+          .select('id,slug,parent_id,name_translations,sort_order')
           .eq('is_active', true)
           .order('sort_order');
+      _marketplaceCategoryRows = categoryRows.map((row) => Map<String, dynamic>.from(row)).toList();
       for (final row in categoryRows) {
         if (row['parent_id'] != null || row['name_translations'] is! Map) continue;
         final names = Map<String, dynamic>.from(row['name_translations'] as Map);
@@ -1808,6 +1814,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ? productQuery.ilike('condition', '%${entry.value}%')
               : productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
         }
+      }
+      if (_browseSubcategory.isNotEmpty) {
+        productQuery = productQuery.ilike('attributes->>subcategory', '%$_browseSubcategory%');
       }
       final rows = await productQuery
           .order('is_super_seller_featured', ascending: false)
@@ -2186,6 +2195,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
+
+  List<Map<String, dynamic>> get _browseSubcategories {
+    if (category <= 0 || category >= cats.length) return const <Map<String, dynamic>>[];
+    final selectedLabel = cats[category].trim().toLowerCase();
+    final canonicalSlug = switch (selectedLabel) {
+      'real estate' || 'property' => 'property',
+      'vehicles' => 'vehicles',
+      _ => '',
+    };
+    final roots = _marketplaceCategoryRows.where((row) {
+      if (row['parent_id'] != null) return false;
+      final slug = row['slug']?.toString() ?? '';
+      if (slug != 'vehicles' && slug != 'property') return false;
+      final names = row['name_translations'] is Map
+          ? Map<String, dynamic>.from(row['name_translations'] as Map)
+          : <String, dynamic>{};
+      return slug == canonicalSlug ||
+          names.values.any((name) => name.toString().trim().toLowerCase() == selectedLabel);
+    });
+    if (roots.isNotEmpty) {
+      final rootId = roots.first['id']?.toString();
+      return _marketplaceCategoryRows
+          .where((row) => row['parent_id']?.toString() == rootId)
+          .toList();
+    }
+    final fallback = MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[];
+    return fallback.map((label) => <String, dynamic>{
+      'slug': MarketplaceCategoryTaxonomy.slugFor(label),
+      'name_translations': <String, String>{'en': label},
+    }).toList();
+  }
   List<String> get _locationSuggestions {
     final values = <String>{
       ...regionDistricts.values.expand((areas) => areas),
@@ -2229,7 +2269,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final matchesBrowseCategory = p.category == canonicalBrowseCategory ||
           (selectedBrowseCategory == 'Real Estate' && p.category == 'Real Estate') ||
           (selectedBrowseCategory == 'Motorcycles & Scooters' && p.category == 'Motorcycles & Scooters');
-      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) &&
+      final storedSubcategories = <String>{
+        ...p.categoryPath.map(MarketplaceCategoryTaxonomy.slugFor),
+        if ((p.attributes['subcategory'] ?? '').toString().trim().isNotEmpty)
+          MarketplaceCategoryTaxonomy.slugFor(p.attributes['subcategory'].toString()),
+      };
+      final matchesBrowseSubcategory = _browseSubcategory.isEmpty || storedSubcategories.contains(_browseSubcategory);
+      return matchesMode && matchesAttributes && (category == 0 || matchesBrowseCategory) && matchesBrowseSubcategory &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
@@ -2399,35 +2445,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         child: Directionality(
         textDirection: appLanguage == 'ar' ? TextDirection.rtl : TextDirection.ltr,
         child: Scaffold(
-        key: _homeScaffoldKey,
-        drawer: Drawer(
-          child: SafeArea(child: ListView(padding: EdgeInsets.zero, children: [
-            DrawerHeader(decoration: const BoxDecoration(color: Color(0xFF0B5D1E)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SokoLinkLogo(size: 68),
-              const SizedBox(height: 8),
-              const Text('SokoLink', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-              Text(Supabase.instance.client.auth.currentUser?.email ?? 'My Account', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ])),
-            ListTile(leading: const Icon(Icons.inventory_2_outlined), title: const Text('My listings & orders'), onTap: () {
-              Navigator.pop(context);
-              if (Supabase.instance.client.auth.currentUser == null) { _emailSignIn(); return; }
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MyListingsOrdersPage(languageCode: appLanguage)));
-            }),
-            ListTile(leading: const Icon(Icons.receipt_long_outlined), title: Text(tr('Orders')), onTap: () { Navigator.pop(context); setState(() => tab = 3); }),
-            ListTile(leading: const Icon(Icons.favorite_border), title: Text(tr('Saved')), onTap: () { Navigator.pop(context); setState(() => tab = 1); }),
-            ListTile(leading: const Icon(Icons.shopping_bag_outlined), title: Text(tr('Cart')), onTap: () { Navigator.pop(context); setState(() => tab = 2); }),
-            if (role == 'seller') ListTile(leading: const Icon(Icons.storefront_outlined), title: const Text('My Shop'), onTap: () {
-              Navigator.pop(context);
-              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerShopManagementPage(languageCode: appLanguage)));
-            }),
-            const Divider(),
-            ListTile(leading: const Icon(Icons.add_box_outlined), title: const Text('Post a listing'), onTap: () { Navigator.pop(context); _addProduct(); }),
-            ListTile(leading: const Icon(Icons.auto_awesome_outlined), title: const Text('SokoLink AI Assistant'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiAssistantPage())); }),
-            if (role == 'seller') ListTile(leading: const Icon(Icons.account_balance_wallet_outlined), title: const Text('Seller account & protection'), onTap: () { Navigator.pop(context); Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SellerAccountPage(languageCode: appLanguage))); }),
-            ListTile(leading: const Icon(Icons.settings_outlined), title: const Text('All account settings'), onTap: () { Navigator.pop(context); setState(() { tab = 4; _showFullAccountOptions = true; }); }),
-            ListTile(leading: const Icon(Icons.logout), title: const Text('Sign out'), onTap: () { Navigator.pop(context); _signOut(); }),
-          ])),
-        ),
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
@@ -2461,7 +2478,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=false; }); _saveShoppingState(); if(index==4){ WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted) _homeScaffoldKey.currentState?.openDrawer(); }); } } },
+      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=true; }); _saveShoppingState(); } },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
@@ -2785,10 +2802,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'powertrain_type','label':'Powertrain type'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
-          {'key':'drivetrain','label':'Drivetrain'},
-          {'key':'registered','label':'Registered in Tanzania'},
-          {'key':'powertrain_type','label':'Powertrain type'},
-          {'key':'colour','label':'Colour'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
@@ -2798,7 +2811,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'bathrooms','label':'Bathrooms'},
           {'key':'area_m2','label':'Area (m²)'},
           {'key':'furnished','label':'Furnished'},
-          {'key':'facilities','label':'Facilities & amenities'},
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
           {'key':'facilities','label':'Facilities & amenities'},
@@ -2810,13 +2822,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'plot_frontage_m','label':'Plot frontage (m)'},
           {'key':'utilities','label':'Utilities available'},
           {'key':'condition','label':'Condition'},
-          {'key':'land_size_m2','label':'Land size (m²)'},
-          {'key':'land_use','label':'Land use'},
-          {'key':'title_status','label':'Title / document status'},
-          {'key':'zoning','label':'Zoning / permitted use'},
-          {'key':'road_access','label':'Road access'},
           {'key':'frontage_m','label':'Road frontage (m)'},
-          {'key':'utilities','label':'Utilities available'},
         ];
     final controllers = <String, TextEditingController>{
       for (final field in fields)
@@ -3099,6 +3105,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final shouldReload = _marketplaceAttributeFilters.isNotEmpty && selected != _marketplaceAttributeFilterCategory;
               setState(() {
                 category=i;
+                _browseSubcategory=cats[i] == 'Motorcycles & Scooters' ? 'motorcycles' : '';
                 if (shouldReload) {
                   _marketplaceAttributeFilters.clear();
                   _marketplaceAttributeFilterCategory='';
@@ -3106,6 +3113,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               });
               if (shouldReload) _loadOnlineProducts();
             },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
+    if (category > 0 && _browseSubcategories.isNotEmpty)
+      SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
+        scrollDirection:Axis.horizontal,
+        padding:const EdgeInsets.fromLTRB(12,0,12,2),
+        children:_browseSubcategories.map((row) {
+          final names=row['name_translations'] is Map ? Map<String, dynamic>.from(row['name_translations'] as Map) : <String, dynamic>{};
+          final value=(names[appLanguage] ?? names['en'] ?? row['slug'] ?? '').toString();
+          final key=row['slug'].toString();
+          final selected=_browseSubcategory==key;
+          return Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            visualDensity:VisualDensity.compact,
+            label:Text(value,style:TextStyle(fontSize:10,color:selected?Colors.white:ink)),
+            selected:selected,
+            onSelected:(_){setState(()=>_browseSubcategory=selected?'':key);_loadOnlineProducts();},
+            selectedColor:green,
+            backgroundColor:Theme.of(context).colorScheme.surface,
+            side:BorderSide.none,
+            padding:const EdgeInsets.symmetric(horizontal:5),
+          ));
+        }).toList(),
+      ))),
     if(compareSelection.isNotEmpty) SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
       Expanded(child:Text('${tr('Compare selected')} (${compareSelection.length}/3)',style:const TextStyle(fontSize:10,fontWeight:FontWeight.w700))),
       TextButton(onPressed:compareSelection.length>=2?_openCompare:null,child:Text(tr('Compare'))),
@@ -4480,7 +4509,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         future:_currentUserRole(),
         builder:(context,snapshot)=>['seller','admin','owner'].contains(snapshot.data)
           ? Column(children:[
-              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>setState(()=>tab=0),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:8),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),icon:const Icon(Icons.storefront_outlined),label:Text('View my shop (${myProducts.length} products)')))),
               const Padding(padding:EdgeInsets.all(16),child:Text('Online products are shared with customers. Seller access is granted securely by the company.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Colors.black54))),
             ])
           : const SizedBox.shrink(),
@@ -5798,7 +5827,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         onChanged: (value) {
           attributes[keyName] = value.trim();
-          if (keyName == 'brand') {
+          if (keyName == MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)) {
             attributes.remove('model');
           }
           scheduleDraftSave();
@@ -5813,13 +5842,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required List<String> options,
       required StateSetter setDialog,
     }) {
-      final current = (attributes[keyName] ?? '').toString();
+      final storedCurrent = (attributes[keyName] ?? '').toString();
+      final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
       return DropdownButtonFormField<String>(
         key: ValueKey('${keyName}_${category}_${options.length}'),
-        value: options.contains(current) ? current : null,
+        value: keyName == 'subcategory'
+            ? (options.map(MarketplaceCategoryTaxonomy.slugFor).contains(current) ? current : null)
+            : (options.contains(current) ? current : null),
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
-        items: options.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+        items: options.map((value) => DropdownMenuItem(
+          value: keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(value) : value,
+          child: Text(value),
+        )).toList(),
         onChanged: publishing ? null : (value) {
           setDialog(() => attributes[keyName] = value ?? '');
           scheduleDraftSave();
