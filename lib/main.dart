@@ -928,7 +928,8 @@ class OrderDetailsPage extends StatelessWidget {
 
 class ProductCardMedia extends StatefulWidget {
   final Product product;
-  const ProductCardMedia({super.key,required this.product});
+  final Color backgroundColor;
+  const ProductCardMedia({super.key,required this.product,required this.backgroundColor});
   @override State<ProductCardMedia> createState()=>_ProductCardMediaState();
 }
 class _ProductCardMediaState extends State<ProductCardMedia> {
@@ -977,13 +978,13 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
     return ClipRRect(
       borderRadius:BorderRadius.circular(14),
       child:ColoredBox(
-        color:Theme.of(context).colorScheme.surface,
+        color:widget.backgroundColor,
         child:AnimatedSwitcher(
           duration:const Duration(milliseconds:320),
           switchInCurve:Curves.easeOut,
           switchOutCurve:Curves.easeIn,
           child:_showLogo && photos.length==1
-            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:Theme.of(context).colorScheme.surface,
+            ? ColoredBox(key:const ValueKey('sokolink-card-logo-bg'),color:widget.backgroundColor,
                 child:Center(child:SokoLinkLogo(size:68)))
             : KeyedSubtree(key:ValueKey('product-photo-$_index'),child:_photo(photos[_index.clamp(0,photos.length-1)])),
         ),
@@ -2684,7 +2685,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (sheetContext) => SizedBox(
-        height: math.min(MediaQuery.of(sheetContext).size.height * .72, 560),
+        height: math.min(MediaQuery.of(sheetContext).size.height * .72, 560.0).toDouble(),
         child: Column(
           children: [
             Padding(
@@ -2844,7 +2845,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
   ]);
 
-  Widget _productVisual(Product p) => ProductCardMedia(product:p);
+  Color get _productMediaBackground => darkMode
+      ? const Color(0xFF101722)
+      : backgroundStyle == 1
+          ? const Color(0xFFF1F5F8)
+          : backgroundStyle == 2
+              ? const Color(0xFFE8F5E9)
+              : cream;
+
+  Widget _productVisual(Product p) => ProductCardMedia(
+    product:p,
+    backgroundColor:_productMediaBackground,
+  );
 
   void _toggleCompare(Product product) {
     setState(() {
@@ -2888,7 +2900,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         Container(
           width:double.infinity,
           decoration:BoxDecoration(
-            color:Theme.of(context).colorScheme.surface,
+            color:_productMediaBackground,
             borderRadius:const BorderRadius.vertical(top:Radius.circular(18)),
           ),
           child:_productVisual(p),
