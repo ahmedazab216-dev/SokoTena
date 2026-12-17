@@ -392,7 +392,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     if (!mounted) return;
     setState(() { showTerms = false; _introChecked = true; showHome = false; });
     _controller.repeat();
-    Future.delayed(const Duration(milliseconds: 2100), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 2100), _playRhinoHoofSound);
     Future.delayed(const Duration(milliseconds: 6200), () {
       if (mounted) { _controller.stop(); setState(() => showHome = true); }
     });
@@ -409,12 +409,12 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     });
   }
 
-  Future<void> _playCoinSound() async {
+  Future<void> _playRhinoHoofSound() async {
     if (!mounted || !soundEnabled) return;
     try {
-      await _coinPlayer.play(BytesSource(_buildCoinWave()));
+      await _coinPlayer.play(BytesSource(_buildRhinoHoofWave()));
     } catch (error) {
-      debugPrint('SokoLink coin sound unavailable: $error');
+      debugPrint('SokoLink rhinoceros hoof sound unavailable: $error');
     }
   }
 
@@ -425,35 +425,27 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     if (!soundEnabled) await _coinPlayer.stop();
   }
 
-  Uint8List _buildCoinWave() {
-    // A tiny synthesized metallic strike and short rolling shimmer.
+  Uint8List _buildRhinoHoofWave() {
+    // Four soft, low-frequency hoof beats accompany the rhinoceros chase.
     const sampleRate = 8000;
-    const duration = 0.78;
+    const duration = 1.35;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
+    const hits = <double>[0, .36, .72, 1.08];
     for (var i = 0; i < count; i++) {
       final t = i / sampleRate;
       var sample = 0.0;
-      const tones = <List<double>>[
-        [170, .72, 22], [440, .48, 14], [920, .62, 7],
-        [1710, .42, 5], [2750, .20, 8], [3850, .08, 10],
-      ];
-      for (final tone in tones) {
-        sample += tone[1] * math.sin(2 * math.pi * tone[0] * t) *
-            math.exp(-tone[2] * t);
+      for (final hit in hits) {
+        final elapsed = t - hit;
+        if (elapsed >= 0) {
+          final body = math.exp(-42 * elapsed);
+          sample += .72 * math.sin(2 * math.pi * 88 * elapsed) * body;
+          sample += .24 * math.sin(2 * math.pi * 148 * elapsed) * math.exp(-58 * elapsed);
+          sample += .18 * math.sin(2 * math.pi * 520 * elapsed) * math.exp(-95 * elapsed);
+        }
       }
-      if (t > .12) {
-        sample += .13 *
-            math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
-            math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
-            math.exp(-4 * (t - .12)).toDouble();
-      }
-      for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
-        final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
-        sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
-      }
-      final fade = math.min(1.0, math.max(0.0, (duration - t) / .07)).toDouble();
-      pcm[i] = (sample * fade * 10500).round().clamp(-32768, 32767).toInt();
+      final fade = math.min(1.0, math.max(0.0, (duration - t) / .10)).toDouble();
+      pcm[i] = (sample * fade * 12500).round().clamp(-32768, 32767).toInt();
     }
 
     final bytes = ByteData(44 + count * 2);
