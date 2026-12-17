@@ -210,6 +210,11 @@ class _SellerStorePageState extends State<SellerStorePage> {
                                   Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                                     Text(shelf['title'].toString(),style:const TextStyle(fontWeight:FontWeight.w800)),
                                     if((shelf['caption']??'').toString().isNotEmpty)Text(shelf['caption'].toString()),
+                                    if((shelf['price_notes'] as List? ?? const []).isNotEmpty)
+                                      Padding(padding:const EdgeInsets.only(top:6),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                        Text(_t('Prices / item labels','Bei za bidhaa','Prix / articles','الأسعار / المنتجات'),style:const TextStyle(fontWeight:FontWeight.w700)),
+                                        ...((shelf['price_notes'] as List).map((v)=>Text('• ${v.toString()}'))),
+                                      ])),
                                     const SizedBox(height:4),
                                     Text(_t('Tap photo to zoom','Gusa picha ili kukuza','Touchez la photo pour zoomer','اضغط على الصورة للتكبير'),style:Theme.of(context).textTheme.bodySmall),
                                   ])),
