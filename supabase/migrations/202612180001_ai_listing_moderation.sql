@@ -55,6 +55,9 @@ begin
     new.country_code is distinct from old.country_code;
 
   if request_role <> 'service_role' and current_user <> 'postgres' then
+    if new.video_url is distinct from old.video_url and coalesce(trim(new.video_url), '') = '' then
+      raise exception 'A listing video cannot be removed while the listing remains on the marketplace.';
+    end if;
     if new.moderation_status is distinct from old.moderation_status or
        new.moderation_reason is distinct from old.moderation_reason or
        new.moderation_reviewed_at is distinct from old.moderation_reviewed_at then
