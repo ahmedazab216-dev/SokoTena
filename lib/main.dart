@@ -2228,6 +2228,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       : <Product>[];
 
   List<Product> get shown {
+    final selectedBrowseCategory = category > 0 && category < cats.length ? cats[category] : '';
+    final canonicalBrowseCategory = switch (selectedBrowseCategory) {
+      'Real Estate' => 'Property',
+      'Motorcycles & Scooters' => 'Vehicles',
+      final value => value,
+    };
     final tokens = search.toLowerCase().split(RegExp(r'\s+'))
       .where((token) => token.isNotEmpty && !const {'in','at','near','the','a','an','في','katika','na','karibu'}.contains(token))
       .toList();
@@ -2242,7 +2248,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                  : (p.attributes[entry.key] ?? '').toString();
              return stored.toLowerCase().contains(entry.value.toLowerCase());
            }));
-      return matchesMode && matchesAttributes && (category == 0 || p.category == cats[category]) &&
+      return matchesMode && matchesAttributes && (category == 0 || p.category == canonicalBrowseCategory) &&
         (locationFilter.trim().isEmpty || p.location.toLowerCase().contains(locationFilter.trim().toLowerCase())) &&
         (minPriceFilter.trim().isEmpty || priceOf(p) >= (int.tryParse(minPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
         (maxPriceFilter.trim().isEmpty || priceOf(p) <= (int.tryParse(maxPriceFilter.replaceAll(',', '').trim()) ?? 0)) &&
