@@ -11,14 +11,14 @@ class SellerShopManagementPage extends StatefulWidget {
 }
 class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
   final db=Supabase.instance.client, picker=ImagePicker();
-  final name=TextEditingController(),category=TextEditingController(),description=TextEditingController(),city=TextEditingController(),area=TextEditingController(),department=TextEditingController(),shelfTitle=TextEditingController(),shelfCaption=TextEditingController();
+  final name=TextEditingController(),category=TextEditingController(),description=TextEditingController(),city=TextEditingController(),area=TextEditingController(),department=TextEditingController(),shelfTitle=TextEditingController(),shelfCaption=TextEditingController(),shelfPrices=TextEditingController();
   bool loading=true,busy=false,isPublic=false;
   String? logo,banner,departmentId;
   List<String> gallery=[];
   List<Map<String,dynamic>> departments=[],shelves=[];
   String get uid=>db.auth.currentUser!.id;
   @override void initState(){super.initState();load();}
-  @override void dispose(){for(final c in [name,category,description,city,area,department,shelfTitle,shelfCaption]){c.dispose();}super.dispose();}
+  @override void dispose(){for(final c in [name,category,description,city,area,department,shelfTitle,shelfCaption,shelfPrices]){c.dispose();}super.dispose();}
   void note(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> load()async{
     try{
@@ -62,7 +62,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
   }
   Future<void> addShelf()async{
     final f=await picker.pickImage(source:ImageSource.gallery,imageQuality:88,maxWidth:2200);if(f==null)return;
-    shelfTitle.text='Shop shelf';shelfCaption.clear();
+    shelfTitle.text='Shop shelf';shelfCaption.clear();shelfPrices.clear();
     if(!mounted)return;
     final choice=await showModalBottomSheet<String>(context:context,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const Text('Would you like to publish the shelf photo as-is, or ask AI to identify individual products?'),
@@ -75,9 +75,9 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
     await shelfDetails(f);
   }
   Future<void> shelfDetails(XFile f)async{
-    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Shelf details'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:shelfTitle,decoration:const InputDecoration(labelText:'Shelf name')),TextField(controller:shelfCaption,decoration:const InputDecoration(labelText:'Caption / price notes'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save shelf'))]));
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Shelf details'),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:shelfTitle,decoration:const InputDecoration(labelText:'Shelf name')),TextField(controller:shelfCaption,decoration:const InputDecoration(labelText:'Caption')),TextField(controller:shelfPrices,maxLines:3,decoration:const InputDecoration(labelText:'Price labels (one item per line)',hintText:'Samsung A15 — TZS 280,000'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Save shelf'))]));
     if(ok!=true)return;
-    try{final url=await upload(f,'shelves');await db.from('seller_shop_shelves').insert({'seller_id':uid,'department_id':departmentId,'title':shelfTitle.text.trim().isEmpty?'Shop shelf':shelfTitle.text.trim(),'caption':shelfCaption.text.trim(),'image_url':url,'price_notes':[],'sort_order':shelves.length});await load();}
+    try{final url=await upload(f,'shelves');await db.from('seller_shop_shelves').insert({'seller_id':uid,'department_id':departmentId,'title':shelfTitle.text.trim().isEmpty?'Shop shelf':shelfTitle.text.trim(),'caption':shelfCaption.text.trim(),'image_url':url,'price_notes':shelfPrices.text.split('\\n').map((v)=>v.trim()).where((v)=>v.isNotEmpty).toList(),'sort_order':shelves.length});await load();}
     catch(e){note('Could not save shelf: $e');}
   }
   Future<void> analyzeShelf(XFile f)async{
@@ -100,7 +100,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
       for(var i=0;i<found.length;i++)Card(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
         CheckboxListTile(value:selected[i],onChanged:(v)=>refresh(()=>selected[i]=v??false),title:Text('Item ${i+1} • ${found[i]['confidence']??'low'} confidence')),
         TextField(controller:titles[i],decoration:const InputDecoration(labelText:'Product title')),
-        TextField(controller:prices[i],keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Your price (TZS, optional)')),
+        TextField(controller:prices[i],keyboardType:TextInputType.number,decoration:InputDecoration(labelText:'Your price (TZS, optional)',helperText:found[i]['price_text']==null? 'No readable shelf price detected':'Visible tag text: ${found[i]['price_text']}')),
       ]))),
     ])),actions:[TextButton(onPressed:()=>Navigator.pop(c,null),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,List.generate(found.length,(i)=>i).where((i)=>selected[i]).toList()),child:const Text('Create drafts'))])));
     if(accepted==null||accepted.isEmpty)return;
