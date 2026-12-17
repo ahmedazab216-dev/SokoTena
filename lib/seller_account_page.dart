@@ -132,12 +132,18 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     var listings = <Map<String, dynamic>>[];
     var inventoryAvailable = false;
     try {
-      final rows = await client.from('products')
-          .select('id,name,category,price_tzs,location,is_active,image_url,created_at,featured_until')
-          .eq('seller_id', user.id)
-          .order('created_at', ascending: false)
-          .limit(50);
-      listings = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      final allRows = <Map<String, dynamic>>[];
+      const pageSize = 500;
+      for (var offset = 0; ; offset += pageSize) {
+        final page = await client.from('products')
+            .select('id,name,category,description,price_tzs,price_amount,location,is_active,image_url,image_urls,video_url,condition,category_path,attributes,created_at,featured_until')
+            .eq('seller_id', user.id)
+            .order('created_at', ascending: false)
+            .range(offset, offset + pageSize - 1);
+        allRows.addAll(page.map((row) => Map<String, dynamic>.from(row)));
+        if (page.length < pageSize) break;
+      }
+      listings = allRows;
       inventoryAvailable = true;
     } catch (_) {
       // Inventory access depends on the user's existing product RLS permissions.
@@ -210,7 +216,7 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
                     _MetricCard(title: sellerAccountText(widget.languageCode, 'points'), value: data.pointsAvailable ? '${data.points}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.stars_outlined, subtitle: sellerAccountText(widget.languageCode, 'pointsNote')),
           _MetricCard(title: sellerAccountText(widget.languageCode, 'openCases'), value: data.casesAvailable ? '${data.openCases}' : sellerAccountText(widget.languageCode, 'notActive'), icon: Icons.support_agent),
           const SizedBox(height: 10),
-          _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode),
+          _SellerInventorySection(listings: data.listings, available: data.inventoryAvailable, languageCode: widget.languageCode, onChanged: () { if (mounted) setState(() => _snapshot = _load()); }),
           if (data.isStaff) ...[
             const SizedBox(height: 14),
             Card(child: ListTile(
@@ -259,10 +265,12 @@ class _SellerInventorySection extends StatefulWidget {
     required this.listings,
     required this.available,
     required this.languageCode,
+    required this.onChanged,
   });
   final List<Map<String, dynamic>> listings;
   final bool available;
   final String languageCode;
+  final VoidCallback onChanged;
 
   @override
   State<_SellerInventorySection> createState() => _SellerInventorySectionState();
@@ -280,6 +288,85 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
     };
     final lang = copy.containsKey(widget.languageCode) ? widget.languageCode : 'en';
     return copy[lang]![key]!;
+  }
+
+  Future<void> _toggleListing(Map<String, dynamic> item) async {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('products')
+          .update({'is_active': item['is_active'] != true, 'updated_at': DateTime.now().toIso8601String()})
+          .eq('id', item['id']).eq('seller_id', user.id);
+      widget.onChanged();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update listing: ${error}')));
+    }
+  }
+
+  Future<void> _editListing(Map<String, dynamic> item) async {
+    final name = TextEditingController(text: '${item['name'] ?? ''}');
+    final description = TextEditingController(text: '${item['description'] ?? ''}');
+    final price = TextEditingController(text: '${item['price_amount'] ?? item['price_tzs'] ?? ''}');
+    final location = TextEditingController(text: '${item['location'] ?? ''}');
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit listing'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: name, decoration: const InputDecoration(labelText: 'Product name')),
+        TextField(controller: description, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Description')),
+        TextField(controller: price, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Price (TZS)')),
+        TextField(controller: location, decoration: const InputDecoration(labelText: 'Location')),
+        const SizedBox(height: 8),
+        const Text('Existing photos, video and category specifications are kept unchanged in this quick edit.', style: TextStyle(fontSize: 12)),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save changes')),
+      ],
+    ));
+    if (saved == true && mounted) {
+      final amount = int.tryParse(price.text.replaceAll(',', '').trim());
+      if (name.text.trim().length < 3 || description.text.trim().isEmpty || amount == null || amount <= 0 || location.text.trim().isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid name, description, price and location.')));
+      } else {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user != null) {
+          try {
+            await Supabase.instance.client.from('products').update({
+              'name': name.text.trim(), 'description': description.text.trim(),
+              'price_tzs': amount, 'price_amount': amount, 'location': location.text.trim(),
+              'updated_at': DateTime.now().toIso8601String(),
+            }).eq('id', item['id']).eq('seller_id', user.id);
+            widget.onChanged();
+          } catch (error) {
+            if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save listing: ${error}')));
+          }
+        }
+      }
+    }
+    name.dispose(); description.dispose(); price.dispose(); location.dispose();
+  }
+
+  Future<void> _archiveListing(Map<String, dynamic> item) async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Remove listing from the marketplace?'),
+      content: const Text('The listing will be hidden but kept in your account history so existing orders and transaction records remain safe.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep listing')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide listing')),
+      ],
+    ));
+    if (confirmed != true || !mounted) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) return;
+    try {
+      await Supabase.instance.client.from('products').update({
+        'is_active': false, 'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', item['id']).eq('seller_id', user.id);
+      widget.onChanged();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Listing hidden. Existing order history is preserved.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not hide listing: ${error}')));
+    }
   }
 
   @override
@@ -328,9 +415,7 @@ class _SellerInventorySectionState extends State<_SellerInventorySection> {
             if (visible.isEmpty)
               Text(_text('noMatch'))
             else
-              for (final item in visible.take(20)) _InventoryListingTile(item: item, languageCode: widget.languageCode),
-            if (visible.length > 20)
-              Text('+ ${visible.length - 20} more listings', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall),
+              for (final item in visible) _InventoryListingTile(item: item, languageCode: widget.languageCode, onEdit: () => _editListing(item), onToggle: () => _toggleListing(item), onArchive: () => _archiveListing(item)),
           ],
         ]),
       ),
@@ -351,9 +436,10 @@ class _InventoryCount extends StatelessWidget {
 }
 
 class _InventoryListingTile extends StatelessWidget {
-  const _InventoryListingTile({required this.item, required this.languageCode});
+  const _InventoryListingTile({required this.item, required this.languageCode, required this.onEdit, required this.onToggle, required this.onArchive});
   final Map<String, dynamic> item;
   final String languageCode;
+  final VoidCallback onEdit, onToggle, onArchive;
 
   @override
   Widget build(BuildContext context) {
@@ -383,7 +469,22 @@ class _InventoryListingTile extends StatelessWidget {
       title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text('${item['category'] ?? ''} • ${item['location'] ?? ''}\n$status${isFeatured ? ' • ${sellerAccountText(languageCode, 'featured')}' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis),
       isThreeLine: true,
-      trailing: Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(formatTzs(price), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+        PopupMenuButton<String>(
+          tooltip: 'Manage listing',
+          onSelected: (value) {
+            if (value == 'edit') onEdit();
+            if (value == 'toggle') onToggle();
+            if (value == 'archive') onArchive();
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'edit', child: Text('Edit details')),
+            PopupMenuItem(value: 'toggle', child: Text(isActive ? 'Pause listing' : 'Activate listing')),
+            const PopupMenuItem(value: 'archive', child: Text('Hide from marketplace')),
+          ],
+        ),
+      ]),
     );
   }
 }
