@@ -90,7 +90,7 @@ with vehicle_categories as (
  ('motorcycles','engine_cc','Engine capacity (cc)','Ujazo wa injini (cc)','Cylindrée (cc)','سعة المحرك (cc)','number','[]'::jsonb,true,false,5),
  ('motorcycles','fuel','Fuel type','Mafuta','Carburant','نوع الوقود','select','["Petrol","Electric"]'::jsonb,true,false,6),
  ('motorcycles','colour','Colour','Rangi','Couleur','اللون','text','[]'::jsonb,true,false,7),
- ('property','property_type','Property type','Aina ya mali','Type de bien','نوع العقار','select','["Apartment","House","Villa","Bungalow","Studio apartment","Bedsitter","Land","Commercial building","Shop","Office","Warehouse","Townhouse","Duplex","Penthouse","Condo","Farm house","Room / studio","Other"]'::jsonb,true,false,1),
+ ('property','property_type','Property type','Aina ya mali','Type de bien','نوع العقار','select','["Apartment","House","Villa","Bungalow","Studio apartment","Bedsitter","Block of flats","Chalet","Condo","Duplex","Farm house","Maisonette","Mansion","Mini flat","Penthouse","Room & parlour","Shared apartment","Townhouse / terrace","Land","Commercial building","Shop","Office","Warehouse","Room / studio","Other"]'::jsonb,true,false,1),
  ('property','listing_type','For sale or rent','Inauzwa au inapangwa','Vente ou location','بيع أم إيجار','select','["For sale","For rent","Short stay"]'::jsonb,true,true,2),
  ('property','bedrooms','Bedrooms','Vyumba vya kulala','Chambres','غرف النوم','number','[]'::jsonb,true,false,3),
  ('property','bathrooms','Bathrooms','Bafu','Salles de bain','الحمامات','number','[]'::jsonb,true,false,4),
