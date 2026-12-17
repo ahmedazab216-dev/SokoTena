@@ -2411,11 +2411,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           SafeArea(child:staff ? _staffDashboard(role) :
             tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : _account()),
         ]),
-        floatingActionButton: FloatingActionButton.small(
+        floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
           backgroundColor: green, foregroundColor: Colors.white,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiAssistantPage())),
-          child: const Icon(Icons.auto_awesome_rounded, size: 20),
+          icon: const Icon(Icons.auto_awesome_rounded),
+          label: const Text('Ask AI',style:TextStyle(fontWeight:FontWeight.w800)),
         ),
         bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
           margin:const EdgeInsets.fromLTRB(8,2,8,4),
@@ -5727,6 +5728,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
         if(photos.isNotEmpty) SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(photos.length,(i)=>Padding(padding:const EdgeInsets.only(right:8),child:Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.file(File(photos[i].path),width:82,height:82,fit:BoxFit.cover)),Positioned(right:0,top:0,child:InkWell(onTap:publishing?null:(){setDialog(()=>photos.removeAt(i));scheduleDraftSave();},child:const CircleAvatar(radius:11,backgroundColor:Colors.black54,child:Icon(Icons.close,size:14,color:Colors.white))))]))))),
+        if(photos.isNotEmpty) ...[
+          const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:8,bottom:4),child:Text('Need a little help?',style:TextStyle(fontWeight:FontWeight.w800)))),
+          Wrap(spacing:8,runSpacing:6,children:[
+            ActionChip(avatar:const Icon(Icons.price_change_outlined,size:17),label:const Text('Help me choose a price'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'I am listing a product on SokoLink. Help me choose a fair asking price in Tanzanian shillings. Ask for its name, model, condition, age and location. Do not invent or claim an exact current market price.')))),
+            ActionChip(avatar:const Icon(Icons.checklist_outlined,size:17),label:const Text('What else should I add?'),onPressed:publishing?null:()=>Navigator.of(ctx).push(MaterialPageRoute<void>(builder:(_)=>AiAssistantPage(initialPrompt:'Guide me through the details and photos buyers need for a clear, trustworthy used-item listing.')))),
+          ]),
+        ],
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clip can help buyers see the item clearly and may help it sell faster. You can skip video and publish with photos only.',style:TextStyle(fontSize:11,color:Colors.black54)))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
