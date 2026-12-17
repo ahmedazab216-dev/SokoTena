@@ -12,7 +12,7 @@ class MarketplaceCategoryTaxonomy {
           : 'brand';
 
   static const Map<String, List<String>> subcategories = {
-    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans, buses & trucks','Motorcycles','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Trucks & trailers','Sports cars','Classic cars','Electric vehicles'],
+    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans, buses & trucks','Buses & microbuses','Motorcycles','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Trucks & trailers','Sports cars','Classic cars','Electric vehicles'],
     'Real Estate': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Property': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
@@ -97,6 +97,9 @@ class MarketplaceCategoryTaxonomy {
     final normalized = value.trim().toLowerCase();
     const jijiSlugs = <String, String>{
       'vans, buses & trucks': 'vans-buses-trucks',
+      'buses & microbuses': 'buses-microbuses',
+      'motorcycles & scooters': 'motorcycles',
+      'trucks & trailers': 'trucks-trailers',
       'construction & heavy machinery': 'heavy-machinery',
       'vehicle parts & accessories': 'vehicle-parts',
       'tyres & wheels': 'tyres-wheels',
