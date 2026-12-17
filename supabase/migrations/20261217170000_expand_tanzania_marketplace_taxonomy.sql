@@ -166,13 +166,50 @@ with category_seed(slug, parent_slug, sort_order, en, sw, fr, ar) as (
  ('cleaning-services','services',3,'Cleaning services','Usafi','Nettoyage','خدمات تنظيف'),
  ('events-services','services',4,'Events & photography','Matukio na upigaji picha','Événementiel et photographie','فعاليات وتصوير'),
  ('other',null,200,'Other','Nyingine','Autres','أخرى')
-),
-upsert_roots as (
- insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
- select slug,null,sort_order,jsonb_build_object('en',en,'sw',sw,'fr',fr,'ar',ar)
- from category_seed where parent_slug is null
- on conflict(slug) do update set sort_order=excluded.sort_order,name_translations=excluded.name_translations
- returning id,slug
+)
+insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
+select slug,null,sort_order,jsonb_build_object('en',en,'sw',sw,'fr',fr,'ar',ar)
+from category_seed where parent_slug is null
+on conflict(slug) do update set sort_order=excluded.sort_order,name_translations=excluded.name_translations;
+
+-- Run child insertion as a separate statement so it sees committed root rows
+-- under PostgreSQL statement snapshots, including roots inserted just above.
+with category_seed(slug, parent_slug, sort_order, en, sw, fr, ar) as (
+ values
+ ('cars','make','Make','Mtengenezaji','Marque','الشركة المصنعة','text','[]'::jsonb,true,false,1),
+ ('cars','model','Model','Modeli','Modèle','الموديل','text','[]'::jsonb,true,false,2),
+ ('cars','year','Year','Mwaka','Année','سنة الصنع','year','[]'::jsonb,true,false,3),
+ ('cars','mileage_km','Mileage (km)','Umbali (km)','Kilométrage (km)','المسافة (كم)','number','[]'::jsonb,true,false,4),
+ ('cars','transmission','Transmission','Gearbox','Transmission','ناقل الحركة','select','["Automatic","Manual"]'::jsonb,true,false,5),
+ ('cars','fuel','Fuel type','Mafuta','Carburant','نوع الوقود','select','["Petrol","Diesel","Hybrid","Electric"]'::jsonb,true,false,6),
+ ('cars','body_type','Body type','Aina ya mwili','Carrosserie','نوع الهيكل','select','["Sedan","Hatchback","SUV","Wagon","Pickup","Van"]'::jsonb,true,false,7),
+ ('smartphones','brand','Brand','Chapa','Marque','العلامة التجارية','text','[]'::jsonb,true,false,1),
+ ('smartphones','storage_gb','Storage (GB)','Hifadhi (GB)','Stockage (Go)','السعة (GB)','select','["32","64","128","256","512","1024"]'::jsonb,true,false,2),
+ ('smartphones','ram_gb','RAM (GB)','RAM (GB)','RAM (Go)','الرام (GB)','select','["2","3","4","6","8","12","16"]'::jsonb,true,false,3),
+ ('smartphones','network','Network','Mtandao','Réseau','الشبكة','select','["4G","5G"]'::jsonb,true,false,4),
+ ('property','listing_type','For sale or rent','Inauzwa au inapangwa','Vente ou location','بيع أم إيجار','select','["Sale","Rent"]'::jsonb,true,true,1),
+ ('property','bedrooms','Bedrooms','Vyumba vya kulala','Chambres','غرف النوم','number','[]'::jsonb,true,false,2),
+ ('property','bathrooms','Bathrooms','Bafu','Salles de bain','الحمامات','number','[]'::jsonb,true,false,3),
+ ('property','area_m2','Area (m²)','Eneo (m²)','Surface (m²)','المساحة (م²)','number','[]'::jsonb,true,false,4),
+ ('property','furnished','Furnished','Ina samani','Meublé','مفروش','boolean','[]'::jsonb,true,false,5),
+ ('furniture','material','Material','Nyenzo','Matériau','الخامة','text','[]'::jsonb,true,false,1),
+ ('furniture','dimensions','Dimensions','Vipimo','Dimensions','الأبعاد','text','[]'::jsonb,false,false,2),
+ ('clothing','size','Size','Ukubwa','Taille','المقاس','select','["XS","S","M","L","XL","XXL","Other"]'::jsonb,true,false,1),
+ ('clothing','gender','For','Kwa','Pour','الفئة','select','["Men","Women","Unisex","Children"]'::jsonb,true,false,2),
+ ('home-appliances','brand','Brand','Chapa','Marque','العلامة التجارية','text','[]'::jsonb,true,false,1),
+ ('home-appliances','energy_rating','Energy rating','Matumizi ya umeme','Classe énergétique','كفاءة الطاقة','text','[]'::jsonb,true,false,2),
+ ('vehicle-parts','part_type','Part type','Aina ya kipuri','Type de pièce','نوع القطعة','text','[]'::jsonb,true,false,1),
+ ('vehicle-parts','compatible_make_model','Compatible make/model','Gari linalofaa','Compatibilité','الماركة والموديل المتوافق','text','[]'::jsonb,true,false,2)
+)
+insert into public.marketplace_category_attributes(category_id,attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order)
+select c.id,d.attribute_key,jsonb_build_object('en',d.en,'sw',d.sw,'fr',d.fr,'ar',d.ar),d.input_type,d.options,d.filterable,d.required,d.ord
+from defs d join public.marketplace_categories c on c.slug=d.category_slug
+on conflict(category_id,attribute_key) do update set
+ label_translations=excluded.label_translations,input_type=excluded.input_type,
+ options=excluded.options,is_filterable=excluded.is_filterable,
+ is_required=excluded.is_required,sort_order=excluded.sort_order;
+
+commit;
 )
 insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
 select s.slug,p.id,s.sort_order,jsonb_build_object('en',s.en,'sw',s.sw,'fr',s.fr,'ar',s.ar)
