@@ -1,0 +1,32 @@
+name: Final review checks (no APK)
+on:
+  push:
+    branches: [review/final-product-readiness]
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/**"
+      - "test/**"
+      - "supabase/functions/**"
+      - "pubspec.yaml"
+      - ".github/workflows/final-review-checks.yml"
+permissions:
+  contents: read
+concurrency:
+  group: final-review-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Analyze Flutter and Dart
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+      - name: Run tests
+        run: flutter test --no-pub
