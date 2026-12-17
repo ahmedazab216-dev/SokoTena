@@ -394,7 +394,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     _controller.repeat();
     Future.delayed(const Duration(milliseconds: 2100), _playCoinSound);
     Future.delayed(const Duration(milliseconds: 6200), () {
-      if (mounted) setState(() => showHome = true);
+      if (mounted) { _controller.stop(); setState(() => showHome = true); }
     });
   }
 
