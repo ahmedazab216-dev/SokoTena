@@ -4061,6 +4061,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ]);
           if(role=='seller') return Column(children:[
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),
+              icon:const Icon(Icons.inventory_2_outlined),label:const Text('My listings & incoming orders')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
               onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
               icon:const Icon(Icons.storefront),label:const Text('My Shop • Manage store, shelves & departments')))),
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode: appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
