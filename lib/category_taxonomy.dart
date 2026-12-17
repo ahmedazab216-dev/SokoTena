@@ -10,9 +10,9 @@ class MarketplaceCategoryTaxonomy {
       category == 'Vehicles' ? vehicleMakeAttributeKey : 'brand';
 
   static const Map<String, List<String>> subcategories = {
-    'Vehicles': ['Cars','SUVs','Pickup trucks','Vans','Buses','Trucks','Trailers','Other vehicles'],
-    'Real Estate': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
-    'Property': ['Apartments','Houses','Land','Commercial buildings','Shops','Offices','Warehouses','Rooms & studios'],
+    'Vehicles': ['Cars','Luxury cars','SUVs','Sedans','Hatchbacks','Pickup trucks','Vans','Buses & microbuses','Trucks & trailers','Motorcycles & scooters','Three-wheelers','Construction & heavy machinery','Vehicle parts & accessories','Tyres & wheels','Vehicle services','Other vehicles'],
+    'Real Estate': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
+    'Property': ['Houses for sale','Houses for rent','Apartments for sale','Apartments for rent','Rooms & studios','Land & plots for sale','Land & plots for rent','Commercial property for sale','Commercial property for rent','Short stays & holiday rentals','New builds'],
     'Motorcycles & Scooters': ['Motorcycles','Scooters','Three-wheelers','Electric motorcycles','Motorcycle parts'],
     'Car Parts & Accessories': ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries'],
     'Bicycles': ['Mountain bikes','Road bikes','City bikes','Kids bicycles','Electric bicycles','Bicycle parts'],
