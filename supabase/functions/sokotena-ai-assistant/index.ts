@@ -47,7 +47,7 @@ You may draft suggested buyer/seller replies, but the user must review them befo
       method: "POST",
       headers: { "Authorization": `Bearer ${providerKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6.3-astra",
+        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna",
         instructions: system,
         input: clean,
         max_output_tokens: 650,
