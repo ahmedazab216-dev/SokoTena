@@ -2813,6 +2813,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'ownership','label':'Ownership'},
           {'key':'floor','label':'Floor'},
           {'key':'facilities','label':'Facilities (e.g. parking, Wi-Fi)'},
+          {'key':'land_size_m2','label':'Land / plot size (m²)'},
+          {'key':'land_use','label':'Land use'},
+          {'key':'title_status','label':'Title / ownership document status'},
+          {'key':'zoning','label':'Zoning / permitted use'},
+          {'key':'road_access','label':'Road access'},
+          {'key':'plot_frontage_m','label':'Plot frontage (m)'},
+          {'key':'utilities','label':'Available utilities'},
           {'key':'condition','label':'Condition'},
           {'key':'land_size_m2','label':'Land size (m²)'},
           {'key':'land_use','label':'Land use'},
@@ -2847,7 +2854,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: TextField(
                     controller: controllers[field['key']],
                     textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m'}.contains(field['key'])
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
                         ? TextInputType.number : TextInputType.text,
                     decoration: InputDecoration(
                       labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
