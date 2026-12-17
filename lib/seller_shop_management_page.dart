@@ -26,7 +26,7 @@ class _SellerShopManagementPageState extends State<SellerShopManagementPage>{
       if(p!=null){name.text=p['business_name']??'';category.text=p['business_category']??'';description.text=p['description']??'';city.text=p['city']??'';area.text=p['area']??'';logo=p['avatar_url'];banner=p['banner_url'];gallery=List<String>.from(p['gallery_urls']??[]);isPublic=p['is_public']==true;}
       final d=await db.from('seller_shop_departments').select().eq('seller_id',uid).order('sort_order');
       final sh=await db.from('seller_shop_shelves').select().eq('seller_id',uid).order('sort_order');
-      if(mounted)setState(()=>{departments=List<Map<String,dynamic>>.from(d),shelves=List<Map<String,dynamic>>.from(sh),loading=false});
+      if(mounted)setState((){departments=List<Map<String,dynamic>>.from(d);shelves=List<Map<String,dynamic>>.from(sh);loading=false;});
     }catch(e){if(mounted)setState(()=>loading=false);note('Could not load My Shop: $e');}
   }
   Future<String> upload(XFile f,String folder)async{
