@@ -92,6 +92,70 @@ class MarketplaceCategoryTaxonomy {
     'Bicycles': ['Giant','Trek','Specialized','Cannondale','Scott','Phoenix','Other'],
   };
 
+  /// Normalizes both database slugs and seller-entered labels to the same key.
+  static String slugFor(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll('&', 'and')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+      .replaceAll(RegExp(r'^-+|-+
+    if (category == 'Vehicles' || category == 'Motorcycles & Scooters' || category == 'Car Parts & Accessories') {
+      return vehicleModels[brand] ?? const [];
+    }
+    const commonModels = <String, List<String>>{
+      'Phones & Tablets': ['iPhone 13','iPhone 14','iPhone 15','iPhone 16','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy A15','Galaxy A25','Galaxy A55','Redmi Note 13','Tecno Camon 30','Infinix Note 40'],
+      'Phones & tablets': ['iPhone 13','iPhone 14','iPhone 15','iPhone 16','Galaxy S22','Galaxy S23','Galaxy S24','Galaxy A15','Galaxy A25','Galaxy A55','Redmi Note 13','Tecno Camon 30','Infinix Note 40'],
+      'Computers & Accessories': ['MacBook Air','MacBook Pro','ThinkPad','Latitude','Pavilion','EliteBook','Inspiron','Vostro','Aspire','IdeaPad'],
+      'TVs & Audio': ['4K Smart TV','Android TV','OLED TV','Bluetooth speaker','Soundbar','Home theatre'],
+      'Home Appliances': ['Double-door fridge','Chest freezer','Front-load washer','Top-load washer','Inverter AC','Microwave oven'],
+    };
+    return commonModels[category] ?? const [];
+  }
+
+  static String label(String key, String language) {
+    const translations = <String, Map<String, String>>{
+      'Subcategory': {'sw':'Kategoria ndogo','fr':'Sous-catégorie','ar':'الفئة الفرعية'},
+      'Property type': {'sw':'Aina ya mali','fr':'Type de bien','ar':'نوع العقار'},
+      'Sale or rent': {'sw':'Uuzaji au upangishaji','fr':'Vente ou location','ar':'بيع أم إيجار'},
+      'Bedrooms': {'sw':'Vyumba vya kulala','fr':'Chambres','ar':'غرف النوم'},
+      'Bathrooms': {'sw':'Bafu','fr':'Salles de bain','ar':'الحمامات'},
+      'Area (m²)': {'sw':'Eneo (m²)','fr':'Surface (m²)','ar':'المساحة (م²)'},
+      'Furnished': {'sw':'Ina samani','fr':'Meublé','ar':'مفروش'},
+      'Ownership': {'sw':'Umiliki','fr':'Propriété','ar':'الملكية'},
+      'Floor': {'sw':'Ghorofa','fr':'Étage','ar':'الطابق'},
+
+      'Brand / make': {'sw':'Chapa / kampuni','fr':'Marque / constructeur','ar':'العلامة التجارية / الشركة المصنعة'},
+      'Model': {'sw':'Muundo / modeli','fr':'Modèle','ar':'الموديل'},
+      'Year': {'sw':'Mwaka','fr':'Année','ar':'سنة الصنع'},
+      'Vehicle type': {'sw':'Aina ya gari','fr':'Type de véhicule','ar':'نوع المركبة'},
+      'Transmission': {'sw':'Gia ya kuhamisha nguvu','fr':'Transmission','ar':'ناقل الحركة'},
+      'Fuel type': {'sw':'Aina ya mafuta','fr':'Carburant','ar':'نوع الوقود'},
+      'Condition': {'sw':'Hali','fr':'État','ar':'الحالة'},
+      'Body type': {'sw':'Aina ya mwili','fr':'Carrosserie','ar':'نوع الهيكل'},
+      'Mileage (km)': {'sw':'Umbali (km)','fr':'Kilométrage (km)','ar':'المسافة المقطوعة (كم)'},
+      'Engine capacity (cc)': {'sw':'Ujazo wa injini (cc)','fr':'Cylindrée (cc)','ar':'سعة المحرك (cc)'},
+      'Drivetrain': {'sw':'Mfumo wa kuendesha','fr':'Transmission intégrale','ar':'نظام الدفع'},
+      'Registered in Tanzania': {'sw':'Imesajiliwa Tanzania','fr':'Immatriculé en Tanzanie','ar':'مسجلة في تنزانيا'},
+      'Facilities & amenities': {'sw':'Vifaa na huduma','fr':'Équipements et services','ar':'المرافق والخدمات'},
+      'Powertrain type': {'sw':'Aina ya mfumo wa nguvu','fr':'Type de motorisation','ar':'نوع منظومة الدفع'},
+      'Land size (m²)': {'sw':'Ukubwa wa kiwanja (m²)','fr':'Superficie du terrain (m²)','ar':'مساحة الأرض (م²)'},
+      'Land use': {'sw':'Matumizi ya ardhi','fr':'Usage du terrain','ar':'استخدام الأرض'},
+      'Title / document status': {'sw':'Hali ya hati','fr':'Statut du titre / document','ar':'حالة سند الملكية / المستندات'},
+      'Zoning / permitted use': {'sw':'Matumizi yanayoruhusiwa','fr':'Zonage / usage autorisé','ar':'التصنيف التنظيمي / الاستخدام المسموح'},
+      'Road access': {'sw':'Ufikiaji wa barabara','fr':'Accès routier','ar':'الوصول إلى الطريق'},
+      'Road frontage (m)': {'sw':'Upana wa mbele (m)','fr':'Façade sur route (m)','ar':'واجهة الطريق (م)'},
+      'Plot frontage (m)': {'sw':'Upana wa mbele wa kiwanja (m)','fr':'Façade du terrain (m)','ar':'واجهة الأرض (م)'},
+      'Utilities available': {'sw':'Huduma zilizopo','fr':'Raccordements disponibles','ar':'الخدمات المتاحة'},
+      'Colour': {'sw':'Rangi','fr':'Couleur','ar':'اللون'},
+      'Additional details': {'sw':'Maelezo ya ziada','fr':'Détails supplémentaires','ar':'تفاصيل إضافية'},
+      'Choose a suggestion or type your own': {'sw':'Chagua pendekezo au andika mwenyewe','fr':'Choisissez une suggestion ou saisissez votre texte','ar':'اختر اقتراحاً أو اكتب بنفسك'},
+      'Seller-supplied details; not independently verified.': {'sw':'Maelezo yaliyotolewa na muuzaji; hayajathibitishwa kwa kujitegemea.','fr':'Informations fournies par le vendeur, non vérifiées indépendamment.','ar':'بيانات يقدمها البائع ولم يتم التحقق منها بشكل مستقل.'},
+    };
+    return translations[key]?[language] ?? key;
+  }
+}
+), '');
+
   static List<String> suggestionsFor(String category, String brand) {
     if (category == 'Vehicles' || category == 'Motorcycles & Scooters' || category == 'Car Parts & Accessories') {
       return vehicleModels[brand] ?? const [];
