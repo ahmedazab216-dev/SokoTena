@@ -53,8 +53,9 @@ You may draft suggested buyer/seller replies, but the user must review them befo
         max_output_tokens: 650,
         store: false,
       }),
+      signal: AbortSignal.timeout(25_000),
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
     if (!response.ok) {
       console.error("AI provider error", response.status, result?.error?.type ?? "unknown");
       return respond({ error: "The assistant is temporarily unavailable. Please try again later." }, 502);
