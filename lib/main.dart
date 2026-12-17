@@ -970,6 +970,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Map<String, String> _marketplaceAttributeFilters = <String, String>{};
   String _marketplaceAttributeFilterCategory = '';
   String _browseSubcategory = '';
+  List<Map<String, dynamic>> _marketplaceCategoryRows = <Map<String, dynamic>>[];
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
   final Set<String> saved = {};
@@ -1777,9 +1778,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     try {
       final categoryRows = await Supabase.instance.client
           .from('marketplace_categories')
-          .select('parent_id,name_translations')
+          .select('id,slug,parent_id,name_translations,sort_order')
           .eq('is_active', true)
           .order('sort_order');
+      _marketplaceCategoryRows = categoryRows.map((row) => Map<String, dynamic>.from(row)).toList();
       for (final row in categoryRows) {
         if (row['parent_id'] != null || row['name_translations'] is! Map) continue;
         final names = Map<String, dynamic>.from(row['name_translations'] as Map);
@@ -2193,6 +2195,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   int get cartCount => cart.values.fold(0,(a,b)=>a+b);
+
+  List<Map<String, dynamic>> get _browseSubcategories {
+    if (category <= 0 || category >= cats.length) return const <Map<String, dynamic>>[];
+    final rootSlug = switch (cats[category]) {
+      'Real Estate' || 'Property' => 'property',
+      'Vehicles' => 'vehicles',
+      _ => '',
+    };
+    if (rootSlug.isNotEmpty) {
+      final roots = _marketplaceCategoryRows.where((row) => row['slug']?.toString() == rootSlug);
+      if (roots.isNotEmpty) {
+        final rootId = roots.first['id']?.toString();
+        return _marketplaceCategoryRows
+            .where((row) => row['parent_id']?.toString() == rootId)
+            .toList();
+      }
+    }
+    final fallback = MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[];
+    return fallback.map((label) => <String, dynamic>{
+      'slug': MarketplaceCategoryTaxonomy.slugFor(label),
+      'name_translations': <String, String>{'en': label},
+    }).toList();
+  }
   List<String> get _locationSuggestions {
     final values = <String>{
       ...regionDistricts.values.expand((areas) => areas),
@@ -3078,7 +3103,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final shouldReload = _marketplaceAttributeFilters.isNotEmpty && selected != _marketplaceAttributeFilterCategory;
               setState(() {
                 category=i;
-                _browseSubcategory='';
+                _browseSubcategory=cats[i] == 'Motorcycles & Scooters' ? 'motorcycles' : '';
                 if (shouldReload) {
                   _marketplaceAttributeFilters.clear();
                   _marketplaceAttributeFilterCategory='';
@@ -3086,12 +3111,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               });
               if (shouldReload) _loadOnlineProducts();
             },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
-    if (category > 0 && (MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[]).isNotEmpty)
+    if (category > 0 && _browseSubcategories.isNotEmpty)
       SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
         scrollDirection:Axis.horizontal,
         padding:const EdgeInsets.fromLTRB(12,0,12,2),
-        children:(MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[]).map((value) {
-          final key=MarketplaceCategoryTaxonomy.slugFor(value);
+        children:_browseSubcategories.map((row) {
+          final names=row['name_translations'] is Map ? Map<String, dynamic>.from(row['name_translations'] as Map) : <String, dynamic>{};
+          final value=(names[appLanguage] ?? names['en'] ?? row['slug'] ?? '').toString();
+          final key=row['slug'].toString();
           final selected=_browseSubcategory==key;
           return Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
             materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
