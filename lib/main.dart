@@ -2806,6 +2806,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
     };
     String? action;
+    Map<String, String> enteredFilters = <String, String>{};
     try {
       action = await showDialog<String>(
         context: context,
@@ -2840,6 +2841,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         ),
       );
+      if (action == 'apply') {
+        enteredFilters = {
+          for (final entry in controllers.entries)
+            if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
+        };
+      }
     } finally {
       for (final controller in controllers.values) {
         controller.dispose();
@@ -2854,10 +2861,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } else if (action == 'apply') {
       setState(() {
         _marketplaceAttributeFilterCategory = selectedCategory;
-        _marketplaceAttributeFilters = {
-          for (final entry in controllers.entries)
-            if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
-        };
+        _marketplaceAttributeFilters = enteredFilters;
       });
       await _loadOnlineProducts();
     }
