@@ -350,6 +350,7 @@ class SokoLinkLogo extends StatelessWidget {
   );
 }
 
+// Approved original gold-coin intro; keep this gate ahead of the marketplace home.
 class SokoLinkSplashGate extends StatefulWidget {
   const SokoLinkSplashGate({super.key});
   @override
