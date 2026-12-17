@@ -17,6 +17,10 @@ Deno.serve(async (req) => {
   const providerKey = Deno.env.get("OPENAI_API_KEY");
   if (!supabaseUrl || !anonKey) return respond({ error: "Support service is not configured." }, 503);
   if (!providerKey) return respond({ error: "AI provider key is not configured. Please contact SokoTena support." }, 503);
+  if (!providerKey.trim().startsWith("sk-") || providerKey.trim().length < 30) {
+    console.error("SokoTena AI assistant provider key is missing or still a placeholder.");
+    return respond({ error: "AI assistant is not activated yet: the OpenAI API key must be configured in Supabase." }, 503);
+  }
 
   const authorization = req.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return respond({ error: "Please sign in to use the assistant." }, 401);
@@ -47,7 +51,7 @@ You may draft suggested buyer/seller replies, but the user must review them befo
       method: "POST",
       headers: { "Authorization": `Bearer ${providerKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna",
+        model: (Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna").trim() || "gpt-6-luna",
         instructions: system,
         input: clean,
         max_output_tokens: 650,
