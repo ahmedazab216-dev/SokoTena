@@ -5927,7 +5927,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
         ],
-        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate')
+        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate' && category != 'Property')
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
