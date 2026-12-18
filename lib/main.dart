@@ -6204,16 +6204,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     bool isVehicleListing() => selectedCategorySlug == 'vehicles' || category == 'Vehicles';
     bool isPropertyListing() => selectedCategorySlug == 'property' || category == 'Property' || category == 'Real Estate';
+    String selectedSubcategoryKey() =>
+        (selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().toLowerCase();
     bool isLandListing() => isPropertyListing() && (
-      (selectedSubcategorySlug ?? '').startsWith('land-') ||
+      selectedSubcategoryKey().startsWith('land-') ||
       (attributes['property_type'] ?? '').toString().toLowerCase().contains('land') ||
-      (selectedSubcategorySlug ?? '').toLowerCase().contains('plot')
+      selectedSubcategoryKey().contains('plot')
     );
 
-    bool isVehiclePartsListing() => isVehicleListing() &&
-        (selectedSubcategorySlug ?? '').toLowerCase().contains('part');
-    bool isVehicleServiceListing() => isVehicleListing() &&
-        (selectedSubcategorySlug ?? '').toLowerCase().contains('service');
+    bool isVehiclePartsListing() => isVehicleListing() && selectedSubcategoryKey().contains('part');
+    bool isVehicleServiceListing() => isVehicleListing() && selectedSubcategoryKey().contains('service');
 
     String listingBrandAttributeKey() => isVehicleListing()
         ? MarketplaceCategoryTaxonomy.vehicleMakeAttributeKey
