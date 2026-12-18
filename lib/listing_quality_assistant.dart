@@ -54,8 +54,8 @@ class ListingQualityAssistant {
     final values = <double>[];
     for (var y = 0; y < 8; y++) {
       for (var x = 0; x < 8; x++) {
-        final px = ((x + 0.5) * image.width / 8).floor().clamp(0, image.width - 1);
-        final py = ((y + 0.5) * image.height / 8).floor().clamp(0, image.height - 1);
+        final px = ((x + 0.5) * image.width / 8).floor().clamp(0, image.width - 1).toInt();
+        final py = ((y + 0.5) * image.height / 8).floor().clamp(0, image.height - 1).toInt();
         values.add(_luma(image.getPixel(px, py)));
       }
     }
@@ -72,8 +72,8 @@ class ListingQualityAssistant {
   }
 
   static (double, double) _brightnessAndSharpness(img.Image image) {
-    final stepX = math.max(1, image.width ~/ 128);
-    final stepY = math.max(1, image.height ~/ 128);
+    final stepX = math.max(1, image.width ~/ 128).toInt();
+    final stepY = math.max(1, image.height ~/ 128).toInt();
     var sum = 0.0;
     var count = 0;
     for (var y = 0; y < image.height; y += stepY) {
