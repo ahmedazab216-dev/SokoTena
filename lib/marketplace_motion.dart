@@ -406,12 +406,12 @@ class _MarketplaceLiveGridShowcaseState extends State<MarketplaceLiveGridShowcas
     super.initState();
     for (var tile = 0; tile < 4; tile++) {
       final index = tile;
-      _timers.add(Timer.periodic(Duration(milliseconds: 820 + tile * 95), (_) {
+      _timers.add(Timer.periodic(Duration(milliseconds: 2350 + tile * 170), (_) {
         if (!mounted) return;
         final count = _photos(index).length;
         if (count > 1) setState(() => _photoIndexes[index] = (_photoIndexes[index] + 1) % count);
       }));
-      _timers.add(Timer.periodic(Duration(milliseconds: 3200 + tile * 430), (_) {
+      _timers.add(Timer.periodic(Duration(milliseconds: 5200 + tile * 350), (_) {
         if (!mounted || widget.items.length <= 1) return;
         setState(() {
           _productIndexes[index] = (_productIndexes[index] + 1) % widget.items.length;
@@ -463,7 +463,25 @@ class _MarketplaceLiveGridShowcaseState extends State<MarketplaceLiveGridShowcas
       child: ClipRRect(
         borderRadius: BorderRadius.circular(15),
         child: Stack(fit: StackFit.expand, children: [
-          AnimatedSwitcher(duration: const Duration(milliseconds: 170), switchInCurve: Curves.easeOut, switchOutCurve: Curves.easeIn, child: image),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 760),
+            switchInCurve: Curves.easeInOutCubic,
+            switchOutCurve: Curves.easeInOutCubic,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(.075, 0),
+                  end: Offset.zero,
+                ).animate(CurvedAnimation(parent: animation, curve: Curves.easeInOutCubic)),
+                child: child,
+              ),
+            ),
+            child: KeyedSubtree(
+              key: ValueKey('$productIndex-$photoIndex-$source'),
+              child: image,
+            ),
+          ),
           const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xD9000000)]))),
           Positioned(left: 9, right: 7, bottom: 8, child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black87, blurRadius: 5)])),
