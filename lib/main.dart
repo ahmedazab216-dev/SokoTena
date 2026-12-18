@@ -1925,13 +1925,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .eq('is_active', true)
           .eq('country_code', 'TZ')
           .eq('price_currency', 'TZS');
+      final selectedBrowseCategory = category > 0 && category < cats.length ? cats[category] : '';
+      final browseCategoryValues = selectedBrowseCategory == 'Real Estate' || selectedBrowseCategory == 'Property'
+          ? ['Property','Real Estate']
+          : selectedBrowseCategory == 'Vehicles' || selectedBrowseCategory == 'Motorcycles & Scooters'
+              ? ['Vehicles','Motorcycles & Scooters']
+              : selectedBrowseCategory.isEmpty ? <String>[] : <String>[selectedBrowseCategory];
+      if (browseCategoryValues.isNotEmpty) {
+        productQuery = productQuery.inFilter('category', browseCategoryValues);
+      }
       if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
         final categories = _marketplaceAttributeFilterCategory == 'Property'
             ? ['Property','Real Estate']
             : _marketplaceAttributeFilterCategory == 'Vehicles'
                 ? ['Vehicles','Motorcycles & Scooters']
                 : [_marketplaceAttributeFilterCategory];
-        productQuery = productQuery.inFilter('category', categories);
+        if (browseCategoryValues.isEmpty) {
+          productQuery = productQuery.inFilter('category', categories);
+        }
         for (final entry in _marketplaceAttributeFilters.entries) {
           productQuery = entry.key == 'condition'
               ? productQuery.ilike('condition', '%${entry.value}%')
@@ -2929,8 +2940,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'engine_cc','label':'Engine capacity (cc)'},
           {'key':'district','label':'City / district'},
           {'key':'part_type','label':'Spare part category'},
+          {'key':'compatible_make_model','label':'Compatible make / model'},
           {'key':'part_condition','label':'Part condition'},
           {'key':'compatible_year_range','label':'Compatible vehicle year(s)'},
+          {'key':'tyre_size','label':'Tyre size'},
+          {'key':'tyre_brand','label':'Tyre brand'},
+          {'key':'rim_diameter','label':'Rim diameter (inches)'},
+          {'key':'tyre_condition','label':'Tyre condition'},
+          {'key':'quantity','label':'Quantity available'},
           {'key':'part_number','label':'Part number'},
           {'key':'warranty','label':'Warranty available'},
           {'key':'service_type','label':'Vehicle service type'},
@@ -6032,6 +6049,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required String label,
       required List<String> options,
       required StateSetter setDialog,
+      bool required = false,
     }) {
       final storedCurrent = (attributes[keyName] ?? '').toString();
       final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
@@ -6042,6 +6060,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             : (options.contains(current) ? current : null),
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
+        validator: required ? (value) => value == null || value.isEmpty ? 'Required' : null : null,
         items: options.map((value) => DropdownMenuItem(
           value: keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(value) : value,
           child: Text(value),
@@ -6207,6 +6226,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String selectedSubcategoryKey() =>
         (selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().toLowerCase();
     bool isLandListing() => isPropertyListing() && (
+      selectedSubcategoryKey() == 'land' ||
       selectedSubcategoryKey().startsWith('land-') ||
       (attributes['property_type'] ?? '').toString().toLowerCase().contains('land') ||
       selectedSubcategoryKey().contains('plot')
@@ -6214,6 +6234,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     bool isVehiclePartsListing() => isVehicleListing() && selectedSubcategoryKey().contains('part');
     bool isVehicleServiceListing() => isVehicleListing() && selectedSubcategoryKey().contains('service');
+    bool isTyresListing() => isVehicleListing() && selectedSubcategoryKey().contains('tyres');
 
     String listingBrandAttributeKey() => isVehicleListing()
         ? MarketplaceCategoryTaxonomy.vehicleMakeAttributeKey
@@ -6287,6 +6308,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             value: selectedSubcategorySlug,
             isExpanded: true,
             decoration: InputDecoration(labelText: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage)),
+            validator: (value) => (isVehicleListing() || isPropertyListing()) && (value == null || value.isEmpty) ? 'Choose a subcategory' : null,
             items: taxonomyRows
                 .where((row) => row['parent_id']?.toString() == selectedCategoryId)
                 .map((row) => DropdownMenuItem<String>(
@@ -6330,41 +6352,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             setDialog: setDialog,
           ),
-        if (isVehicleListing()) ...[
-          if (isVehicleListing())
-            categoryChoiceField(
-              keyName: 'body_type',
-              label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
-              options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
-              setDialog: setDialog,
-            ),
+        if (isVehicleListing() && !isVehiclePartsListing() && !isVehicleServiceListing() && !isTyresListing()) ...[
+          categoryChoiceField(
+            keyName: 'body_type',
+            label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
+            options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
+            setDialog: setDialog,
+          ),
           categorySuggestionField(
             keyName: 'year',
             label: MarketplaceCategoryTaxonomy.label('Year', appLanguage),
             options: List<String>.generate(47, (i) => (2026 - i).toString()),
             setDialog: setDialog,
           ),
-          if (isVehicleListing())
-            categoryChoiceField(
-              keyName: 'transmission',
-              label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
-              options: ['Automatic','Manual','CVT','Semi-automatic'],
-              setDialog: setDialog,
-            ),
           categoryChoiceField(
-            // Keep the attribute key aligned with marketplace_category_attributes.
+            keyName: 'transmission',
+            label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
+            options: ['Automatic','Manual','CVT','Semi-automatic'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
             keyName: MarketplaceCategoryTaxonomy.vehicleFuelAttributeKey,
             label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
-          if (isVehicleListing())
-            categoryChoiceField(
-              keyName: 'drivetrain',
-              label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
-              options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
-              setDialog: setDialog,
-            ),
+          categoryChoiceField(
+            keyName: 'drivetrain',
+            label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
+            options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
+            setDialog: setDialog,
+          ),
           categoryBooleanField('registered', MarketplaceCategoryTaxonomy.label('Registered in Tanzania', appLanguage), setDialog),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
@@ -6374,40 +6392,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['ICE','Hybrid','Plug-in hybrid','Battery electric'],
             setDialog: setDialog,
           ),
-          categoryChoiceField(
-            keyName: 'steering',
-            label: 'Steering',
-            options: ['Left hand drive','Right hand drive'],
-            setDialog: setDialog,
-          ),
+          categoryChoiceField(keyName: 'steering', label: 'Steering', options: ['Left hand drive','Right hand drive'], setDialog: setDialog),
           categoryTextField('seats', 'Number of seats', setDialog, keyboard: TextInputType.number),
           categoryTextField('doors', 'Number of doors', setDialog, keyboard: TextInputType.number),
-          categoryChoiceField(
-            keyName: 'import_status',
-            label: 'Import / customs status',
-            options: ['Already in Tanzania','In transit','Import pending'],
-            setDialog: setDialog,
-          ),
+          categoryChoiceField(keyName: 'import_status', label: 'Import / customs status', options: ['Already in Tanzania','In transit','Import pending'], setDialog: setDialog),
           categoryTextField('number_of_owners', 'Previous owners', setDialog, keyboard: TextInputType.number),
           categoryBooleanField('service_history', 'Service history available', setDialog),
-          categorySuggestionField(
-            keyName: 'district',
-            label: 'City / district',
-            options: _locationSuggestions,
-            setDialog: setDialog,
-          ),
+          categorySuggestionField(keyName: 'district', label: 'City / district', options: _locationSuggestions, setDialog: setDialog),
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
-          if (isVehiclePartsListing()) ...[
-            categoryChoiceField(keyName: 'part_type', label: 'Spare part category', options: ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries','Other parts'], setDialog: setDialog),
-            categoryChoiceField(keyName: 'part_condition', label: 'Part condition', options: ['New','Used - tested','Used - untested','Refurbished'], setDialog: setDialog),
-            categoryTextField('compatible_year_range', 'Compatible vehicle year(s)', setDialog),
-            categoryTextField('part_number', 'Part number (if available)', setDialog),
-            categoryBooleanField('warranty', 'Warranty available', setDialog),
-          ],
-          if (isVehicleServiceListing()) ...[
-            categoryChoiceField(keyName: 'service_type', label: 'Vehicle service type', options: ['Mechanical repair','Body work & paint','Diagnostics','Tyre service','Towing & recovery','Car wash & detailing','Electrical repair','Other service'], setDialog: setDialog),
-            categorySuggestionField(keyName: 'service_area', label: 'Service area / district', options: _locationSuggestions, setDialog: setDialog),
-          ],
+        ],
+        if (isVehiclePartsListing()) ...[
+          categoryChoiceField(keyName: 'part_type', label: 'Spare part category', options: ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries','Other parts'], setDialog: setDialog),
+          categoryChoiceField(keyName: 'part_condition', label: 'Part condition', options: ['New','Used - tested','Used - untested','Refurbished'], setDialog: setDialog),
+          categoryTextField('compatible_year_range', 'Compatible vehicle year(s)', setDialog),
+          categoryTextField('part_number', 'Part number (if available)', setDialog),
+          categoryBooleanField('warranty', 'Warranty available', setDialog),
+        ],
+        if (isVehicleServiceListing()) ...[
+          categoryChoiceField(keyName: 'service_type', label: 'Vehicle service type', options: ['Mechanical repair','Body work & paint','Diagnostics','Tyre service','Towing & recovery','Car wash & detailing','Electrical repair','Other service'], setDialog: setDialog),
+          categorySuggestionField(keyName: 'service_area', label: 'Service area / district', options: _locationSuggestions, setDialog: setDialog),
         ],
         if (isPropertyListing()) ...[
           categoryChoiceField(
@@ -6421,6 +6424,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
             options: ['For sale','For rent','Short stay'],
             setDialog: setDialog,
+            required: true,
           ),
           if (!isLandListing()) ...[
             categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
