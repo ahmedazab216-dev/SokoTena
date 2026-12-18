@@ -166,7 +166,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
     return respond({ error: "Unsupported AI task." }, 400);
   }
 
-  const model = (Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna").trim() || "gpt-6-luna";
+  const model = (Deno.env.get("OPENAI_MODEL") ?? "gpt-4.1-mini").trim() || "gpt-4.1-mini";
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
