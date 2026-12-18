@@ -1,4 +1,5 @@
 name: Build SokoLink Android APK and AAB
+# Release rebuild after PR #129 merge: publish the verified main-branch APK as the latest public installer.
 # Android release APK/AAB builds run on relevant main updates; manual dispatch supports private test builds.
 on:
   pull_request:
