@@ -5883,6 +5883,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final name=TextEditingController(text: restoreDraft ? (draft?['name'] ?? '').toString() : '');
     final price=TextEditingController(text: restoreDraft ? (draft?['price'] ?? '').toString() : '');
     final description=TextEditingController(text: restoreDraft ? (draft?['description'] ?? '').toString() : '');
+    final defects=TextEditingController(text: restoreDraft ? (draft?['defectNotes'] ?? '').toString() : '');
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
     String category = initialCategorySlug == 'vehicles'
         ? 'Vehicles'
@@ -5945,7 +5946,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       String? savedVideo;
       if (video != null && await File(video!.path).exists()) savedVideo = await _persistPickedImage(video!);
       await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
-        'name': name.text, 'price': price.text, 'description': description.text,
+        'name': name.text, 'price': price.text, 'description': description.text, 'defectNotes': defects.text,
         'location': location, 'category': category, 'condition': condition,
         'attributes': attributes,
         'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
@@ -6308,7 +6309,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>location=v??'Dar es Salaam');scheduleDraftSave();}),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
-        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:['New','Used - Like new','Used - Excellent condition','Used - Good condition','Used - Fair condition','Needs repair'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
+        TextFormField(controller:defects,enabled:!publishing,maxLines:2,decoration:InputDecoration(labelText:'Known defects / missing parts (if any)',hintText:'Describe scratches, faults, repairs or missing accessories'),onChanged:(_)=>scheduleDraftSave()),
+        const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:ConditionChecklist.conditionOptions(appLanguage).map((option)=>DropdownMenuItem(value:option['value'],child:Text(option['label']!))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
         DropdownButtonFormField<String>(
           value: rootTaxonomy.isNotEmpty && !rootTaxonomy.any((row) => taxonomyLabel(row) == category)
               ? null : category,
@@ -6513,7 +6515,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
 
-        final listingDescription = [description.text.trim(), ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
+        if (ConditionChecklist.requiresDefectDisclosure(condition) && defects.text.trim().isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please describe the known defects or faults for this condition grade.')));
+          return;
+        }
+        final listingDescription = [description.text.trim(), if(defects.text.trim().isNotEmpty) 'Seller-disclosed defects: ${defects.text.trim()}', ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
         final safetyFindings = MarketplaceSafetyScanner.scanListing(title:name.text,description:listingDescription);
         if (safetyFindings.isNotEmpty) {
           final proceed = await showDialog<bool>(context:ctx,builder:(warningContext)=>AlertDialog(
