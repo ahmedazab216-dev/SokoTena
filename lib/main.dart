@@ -655,9 +655,9 @@ class SokoCoinIntroPainter extends CustomPainter {
       Paint()..color = Colors.white54,
     );
     // The impact fractures the phone glass; keep the crack visible as the coin rebounds.
-    if (progress >= .58) {
+    if (progress >= .55) {
       _drawScreenCrack(canvas, phone.deflate(5), Offset(w * .56, h * .73),
-          ((progress - .58) / .18).clamp(0.0, 1.0).toDouble());
+          ((progress - .55) / .18).clamp(0.0, 1.0).toDouble());
     }
 
     // The gold coin rises out of the phone, drops, bounces twice,
@@ -6293,7 +6293,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: List<String>.generate(47, (i) => (2026 - i).toString()),
             setDialog: setDialog,
           ),
-          if (category == 'Vehicles')
+          if (isVehicleListing())
             categoryChoiceField(
               keyName: 'transmission',
               label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
@@ -6307,7 +6307,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
-          if (category == 'Vehicles')
+          if (isVehicleListing())
             categoryChoiceField(
               keyName: 'drivetrain',
               label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
