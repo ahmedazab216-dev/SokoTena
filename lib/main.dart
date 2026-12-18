@@ -43,6 +43,7 @@ import 'order_cancellation_actions.dart';
 import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
+import 'listing_quality_assistant.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
@@ -6514,6 +6515,53 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       actions:[TextButton(onPressed:publishing?null:()=>handleCancel(ctx),child:Text(tr('Cancel'))),FilledButton(onPressed:publishing?null:() async {
         if(!form.currentState!.validate())return;
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
+
+        // Advisory local photo checks: never reject a listing automatically.
+        final qualityBytes = <Uint8List>[];
+        for (final photo in photos) {
+          try {
+            qualityBytes.add(await File(photo.path).readAsBytes());
+          } catch (_) {
+            qualityBytes.add(Uint8List(0));
+          }
+        }
+        final qualityFindings = ListingQualityAssistant.inspectImages(
+          qualityBytes,
+          languageCode: appLanguage,
+        );
+        if (qualityFindings.isNotEmpty) {
+          final publishAnyway = await showDialog<bool>(
+            context: ctx,
+            builder: (qualityContext) => AlertDialog(
+              title: const Text('Improve your listing photos'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('These are suggestions only. You can still publish if the photos accurately show your item.'),
+                    const SizedBox(height: 10),
+                    ...qualityFindings.map((finding) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text('• $finding'),
+                    )),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(qualityContext, false),
+                  child: const Text('Review photos'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(qualityContext, true),
+                  child: const Text('Publish anyway'),
+                ),
+              ],
+            ),
+          );
+          if (publishAnyway != true) return;
+        }
 
         if (ConditionChecklist.requiresDefectDisclosure(condition) && defects.text.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ConditionChecklist.defectRequiredMessage(appLanguage))));
