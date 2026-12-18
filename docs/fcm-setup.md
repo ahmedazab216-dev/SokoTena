@@ -37,10 +37,12 @@ In Supabase Dashboard → Edge Functions → Secrets, add:
 
 Also store the exact same `PUSH_WEBHOOK_SECRET` value in Supabase Vault under the name `PUSH_WEBHOOK_SECRET`. Do not put the secret in GitHub source, SQL migration text, or chat. The pending security migration reads the webhook header value from Vault at runtime instead of embedding credentials in the database trigger. Configure both locations before applying that migration.
 
-Never put the service-account JSON or private key in GitHub source, the APK,
+Never put the service-account JSON, private key, or Supabase secret key in GitHub source, the APK,
 or this chat. Confirm the service account belongs to Firebase project
-`soko-link-30a6d`. Supabase automatically provides `SUPABASE_URL` and
-`SUPABASE_SERVICE_ROLE_KEY` to Edge Functions.
+`soko-link-30a6d`. Supabase automatically provides `SUPABASE_URL`. Create a new
+Supabase Secret API key (`sb_secret_...`) in Settings → API Keys and add it to
+Edge Function secrets as `SUPABASE_SECRET_KEY`. The push and AI moderation
+functions use this server-only key for privileged database operations.
 
 ## 4. Deploy the Edge Function
 
@@ -78,12 +80,15 @@ tests pass.
 
 ## 7. Credential rotation before production
 
-The currently installed database webhook trigger contains a long-lived service-role
-JWT and a static webhook secret in its trigger arguments. Treat the embedded
-service-role JWT as exposed. Before production release, rotate the project's
-legacy JWT signing secret through the Supabase dashboard, update the app's
-`SUPABASE_ANON_KEY` build secret and any other clients that use the legacy anon
-key, and verify the Edge Function's service-role environment key after rotation.
-This rotation invalidates existing JWT sessions and requires a fresh sign-in.
-Apply the pending Vault-backed trigger migration only after the new
-`PUSH_WEBHOOK_SECRET` is present in both Vault and Edge Function secrets.
+The currently installed database webhook trigger contains a long-lived legacy
+`service_role` API token and a static webhook secret in its trigger arguments.
+Treat that legacy service-role token as exposed. The pending migration removes
+both values from trigger metadata and reads the webhook secret from Vault.
+Before production release, create a new Supabase Secret API key (`sb_secret_...`),
+store it in Edge Function secrets as `SUPABASE_SECRET_KEY`, deploy and test the
+push and AI moderation functions, then deactivate the legacy `service_role`
+API key in Settings → API Keys after checking that no other backend still uses it.
+The Android app already uses a publishable key, so this server-key replacement
+does not require embedding a secret in the APK. Apply the pending Vault-backed
+trigger migration only after the new `PUSH_WEBHOOK_SECRET` is present in both
+Vault and Edge Function secrets.
