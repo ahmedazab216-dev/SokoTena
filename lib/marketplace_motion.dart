@@ -125,12 +125,12 @@ class MarketplaceMediaShowcase extends StatefulWidget {
   const MarketplaceMediaShowcase({super.key,required this.items,required this.onTap});
   @override State<MarketplaceMediaShowcase> createState()=>_MarketplaceMediaShowcaseState();
 }
-class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> with SingleTickerProviderStateMixin {
+class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> {
   int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video;
   @override void initState(){
     super.initState();
-    itemTimer=Timer.periodic(const Duration(milliseconds:3000),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
-    photoTimer=Timer.periodic(const Duration(milliseconds:1150),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
+    itemTimer=Timer.periodic(const Duration(milliseconds:6500),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
+    photoTimer=Timer.periodic(const Duration(milliseconds:4200),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
     prepareVideo();
   }
   List<String> get photos {if(widget.items.isEmpty)return const [];final p=widget.items[itemIndex];return [...p.imagePaths,...p.imageUrls];}
@@ -260,8 +260,7 @@ class AnimatedWelcomeMarketplaceHero extends StatefulWidget {
   const AnimatedWelcomeMarketplaceHero({super.key, required this.onTap});
   @override State<AnimatedWelcomeMarketplaceHero> createState() => _AnimatedWelcomeMarketplaceHeroState();
 }
-class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
+class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketplaceHero> {
   int _index = 0;
   static const _slides = <Map<String,String>>[
     {'image':'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=1200&auto=format&fit=crop','title':'Buy and sell locally','subtitle':'Phones, tablets and electronics across Tanzania.'},
@@ -269,23 +268,15 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
     {'image':'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1200&auto=format&fit=crop','title':'Fashion, shoes & accessories','subtitle':'Explore great finds from sellers near you.'},
     {'image':'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=1200&auto=format&fit=crop','title':'More choices. One marketplace.','subtitle':'Join SokoLink and reach customers around Tanzania.'},
   ];
+  Timer? _slideTimer;
   @override void initState() {
     super.initState();
-    _controller = AnimationController(vsync:this,duration:const Duration(milliseconds:1050))..repeat();
-    Future<void>.delayed(const Duration(milliseconds:1150),() {
-      if(!mounted)return;
-      setState(()=>_index=(_index+1)%_slides.length);
-      _scheduleNext();
+    _slideTimer = Timer.periodic(const Duration(milliseconds: 5600), (_) {
+      if (!mounted) return;
+      setState(() => _index = (_index + 1) % _slides.length);
     });
   }
-  void _scheduleNext() {
-    Future<void>.delayed(const Duration(milliseconds:2100),() {
-      if(!mounted)return;
-      setState(()=>_index=(_index+1)%_slides.length);
-      _scheduleNext();
-    });
-  }
-  @override void dispose(){_controller.dispose();super.dispose();}
+  @override void dispose() { _slideTimer?.cancel(); super.dispose(); }
   @override Widget build(BuildContext context) {
     final slide=_slides[_index];
     return Padding(
@@ -295,19 +286,27 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
         child:ClipRRect(borderRadius:BorderRadius.circular(22),child:SizedBox(
           height:220,width:double.infinity,
           child:Stack(fit:StackFit.expand,children:[
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (context, child) {
-                final t = _controller.value * math.pi * 2;
-                return Transform.translate(
-                  offset: Offset.zero,
-                  child: Transform.scale(scale: 1.035, child: child),
-                );
-              },
-              child: AnimatedSwitcher(duration:const Duration(milliseconds:720),child:Image.network(
-                slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
-                errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
-              )),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 1050),
+              switchInCurve: Curves.easeInOutCubic,
+              switchOutCurve: Curves.easeInOutCubic,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(begin: const Offset(.045, 0), end: Offset.zero)
+                    .animate(CurvedAnimation(parent: animation, curve: Curves.easeInOutCubic)),
+                  child: child,
+                ),
+              ),
+              child: Image.network(
+                slide['image']!,
+                key: ValueKey(slide['image']),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const ColoredBox(
+                  color: Color(0xFF66752B),
+                  child: Center(child: Icon(Icons.storefront_rounded, size: 64, color: Colors.white)),
+                ),
+              ),
             ),
             Positioned(
               right: 10, top: 32, width: 126, height: 126,
