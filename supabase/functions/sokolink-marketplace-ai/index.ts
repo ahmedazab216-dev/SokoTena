@@ -41,7 +41,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const providerKey = Deno.env.get("OPENAI_API_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SECRET_KEY");
   if (!supabaseUrl || !anonKey || !providerKey) {
     return respond({ error: "AI listing and search service is not configured. Contact SokoLink support." }, 503);
   }
@@ -95,7 +95,7 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
   } else if (mode === "listing_moderate") {
     const productId = typeof body.product_id === "string" ? body.product_id.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return respond({ error: "Invalid listing reference." }, 400);
-    if (!serviceRoleKey) return respond({ error: "Secure moderation service is not configured." }, 503);
+    if (!serviceRoleKey) return respond({ error: "Secure moderation service is not configured. Add SUPABASE_SECRET_KEY to Edge Function secrets." }, 503);
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: product, error: productError } = await admin.from("products")
       .select("id,seller_id,name,category,description,price_tzs,location,condition,image_urls,image_url,video_url,moderation_status")
