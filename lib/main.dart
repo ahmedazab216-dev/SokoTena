@@ -948,6 +948,43 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
   }
 }
 
+class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
+  const _PrimaryMarketplaceCategoryCard({
+    required this.icon, required this.title, required this.subtitle,
+    required this.color, required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: Colors.white, size: 29),
+          const SizedBox(height: 9),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
+          const SizedBox(height: 7),
+          const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+          ]),
+        ]),
+      ),
+    ),
+  );
+}
+
 class HomePage extends StatefulWidget {
   final VoidCallback? onReady;
   const HomePage({super.key, this.onReady});
@@ -2993,6 +3030,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Restore the branded welcome and rotating promotions directly at the top of Home.
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    // Two first-class marketplace entry points requested for Tanzania vehicles and property.
+    SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+      child: Row(children: [
+        Expanded(child: _PrimaryMarketplaceCategoryCard(
+          icon: Icons.directions_car_rounded,
+          title: appLanguage == 'ar' ? 'السيارات والمركبات' : appLanguage == 'sw' ? 'Magari na vyombo' : appLanguage == 'fr' ? 'Véhicules' : 'Vehicles',
+          subtitle: appLanguage == 'ar' ? 'سيارات • دراجات • شاحنات • قطع غيار' : 'Cars • Motorcycles • Trucks • Parts',
+          color: const Color(0xFF0B5D1E),
+          onTap: () {
+            setState(() { category = cats.indexOf('Vehicles'); _browseSubcategory = ''; });
+            if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+          },
+        )),
+        const SizedBox(width: 10),
+        Expanded(child: _PrimaryMarketplaceCategoryCard(
+          icon: Icons.home_work_rounded,
+          title: appLanguage == 'ar' ? 'العقارات والأراضي' : appLanguage == 'sw' ? 'Nyumba na viwanja' : appLanguage == 'fr' ? 'Immobilier & terrains' : 'Property & Land',
+          subtitle: appLanguage == 'ar' ? 'منازل • شقق • محلات • أراضٍ' : 'Houses • Apartments • Shops • Land',
+          color: const Color(0xFF174A75),
+          onTap: () {
+            setState(() { category = cats.indexOf('Real Estate'); _browseSubcategory = ''; });
+            if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+          },
+        )),
+      ]),
+    )),
     SliverToBoxAdapter(child: Padding(
       padding: const EdgeInsets.fromLTRB(12,8,12,8),
       child: Material(
