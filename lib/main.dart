@@ -6309,7 +6309,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
         DropdownButtonFormField<String>(value:location,decoration:InputDecoration(labelText:'Region'),isExpanded:true,items:regions.map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:publishing?null:(v){setDialog(()=>location=v??'Dar es Salaam');scheduleDraftSave();}),
         TextFormField(controller:description,enabled:!publishing,maxLines:3,decoration:InputDecoration(labelText:'Description'),onChanged:(_)=>scheduleDraftSave()),
-        TextFormField(controller:defects,enabled:!publishing,maxLines:2,decoration:InputDecoration(labelText:'Known defects / missing parts (if any)',hintText:'Describe scratches, faults, repairs or missing accessories'),onChanged:(_)=>scheduleDraftSave()),
+        TextFormField(controller:defects,enabled:!publishing,maxLines:2,decoration:InputDecoration(labelText:ConditionChecklist.defectFieldLabel(appLanguage),hintText:ConditionChecklist.defectFieldHint(appLanguage)),onChanged:(_)=>scheduleDraftSave()),
         const SizedBox(height:8),DropdownButtonFormField<String>(value:condition,decoration:InputDecoration(labelText:'Item condition'),items:ConditionChecklist.conditionOptions(appLanguage).map((option)=>DropdownMenuItem(value:option['value'],child:Text(option['label']!))).toList(),onChanged:publishing?null:(v){setDialog(()=>condition=v??'Used - Good condition');scheduleDraftSave();}),
         DropdownButtonFormField<String>(
           value: rootTaxonomy.isNotEmpty && !rootTaxonomy.any((row) => taxonomyLabel(row) == category)
@@ -6516,7 +6516,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         if(photos.isEmpty){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('At least one real item photo is required.')));return;}
 
         if (ConditionChecklist.requiresDefectDisclosure(condition) && defects.text.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Please describe the known defects or faults for this condition grade.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(ConditionChecklist.defectRequiredMessage(appLanguage))));
           return;
         }
         final listingDescription = [description.text.trim(), if(defects.text.trim().isNotEmpty) 'Seller-disclosed defects: ${defects.text.trim()}', ConditionChecklist.disclosure(conditionChecks.toList(), languageCode:appLanguage)].where((part)=>part.isNotEmpty).join('\n\n');
