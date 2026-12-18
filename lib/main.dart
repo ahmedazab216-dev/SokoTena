@@ -6362,7 +6362,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
           ],
-          categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          if (!isLandListing())
+            categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
           if (isLandListing()) ...[
             categoryTextField('land_size_m2', MarketplaceCategoryTaxonomy.label('Land size (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
             categoryChoiceField(keyName: 'land_use', label: MarketplaceCategoryTaxonomy.label('Land use', appLanguage), options: ['Residential','Commercial','Agricultural','Industrial','Mixed use','Other'], setDialog: setDialog),
@@ -6373,6 +6374,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ] else ...[
             categoryMultiChoiceField('facilities', MarketplaceCategoryTaxonomy.label('Facilities & amenities', appLanguage), ['Electricity','Water supply','Parking','Security','CCTV','Swimming pool','Gym','Elevator / lift','Air conditioning','Backup generator','Wi-Fi','Balcony','Fitted kitchen','Hot water'], setDialog),
           ],
+          categoryMultiChoiceField('utilities', MarketplaceCategoryTaxonomy.label('Utilities available', appLanguage), ['Electricity','Water','Sewerage','Internet','Street lighting','Drainage','Gas'], setDialog),
           categoryChoiceField(
             keyName: 'ownership',
             label: MarketplaceCategoryTaxonomy.label('Ownership', appLanguage),
