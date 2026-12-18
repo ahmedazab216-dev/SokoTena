@@ -14,34 +14,114 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   String? error;
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> shops = [];
+  List<Map<String, dynamic>> orders = [];
+  List<Map<String, dynamic>> reports = [];
+  List<Map<String, dynamic>> sellerApplications = [];
+  String _listingQuery = '';
+  String _listingStatus = 'all';
+  String _listingCategory = 'all';
 
   @override void initState() {
     super.initState();
-    tabs = TabController(length: 2, vsync: this);
+    tabs = TabController(length: 6, vsync: this);
     _load();
   }
 
   @override void dispose() { tabs.dispose(); super.dispose(); }
 
-  Future<List<Map<String, dynamic>>> _fetchAllRows(
+  static const int _pageSize = 100;
+  final Map<String, int> _offsets = {};
+  final Map<String, bool> _hasMore = {};
+  final Set<String> _loadingMore = {};
+
+  Future<List<Map<String, dynamic>>> _fetchPage(
     String table,
     String columns, {
     String orderBy = 'created_at',
+    int offset = 0,
   }) async {
-    const pageSize = 500;
-    final rows = <Map<String, dynamic>>[];
-    var offset = 0;
-    while (true) {
-      final page = await db.from(table).select(columns)
-          .order(orderBy, ascending: orderBy != 'created_at')
-          .range(offset, offset + pageSize - 1);
-      final batch = List<Map<String, dynamic>>.from(page);
-      rows.addAll(batch);
-      if (batch.length < pageSize) break;
-      offset += pageSize;
-    }
+    final page = await db.from(table).select(columns)
+        .order(orderBy, ascending: orderBy != 'created_at')
+        .range(offset, offset + _pageSize - 1);
+    final rows = List<Map<String, dynamic>>.from(page);
+    _offsets[table] = offset + rows.length;
+    _hasMore[table] = rows.length == _pageSize;
     return rows;
   }
+
+  Future<void> _loadMore(String table) async {
+    if (loading || _hasMore[table] != true || !_loadingMore.add(table)) return;
+    final columns = <String, String>{
+      'products': 'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
+      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+      'orders': 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference',
+      'marketplace_reports': 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at',
+      'seller_applications': 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at',
+    };
+    final select = columns[table];
+    if (select == null) {
+      _loadingMore.remove(table);
+      return;
+    }
+    final previousOffset = _offsets[table] ?? 0;
+    final previousHasMore = _hasMore[table] ?? false;
+    try {
+      final next = await _fetchPage(table, select, offset: previousOffset);
+      if (!mounted) return;
+      if (table == 'seller_business_profiles' && next.isNotEmpty) {
+        final sellerIds = next.map((shop) => shop['id'].toString()).toList();
+        final related = await Future.wait([
+          db.from('seller_shop_departments')
+              .select('id,seller_id,name,is_active,sort_order')
+              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
+          db.from('seller_shop_shelves')
+              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
+        ]);
+        final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
+        final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
+        for (final row in related[0]) {
+          final item = Map<String, dynamic>.from(row);
+          departmentsBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
+        }
+        for (final row in related[1]) {
+          final item = Map<String, dynamic>.from(row);
+          shelvesBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
+        }
+        for (final shop in next) {
+          final id = shop['id'].toString();
+          shop['departments'] = departmentsBySeller[id] ?? <Map<String, dynamic>>[];
+          shop['shelves'] = shelvesBySeller[id] ?? <Map<String, dynamic>>[];
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        switch (table) {
+          case 'products': products.addAll(next); break;
+          case 'seller_business_profiles': shops.addAll(next); break;
+          case 'orders': orders.addAll(next); break;
+          case 'marketplace_reports': reports.addAll(next); break;
+          case 'seller_applications': sellerApplications.addAll(next); break;
+        }
+      });
+    } catch (e) {
+      // Do not skip a page if loading a shop's related departments/shelves fails.
+      _offsets[table] = previousOffset;
+      _hasMore[table] = previousHasMore;
+      _message('Could not load more $table: $e');
+    } finally {
+      _loadingMore.remove(table);
+      if (mounted) setState(() {});
+    }
+  }
+
+  Widget _loadMoreTile(String table) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Center(child: OutlinedButton(
+      onPressed: _hasMore[table] == true && !_loadingMore.contains(table) ? () => _loadMore(table) : null,
+      child: Text(_loadingMore.contains(table) ? 'Loading…' : (_hasMore[table] == true ? 'Load more' : 'End of records')),
+    )),
+  );
 
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
@@ -54,35 +134,41 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         throw Exception('Owner or administrator access is required.');
       }
 
+      _offsets.clear();
+      _hasMore.clear();
       final results = await Future.wait([
-        _fetchAllRows(
+        _fetchPage(
           'products',
           'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
         ),
-        _fetchAllRows(
+        _fetchPage(
           'seller_business_profiles',
           'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
         ),
-        _fetchAllRows(
-          'seller_shop_departments',
-          'id,seller_id,name,is_active,sort_order',
-          orderBy: 'sort_order',
-        ),
-        _fetchAllRows(
-          'seller_shop_shelves',
-          'id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order',
-          orderBy: 'sort_order',
-        ),
+        _fetchPage('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
+        _fetchPage('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
+        _fetchPage('seller_applications', 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at'),
       ]);
 
       final productRows = results[0];
       final shopRows = results[1];
+      final shopIds = shopRows.map((shop) => shop['id'].toString()).toList();
+      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
+        db.from('seller_shop_departments')
+            .select('id,seller_id,name,is_active,sort_order')
+            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
+        db.from('seller_shop_shelves')
+            .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
+      ]);
       final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
       final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-      for (final row in results[2]) {
+      for (final raw in related[0]) {
+        final row = Map<String, dynamic>.from(raw);
         departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
-      for (final row in results[3]) {
+      for (final raw in related[1]) {
+        final row = Map<String, dynamic>.from(raw);
         shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
       final enriched = shopRows.map((shop) {
@@ -98,11 +184,94 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       setState(() {
         products = productRows;
         shops = enriched;
+        orders = List<Map<String, dynamic>>.from(results[2]);
+        reports = List<Map<String, dynamic>>.from(results[3]);
+        sellerApplications = List<Map<String, dynamic>>.from(results[4]);
         loading = false;
       });
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
     }
+  }
+
+
+  Widget _metric(String title, String value, IconData icon) => Card(child: ListTile(
+    leading: Icon(icon, color: const Color(0xFF0B5D1E)), title: Text(title, style: const TextStyle(fontSize: 11)),
+    subtitle: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))));
+
+  Widget _buildOverview() {
+    final active = products.where((p) => p['is_active'] == true && p['moderation_status'] == 'approved').length;
+    final pending = products.where((p) => (p['moderation_status'] ?? 'pending') == 'pending').length;
+    final publicShops = shops.where((s) => s['is_public'] == true).length;
+    final payments = orders.where((o) => o['payment_status'] == 'pending_review').length;
+    final openReports = reports.where((r) => !['resolved', 'dismissed'].contains(r['status'])).length;
+    final pendingSellers = sellerApplications.where((a) => a['status'] == 'pending').length;
+    final gross = orders.fold<int>(0, (sum, o) => sum + ((o['total_tzs'] as num?)?.toInt() ?? 0));
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
+      const Text('SokoLink market pulse', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+      const Text('Loaded-page snapshot only. Use Load more in each list to inspect older records.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      const SizedBox(height: 10),
+      GridView.count(crossAxisCount: MediaQuery.of(context).size.width > 650 ? 3 : 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 2.0, children: [
+        _metric('Loaded approved listings', '${active}', Icons.inventory_2_outlined),
+        _metric('Loaded public shops', '${publicShops}', Icons.storefront_outlined),
+        _metric('Pending moderation', '${pending}', Icons.pending_actions_outlined),
+        _metric('Loaded orders', '${orders.length}', Icons.shopping_bag_outlined),
+        _metric('Payments awaiting review', '${payments}', Icons.payments_outlined),
+        _metric('Open safety reports', '${openReports}', Icons.report_problem_outlined),
+        _metric('Pending seller applications', '${pendingSellers}', Icons.how_to_reg_outlined),
+        _metric('Loaded gross order value', 'TZS ${gross}', Icons.trending_up_outlined),
+      ]),
+      const SizedBox(height: 12),
+      const Text('Needs attention', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+      _attention('Listing moderation', '${pending} listings waiting', Icons.fact_check_outlined, 1),
+      _attention('Payment review', '${payments} payments waiting', Icons.receipt_long_outlined, 3),
+      _attention('Marketplace safety', '${openReports} reports open', Icons.shield_outlined, 4),
+      _attention('Seller onboarding', '${pendingSellers} applications pending', Icons.store_mall_directory_outlined, 5),
+      const SizedBox(height: 8),
+      const Text('Figures count only records loaded so far, not marketplace-wide totals. Gross order value is not confirmed collected money; payment references are manually reviewed and not gateway-verified.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+    ]));
+  }
+
+  Widget _attention(String title, String subtitle, IconData icon, int tab) => Card(child: ListTile(
+    leading: Icon(icon, color: const Color(0xFF0B5D1E)), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+    subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right), onTap: () => tabs.animateTo(tab)));
+
+  Widget _buildOrders() {
+    if (orders.isEmpty) return const Center(child: Text('No orders are visible to this account.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: orders.length + (_hasMore['orders'] == true ? 1 : 0),
+      separatorBuilder: (_, __) => const SizedBox(height: 6), itemBuilder: (context, i) {
+        if (i == orders.length) return _loadMoreTile('orders');
+        final o = orders[i]; final total = (o['total_tzs'] as num?)?.toInt() ?? 0;
+        return Card(child: ListTile(leading: const Icon(Icons.receipt_long_outlined),
+          title: Text((o['order_number'] ?? o['id']).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${o['customer_name'] ?? 'Customer'} • ${o['status'] ?? '—'}\\n${o['payment_method'] ?? '—'} • ${o['payment_status'] ?? '—'}\\n${o['created_at'] ?? ''}'),
+          isThreeLine: true, trailing: Text('TZS ${total}', style: const TextStyle(fontWeight: FontWeight.w900))));
+      }));
+  }
+
+  Widget _buildReports() {
+    if (reports.isEmpty) return const Center(child: Text('No marketplace reports are visible.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: reports.length + (_hasMore['marketplace_reports'] == true ? 1 : 0),
+      separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        if (i == reports.length) return _loadMoreTile('marketplace_reports');
+        final r = reports[i];
+        return ListTile(leading: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+          title: Text("${r['reason'] ?? 'Report'} • ${r['status'] ?? 'received'}", style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text("${r['target_type'] ?? ''} • ${r['details'] ?? ''}\\n${r['created_at'] ?? ''}"), isThreeLine: true);
+      }));
+  }
+
+  Widget _buildSellers() {
+    if (sellerApplications.isEmpty) return const Center(child: Text('No seller applications are visible.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: sellerApplications.length + (_hasMore['seller_applications'] == true ? 1 : 0),
+      separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        if (i == sellerApplications.length) return _loadMoreTile('seller_applications');
+        final a = sellerApplications[i];
+        return ListTile(leading: const Icon(Icons.storefront_outlined),
+          title: Text((a['business_name'] ?? 'Seller application').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text("${a['location'] ?? ''} • ${a['contact_phone'] ?? ''}\\nStatus: ${a['status'] ?? '—'} • ${a['created_at'] ?? ''}"), isThreeLine: true,
+          trailing: Text((a['status'] ?? '').toString().toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)));
+      }));
   }
 
   String _price(Map<String, dynamic> row) {
@@ -162,9 +331,13 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     appBar: AppBar(
       title: const Text('Owner • Marketplace control'),
       actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh')],
-      bottom: TabBar(controller: tabs, tabs: const [
+      bottom: TabBar(isScrollable: true, controller: tabs, tabs: const [
+        Tab(icon: Icon(Icons.dashboard_outlined), text: 'Market overview'),
         Tab(icon: Icon(Icons.inventory_2_outlined), text: 'All listings'),
         Tab(icon: Icon(Icons.storefront_outlined), text: 'All shops'),
+        Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Orders & payments'),
+        Tab(icon: Icon(Icons.flag_outlined), text: 'Reports'),
+        Tab(icon: Icon(Icons.groups_outlined), text: 'Sellers'),
       ]),
     ),
     body: loading
@@ -180,52 +353,277 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
             ],
           )))
         : TabBarView(controller: tabs, children: [
-            _buildProducts(),
-            _buildShops(),
+            _buildOverview(), _buildProducts(), _buildShops(), _buildOrders(), _buildReports(), _buildSellers(),
           ]),
   );
 
   Widget _buildProducts() {
-    if (products.isEmpty) return const Center(child: Text('No listings found.'));
-    return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.all(12), itemCount: products.length,
-      itemBuilder: (context, index) {
-        final p = products[index];
-        final active = p['is_active'] == true;
-        final imageList = p['image_urls'];
-        final image = (p['image_url'] ?? (imageList is List && imageList.isNotEmpty ? imageList.first : '')).toString();
-        return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(
-              width: 82, height: 82,
-              child: image.isEmpty
-                ? const ColoredBox(color: Color(0xFFE9EEF2), child: Icon(Icons.image_outlined, size: 30))
-                : Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((p['name'] ?? 'Untitled listing').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text('${p['category'] ?? ''} • ${p['location'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-              Text(_price(p), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF168A35))),
-              Text('Seller: ${p['seller_id']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.black54)),
-              Text('Status: ${active ? 'Published' : 'Hidden'} • ${p['moderation_status'] ?? 'not reviewed'}', style: const TextStyle(fontSize: 10)),
-              Row(children: [
-                TextButton.icon(onPressed: () => _toggleProduct(p), icon: Icon(active ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17), label: Text(active ? 'Hide' : 'Publish')),
-                TextButton.icon(onPressed: () => _deleteProduct(p), icon: const Icon(Icons.remove_circle_outline, size: 17, color: Colors.red), label: const Text('Remove', style: TextStyle(color: Colors.red))),
-              ]),
-            ])),
-          ],
-        )));
-      },
-    ));
+    final categories = products
+        .map((p) => (p['category'] ?? '').toString())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    final query = _listingQuery.trim().toLowerCase();
+    final filtered = products.where((product) {
+      final status = (product['moderation_status'] ?? 'not reviewed')
+          .toString()
+          .toLowerCase();
+      final isPublished =
+          product['is_active'] == true && status == 'approved';
+      final statusMatch = _listingStatus == 'all' ||
+          (_listingStatus == 'published' && isPublished) ||
+          (_listingStatus == 'pending' && status == 'pending') ||
+          (_listingStatus == 'rejected' && status == 'rejected') ||
+          (_listingStatus == 'hidden' && product['is_active'] != true);
+      final category = (product['category'] ?? '').toString();
+      final searchable = [
+        product['name'],
+        product['description'],
+        product['location'],
+        product['seller_id'],
+        category,
+      ].whereType<Object>().join(' ').toLowerCase();
+      return statusMatch &&
+          (_listingCategory == 'all' || category == _listingCategory) &&
+          (query.isEmpty || searchable.contains(query));
+    }).toList();
+
+    final listingsView = RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: (filtered.isEmpty ? 1 : filtered.length) + (_hasMore['products'] == true ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (filtered.isEmpty && index == 0) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: Text('No loaded listings match these filters. Load more to search older listings.')),
+                  );
+                }
+                if (index == (filtered.isEmpty ? 1 : filtered.length)) return _loadMoreTile('products');
+                final product = filtered[index];
+                final active = product['is_active'] == true;
+                final imageList = product['image_urls'];
+                final image = (product['image_url'] ??
+                        (imageList is List && imageList.isNotEmpty
+                            ? imageList.first
+                            : ''))
+                    .toString();
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: SizedBox(
+                            width: 82,
+                            height: 82,
+                            child: image.isEmpty
+                                ? const ColoredBox(
+                                    color: Color(0xFFE9EEF2),
+                                    child: Icon(Icons.image_outlined, size: 30),
+                                  )
+                                : Image.network(
+                                    image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.broken_image_outlined),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (product['name'] ?? 'Untitled listing').toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${product['category'] ?? ''} • ${product['location'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              Text(
+                                _price(product),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF168A35),
+                                ),
+                              ),
+                              Text(
+                                'Seller: ${product['seller_id']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                              Text(
+                                'Status: ${active ? 'Published' : 'Hidden'} • ${product['moderation_status'] ?? 'not reviewed'}',
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                              Row(
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => _toggleProduct(product),
+                                    icon: Icon(
+                                      active
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 17,
+                                    ),
+                                    label: Text(active ? 'Hide' : 'Publish'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => _deleteProduct(product),
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                      size: 17,
+                                      color: Colors.red,
+                                    ),
+                                    label: const Text(
+                                      'Remove',
+                                      style: TextStyle(color: Colors.red),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          );
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search title, seller, category or location',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (value) => setState(() => _listingQuery = value),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _listingStatus,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All statuses'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'published',
+                          child: Text('Published'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'pending',
+                          child: Text('Pending'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'rejected',
+                          child: Text('Rejected'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'hidden',
+                          child: Text('Hidden'),
+                        ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _listingStatus = value ?? 'all',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _listingCategory,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All categories'),
+                        ),
+                        ...categories.map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(
+                              value,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _listingCategory = value ?? 'all',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Text(
+                    '${filtered.length} of ${products.length} loaded listings',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: listingsView),
+      ],
+    );
   }
 
   Widget _buildShops() {
     if (shops.isEmpty) return const Center(child: Text('No seller shops found.'));
     return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.all(12), itemCount: shops.length,
+      padding: const EdgeInsets.all(12), itemCount: shops.length + (_hasMore['seller_business_profiles'] == true ? 1 : 0),
       itemBuilder: (context, index) {
+        if (index == shops.length) return _loadMoreTile('seller_business_profiles');
         final shop = shops[index];
         final shelves = List<Map<String, dynamic>>.from(shop['shelves'] as List? ?? const []);
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
