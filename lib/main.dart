@@ -5890,7 +5890,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         : initialCategorySlug == 'property'
             ? (taxonomyRows.isEmpty ? 'Real Estate' : 'Property')
             : restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
-    String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
+    String condition=ConditionChecklist.canonicalCondition(restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition');
     final attributes = restoreDraft && draft?['attributes'] is Map
         ? Map<String, dynamic>.from(draft!['attributes'] as Map)
         : <String, dynamic>{};
@@ -6597,6 +6597,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       },child:publishing?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Text('Publish listing'))]
     ))));
     draftSaveTimer?.cancel();
+    name.dispose();
+    price.dispose();
+    description.dispose();
+    defects.dispose();
   }}
 
 // Supabase recovery links open this page after the recovery session is exchanged.
