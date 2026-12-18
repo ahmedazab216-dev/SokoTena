@@ -393,7 +393,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                     child: Center(child: Text('No loaded listings match these filters. Load more to search older listings.')),
                   );
                 }
-                if (index == filtered.length) return _loadMoreTile('products');
+                if (index == (filtered.isEmpty ? 1 : filtered.length)) return _loadMoreTile('products');
                 final product = filtered[index];
                 final active = product['is_active'] == true;
                 final imageList = product['image_urls'];
