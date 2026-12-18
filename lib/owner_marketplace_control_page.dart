@@ -136,7 +136,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     try {
       await db.from('products').update({
         'is_active': false,
-        'moderation_status': 'removed',
+        'moderation_status': 'rejected',
         'moderation_reason': 'Removed by owner',
         'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
       }).eq('id', product['id']);
