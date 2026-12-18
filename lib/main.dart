@@ -3141,7 +3141,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           postLabel: appLanguage == 'ar' ? 'أضف إعلان سيارة' : appLanguage == 'sw' ? 'Weka tangazo la gari' : appLanguage == 'fr' ? 'Publier une annonce auto' : 'Post a vehicle ad',
           onPost: () => _addProduct(initialCategorySlug: 'vehicles'),
           onTap: () {
-            setState(() { category = cats.indexOf('Vehicles'); _browseSubcategory = ''; });
+            final clearAttributeFilters = _marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory != 'Vehicles';
+            setState(() {
+              category = cats.indexOf('Vehicles');
+              _browseSubcategory = '';
+              if (clearAttributeFilters) {
+                _marketplaceAttributeFilters.clear();
+                _marketplaceAttributeFilterCategory = '';
+              }
+            });
+            _loadOnlineProducts();
             if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
           },
         )),
@@ -3154,7 +3163,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           postLabel: appLanguage == 'ar' ? 'أضف إعلان عقار أو أرض' : appLanguage == 'sw' ? 'Weka tangazo la nyumba/kiwanja' : appLanguage == 'fr' ? 'Publier un bien / terrain' : 'Post a property ad',
           onPost: () => _addProduct(initialCategorySlug: 'property'),
           onTap: () {
-            setState(() { category = cats.indexOf('Real Estate'); _browseSubcategory = ''; });
+            final clearAttributeFilters = _marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory != 'Property';
+            setState(() {
+              category = cats.indexOf('Real Estate');
+              _browseSubcategory = '';
+              if (clearAttributeFilters) {
+                _marketplaceAttributeFilters.clear();
+                _marketplaceAttributeFilterCategory = '';
+              }
+            });
+            _loadOnlineProducts();
             if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
           },
         )),
@@ -3278,7 +3296,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   _marketplaceAttributeFilterCategory='';
                 }
               });
-              if (shouldReload) _loadOnlineProducts();
+              _loadOnlineProducts();
             },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if (category > 0 && _browseSubcategories.isNotEmpty)
       SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
