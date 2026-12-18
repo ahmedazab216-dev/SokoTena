@@ -46,6 +46,14 @@ void main() {
       expect(swahili.last['label'], 'Kwa vipuri / haifanyi kazi');
     });
 
+    test('legacy condition labels normalize safely for restored drafts', () {
+      expect(ConditionChecklist.canonicalCondition('Used'), 'Used - Good condition');
+      expect(ConditionChecklist.canonicalCondition('Fair'), 'Used - Fair condition');
+      expect(ConditionChecklist.canonicalCondition('Like New'), 'Used - Like new');
+      expect(ConditionChecklist.canonicalCondition('Brand New'), 'New');
+      expect(ConditionChecklist.canonicalCondition('unknown old label'), 'Used - Good condition');
+    });
+
     test('defect disclosure is required only for lower or non-working grades', () {
       expect(ConditionChecklist.requiresDefectDisclosure('Used - Fair condition'), isTrue);
       expect(ConditionChecklist.requiresDefectDisclosure('Needs repair'), isTrue);
