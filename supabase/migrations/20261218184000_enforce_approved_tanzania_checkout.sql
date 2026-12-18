@@ -275,6 +275,29 @@ create table if not exists private.legacy_cod_order_allowlist (
 alter table private.legacy_cod_order_allowlist enable row level security;
 revoke all on table private.legacy_cod_order_allowlist from public, anon, authenticated;
 
+-- Reject any new COD order, including writes made by trusted server-side code.
+-- Historical COD rows are retained and are not touched by this INSERT/column UPDATE guard.
+create or replace function private.reject_new_cash_on_delivery_orders()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if new.payment_method = 'cash_on_delivery' then
+    raise exception 'Cash on delivery is no longer an available SokoLink payment method';
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.reject_new_cash_on_delivery_orders() from public, anon, authenticated;
+
+drop trigger if exists orders_reject_new_cash_on_delivery on public.orders;
+create trigger orders_reject_new_cash_on_delivery
+before insert or update of payment_method on public.orders
+for each row
+execute function private.reject_new_cash_on_delivery_orders();
+
 insert into private.legacy_cod_order_allowlist(order_id)
 select id
 from public.orders
