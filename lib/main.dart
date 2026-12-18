@@ -5966,6 +5966,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
       );
 
+    Widget categoryMultiChoiceField(String keyName, String label, List<String> options, StateSetter setDialog) {
+      final selected = attributes[keyName] is List
+          ? List<String>.from(attributes[keyName] as List)
+          : <String>[];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 2, children: options.map((value) => FilterChip(
+          label: Text(value),
+          selected: selected.contains(value),
+          onSelected: publishing ? null : (checked) {
+            setDialog(() {
+              if (checked) {
+                if (!selected.contains(value)) selected.add(value);
+              } else {
+                selected.remove(value);
+              }
+              attributes[keyName] = List<String>.from(selected);
+            });
+            scheduleDraftSave();
+          },
+        )).toList()),
+      ]);
+    }
+
     List<Widget> databaseAttributeFields(StateSetter setDialog) {
       if (taxonomyAttributeRows.isEmpty) return const <Widget>[];
       final selectedSlug = selectedSubcategorySlug ?? selectedCategorySlug;
@@ -6272,7 +6297,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             categoryChoiceField(keyName: 'road_access', label: MarketplaceCategoryTaxonomy.label('Road access', appLanguage), options: ['Tarmac road','Gravel road','Dirt road','No direct road access'], setDialog: setDialog),
             categoryTextField('plot_frontage_m', MarketplaceCategoryTaxonomy.label('Plot frontage (m)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
           ] else ...[
-            categoryChoiceField(keyName: 'facilities', label: MarketplaceCategoryTaxonomy.label('Facilities & amenities', appLanguage), options: ['Electricity','Water supply','Parking','Security','CCTV','Swimming pool','Gym','Elevator / lift','Air conditioning','Backup generator','Wi-Fi','Balcony','Fitted kitchen','Hot water'], setDialog: setDialog),
+            categoryMultiChoiceField('facilities', MarketplaceCategoryTaxonomy.label('Facilities & amenities', appLanguage), ['Electricity','Water supply','Parking','Security','CCTV','Swimming pool','Gym','Elevator / lift','Air conditioning','Backup generator','Wi-Fi','Balcony','Fitted kitchen','Hot water'], setDialog),
           ],
           categoryChoiceField(
             keyName: 'ownership',
