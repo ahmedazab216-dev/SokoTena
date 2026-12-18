@@ -335,7 +335,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           child: Text('${filtered.length} of ${products.length} listings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
         )),
       ])),
-      Expanded(child: filtered.isEmpty
+      final Widget listingsView = filtered.isEmpty
         ? const Center(child: Text('No listings match these filters.'))
         : RefreshIndicator(onRefresh: _load, child: ListView.builder(
       padding: const EdgeInsets.all(12), itemCount: filtered.length,
@@ -368,8 +368,48 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           ],
         )));
       },
-    ))),
-    ]);
+    ));
+      return Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Column(children: [
+          TextField(
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.search), hintText: 'Search title, seller, category or location',
+              border: OutlineInputBorder(), isDense: true,
+            ),
+            onChanged: (value) => setState(() => _listingQuery = value),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _listingStatus, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
+              items: const [
+                DropdownMenuItem(value: 'all', child: Text('All statuses')),
+                DropdownMenuItem(value: 'published', child: Text('Published')),
+                DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+                DropdownMenuItem(value: 'hidden', child: Text('Hidden')),
+              ],
+              onChanged: (value) => setState(() => _listingStatus = value ?? 'all'),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: DropdownButtonFormField<String>(
+              value: _listingCategory, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder(), isDense: true),
+              items: [
+                const DropdownMenuItem(value: 'all', child: Text('All categories')),
+                ...categories.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))),
+              ],
+              onChanged: (value) => setState(() => _listingCategory = value ?? 'all'),
+            )),
+          ]),
+          Align(alignment: Alignment.centerLeft, child: Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Text('${filtered.length} of ${products.length} listings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          )),
+        ])),
+        Expanded(child: listingsView),
+      ]);
   }
 
   Widget _buildShops() {
