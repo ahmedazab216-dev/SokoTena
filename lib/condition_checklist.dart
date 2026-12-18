@@ -57,6 +57,37 @@ class ConditionChecklist {
     }));
   }
 
+
+  static const Map<String, Map<String, String>> _defectCopy = {
+    'en': {
+      'label': 'Known defects / missing parts (if any)',
+      'hint': 'Describe scratches, faults, repairs or missing accessories',
+      'required': 'Please describe the known defects or faults for this condition grade.',
+    },
+    'sw': {
+      'label': 'Kasoro / sehemu zinazokosekana (ikiwa zipo)',
+      'hint': 'Eleza mikwaruzo, hitilafu, matengenezo au vifaa vinavyokosekana',
+      'required': 'Tafadhali eleza kasoro au hitilafu zinazojulikana kwa hali hii ya bidhaa.',
+    },
+    'fr': {
+      'label': 'Défauts connus / pièces manquantes (le cas échéant)',
+      'hint': 'Décrivez les rayures, pannes, réparations ou accessoires manquants',
+      'required': 'Veuillez décrire les défauts ou pannes connus pour cet état.',
+    },
+    'ar': {
+      'label': 'العيوب المعروفة / الأجزاء المفقودة (إن وجدت)',
+      'hint': 'اذكر الخدوش أو الأعطال أو الإصلاحات أو الملحقات الناقصة',
+      'required': 'يرجى توضيح العيوب أو الأعطال المعروفة لهذه الدرجة من الحالة.',
+    },
+  };
+
+  static String defectFieldLabel(String languageCode) =>
+      (_defectCopy[languageCode] ?? _defectCopy['en']!)['label']!;
+  static String defectFieldHint(String languageCode) =>
+      (_defectCopy[languageCode] ?? _defectCopy['en']!)['hint']!;
+  static String defectRequiredMessage(String languageCode) =>
+      (_defectCopy[languageCode] ?? _defectCopy['en']!)['required']!;
+
   static bool requiresDefectDisclosure(String condition) =>
       condition == 'Used - Fair condition' ||
       condition == 'Needs repair' ||
