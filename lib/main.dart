@@ -6235,8 +6235,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 )).toList(),
             onChanged: publishing ? null : (value) {
               setDialog(() {
+                // A different branch has a different specification set; don't
+                // carry old car/property values into the newly selected branch.
+                attributes.clear();
                 selectedSubcategorySlug = value;
-                attributes['subcategory'] = value ?? '';
+                if (value != null && value.isNotEmpty) attributes['subcategory'] = value;
               });
               scheduleDraftSave();
             },
