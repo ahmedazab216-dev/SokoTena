@@ -33,7 +33,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     var offset = 0;
     while (true) {
       final page = await db.from(table).select(columns)
-          .order(orderBy, ascending: orderBy == 'created_at')
+          .order(orderBy, ascending: orderBy != 'created_at')
           .range(offset, offset + pageSize - 1);
       final batch = List<Map<String, dynamic>>.from(page);
       rows.addAll(batch);
@@ -245,6 +245,18 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
             ]),
             const Divider(),
             Text('Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (departments.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: departments.map((department) => Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text((department['name'] ?? '').toString()),
+                  )).toList(),
+                ),
+              ),
             if (shelves.isEmpty) const Padding(padding: EdgeInsets.only(top: 6), child: Text('No shop displays or price notes yet.', style: TextStyle(fontSize: 11, color: Colors.black54))),
             ...shelves.map((shelf) {
               final notes = shelf['price_notes'];
