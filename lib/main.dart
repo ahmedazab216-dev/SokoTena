@@ -6055,9 +6055,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       }).toList();
     }
 
-    final isVehicleListing = selectedCategorySlug == 'vehicles' || category == 'Vehicles';
-    final isPropertyListing = selectedCategorySlug == 'property' || category == 'Property' || category == 'Real Estate';
-    final isLandListing = isPropertyListing && (
+    bool isVehicleListing() => selectedCategorySlug == 'vehicles' || category == 'Vehicles';
+    bool isPropertyListing() => selectedCategorySlug == 'property' || category == 'Property' || category == 'Real Estate';
+    bool isLandListing() => isPropertyListing() && (
       (selectedSubcategorySlug ?? '').startsWith('land-') ||
       (attributes['property_type'] ?? '').toString().toLowerCase().contains('land') ||
       (selectedSubcategorySlug ?? '').toLowerCase().contains('plot')
@@ -6152,7 +6152,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: MarketplaceCategoryTaxonomy.subcategories[category]!,
             setDialog: setDialog,
           ),
-        if (category != 'Other' && !isPropertyListing)
+        if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
@@ -6171,7 +6171,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             setDialog: setDialog,
           ),
-        if (isVehicleListing) ...[
+        if (isVehicleListing()) ...[
           if (isVehicleListing)
             categoryChoiceField(
               keyName: 'body_type',
@@ -6239,7 +6239,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ],
-        if (isPropertyListing) ...[
+        if (isPropertyListing()) ...[
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
@@ -6252,7 +6252,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['For sale','For rent','Short stay'],
             setDialog: setDialog,
           ),
-          if (!isLandListing) ...[
+          if (!isLandListing()) ...[
             categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
             categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
             categoryChoiceField(
@@ -6264,7 +6264,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
           ],
           categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          if (isLandListing) ...[
+          if (isLandListing()) ...[
             categoryTextField('land_size_m2', MarketplaceCategoryTaxonomy.label('Land size (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
             categoryChoiceField(keyName: 'land_use', label: MarketplaceCategoryTaxonomy.label('Land use', appLanguage), options: ['Residential','Commercial','Agricultural','Industrial','Mixed use','Other'], setDialog: setDialog),
             categoryChoiceField(keyName: 'title_status', label: MarketplaceCategoryTaxonomy.label('Title / document status', appLanguage), options: ['Title deed available','Offer letter','Leasehold','Customary','Application in progress','Not specified'], setDialog: setDialog),
@@ -6284,7 +6284,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categoryTextField('ward', 'Ward / neighbourhood', setDialog),
           categoryTextField('street', 'Street / nearby landmark', setDialog),
         ],
-        if (!isVehicleListing && !isPropertyListing)
+        if (!isVehicleListing() && !isPropertyListing())
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
