@@ -1,4 +1,67 @@
 class ConditionChecklist {
+  static const List<String> _conditionValues = [
+    'New',
+    'Used - Like new',
+    'Used - Excellent condition',
+    'Used - Good condition',
+    'Used - Fair condition',
+    'Needs repair',
+    'For parts / not working',
+  ];
+
+  static const Map<String, Map<String, String>> _conditionLabels = {
+    'en': {
+      'New': 'New',
+      'Used - Like new': 'Used — Like new',
+      'Used - Excellent condition': 'Used — Excellent',
+      'Used - Good condition': 'Used — Good',
+      'Used - Fair condition': 'Used — Fair',
+      'Needs repair': 'Needs repair',
+      'For parts / not working': 'For parts / not working',
+    },
+    'sw': {
+      'New': 'Mpya',
+      'Used - Like new': 'Imetumika — kama mpya',
+      'Used - Excellent condition': 'Imetumika — hali bora sana',
+      'Used - Good condition': 'Imetumika — hali nzuri',
+      'Used - Fair condition': 'Imetumika — hali ya wastani',
+      'Needs repair': 'Inahitaji matengenezo',
+      'For parts / not working': 'Kwa vipuri / haifanyi kazi',
+    },
+    'fr': {
+      'New': 'Neuf',
+      'Used - Like new': 'Occasion — comme neuf',
+      'Used - Excellent condition': 'Occasion — excellent état',
+      'Used - Good condition': 'Occasion — bon état',
+      'Used - Fair condition': 'Occasion — état correct',
+      'Needs repair': 'À réparer',
+      'For parts / not working': 'Pour pièces / hors service',
+    },
+    'ar': {
+      'New': 'جديد',
+      'Used - Like new': 'مستعمل — كالجديد',
+      'Used - Excellent condition': 'مستعمل — ممتاز',
+      'Used - Good condition': 'مستعمل — جيد',
+      'Used - Fair condition': 'مستعمل — مقبول',
+      'Needs repair': 'يحتاج إلى إصلاح',
+      'For parts / not working': 'للقطع / لا يعمل',
+    },
+  };
+
+  /// Canonical values are persisted; labels are localized for display.
+  static List<Map<String, String>> conditionOptions(String languageCode) {
+    final language = _conditionLabels.containsKey(languageCode) ? languageCode : 'en';
+    return List<Map<String, String>>.unmodifiable(_conditionValues.map((value) => {
+      'value': value,
+      'label': _conditionLabels[language]![value]!,
+    }));
+  }
+
+  static bool requiresDefectDisclosure(String condition) =>
+      condition == 'Used - Fair condition' ||
+      condition == 'Needs repair' ||
+      condition == 'For parts / not working';
+
   static const Map<String, Map<String, List<String>>> _labels = {
     'phones': {
       'en': ['Screen and touch tested', 'Cameras tested', 'Charging tested', 'Buttons and speakers tested'],
