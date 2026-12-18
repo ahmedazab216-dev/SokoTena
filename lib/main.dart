@@ -3002,7 +3002,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: TextField(
                     controller: controllers[field['key']],
                     textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m','rim_diameter','quantity'}.contains(field['key'])
                         ? TextInputType.number : TextInputType.text,
                     decoration: InputDecoration(
                       labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
