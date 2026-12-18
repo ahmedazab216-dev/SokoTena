@@ -1027,13 +1027,16 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
 class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
   const _PrimaryMarketplaceCategoryCard({
     required this.icon, required this.title, required this.subtitle,
-    required this.color, required this.onTap,
+    required this.color, required this.onTap, required this.onPost,
+    required this.postLabel,
   });
   final IconData icon;
   final String title;
   final String subtitle;
   final Color color;
   final VoidCallback onTap;
+  final VoidCallback onPost;
+  final String postLabel;
   @override
   Widget build(BuildContext context) => Material(
     color: color,
@@ -1051,7 +1054,14 @@ class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
             style: TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
-          const SizedBox(height: 7),
+          const SizedBox(height: 5),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: onPost,
+            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2), visualDensity: VisualDensity.compact),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+            label: Text(postLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          )),
+          const SizedBox(height: 3),
           const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
           ]),
@@ -3128,6 +3138,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           title: appLanguage == 'ar' ? 'السيارات والمركبات' : appLanguage == 'sw' ? 'Magari na vyombo' : appLanguage == 'fr' ? 'Véhicules' : 'Vehicles',
           subtitle: appLanguage == 'ar' ? 'سيارات • دراجات • شاحنات • قطع غيار' : 'Cars • Motorcycles • Trucks • Parts',
           color: const Color(0xFF0B5D1E),
+          postLabel: appLanguage == 'ar' ? 'أضف إعلان سيارة' : appLanguage == 'sw' ? 'Weka tangazo la gari' : appLanguage == 'fr' ? 'Publier une annonce auto' : 'Post a vehicle ad',
+          onPost: () => _addProduct(initialCategorySlug: 'vehicles'),
           onTap: () {
             setState(() { category = cats.indexOf('Vehicles'); _browseSubcategory = ''; });
             if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -3139,6 +3151,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           title: appLanguage == 'ar' ? 'العقارات والأراضي' : appLanguage == 'sw' ? 'Nyumba na viwanja' : appLanguage == 'fr' ? 'Immobilier & terrains' : 'Property & Land',
           subtitle: appLanguage == 'ar' ? 'منازل • شقق • محلات • أراضٍ' : 'Houses • Apartments • Shops • Land',
           color: const Color(0xFF174A75),
+          postLabel: appLanguage == 'ar' ? 'أضف إعلان عقار أو أرض' : appLanguage == 'sw' ? 'Weka tangazo la nyumba/kiwanja' : appLanguage == 'fr' ? 'Publier un bien / terrain' : 'Post a property ad',
+          onPost: () => _addProduct(initialCategorySlug: 'property'),
           onTap: () {
             setState(() { category = cats.indexOf('Real Estate'); _browseSubcategory = ''; });
             if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -5757,7 +5771,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     password.dispose();
   }
 
-  Future<void> _addProduct() async {
+  Future<void> _addProduct({String? initialCategorySlug}) async {
     final prefs = await SharedPreferences.getInstance();
     Map<String, dynamic>? draft;
     final draftRaw = prefs.getString('sokolink_listing_draft_v1');
@@ -5805,7 +5819,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final price=TextEditingController(text: restoreDraft ? (draft?['price'] ?? '').toString() : '');
     final description=TextEditingController(text: restoreDraft ? (draft?['description'] ?? '').toString() : '');
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
-    String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
+    String category = initialCategorySlug == 'vehicles'
+        ? 'Vehicles'
+        : initialCategorySlug == 'property'
+            ? 'Property'
+            : restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
     final attributes = restoreDraft && draft?['attributes'] is Map
         ? Map<String, dynamic>.from(draft!['attributes'] as Map)
@@ -5815,7 +5833,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     for (final row in rootTaxonomy) {
       final label = taxonomyLabel(row);
       if (label.toLowerCase() == category.toLowerCase() ||
-          row['slug'].toString() == category) {
+          row['slug'].toString() == category ||
+          (initialCategorySlug != null && row['slug'].toString() == initialCategorySlug)) {
         selectedRoot = row;
         category = label;
         break;
