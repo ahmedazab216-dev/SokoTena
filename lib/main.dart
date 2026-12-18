@@ -5840,7 +5840,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String category = initialCategorySlug == 'vehicles'
         ? 'Vehicles'
         : initialCategorySlug == 'property'
-            ? 'Property'
+            ? (taxonomyRows.isEmpty ? 'Real Estate' : 'Property')
             : restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
     final attributes = restoreDraft && draft?['attributes'] is Map
