@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'price_guidance_math.dart';
 
 /// Uses recent active listings in the same Tanzania category to estimate a
 /// sensible asking-price range. It is guidance, not an appraisal or guarantee.
@@ -8,6 +9,7 @@ Future<int?> showSmartPriceSuggestion(
   required String category,
   required String itemName,
   required String condition,
+  required String location,
 }) async {
   final query = itemName.trim().toLowerCase();
   if (query.length < 2) {
@@ -20,12 +22,15 @@ Future<int?> showSmartPriceSuggestion(
   try {
     final raw = await Supabase.instance.client
         .from('products')
-        .select('name,price_tzs,condition')
+        .select('name,price_tzs,condition,created_at,location')
         .eq('category', category)
         .eq('is_active', true)
+        .eq('moderation_status', 'approved')
         .eq('country_code', 'TZ')
+        .eq('location', location)
+        .gte('created_at', DateTime.now().toUtc().subtract(const Duration(days: 90)).toIso8601String())
         .gt('price_tzs', 0)
-        .limit(150);
+        .limit(500);
 
     final terms = query.split(RegExp(r'\s+')).where((t) => t.length > 2).toSet();
     final prices = <int>[];
@@ -46,20 +51,25 @@ Future<int?> showSmartPriceSuggestion(
       return null;
     }
 
-    prices.sort();
-    final median = prices.length.isOdd
-        ? prices[prices.length ~/ 2]
-        : ((prices[prices.length ~/ 2 - 1] + prices[prices.length ~/ 2]) / 2).round();
+    final stats = PriceGuidanceStats.fromPrices(prices);
+    if (stats == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('At least five recent comparable approved listings are needed for a reliable suggestion.')),
+      );
+      return null;
+    }
+    final median = stats.median;
     final conditionFactor = switch (condition) {
       'New' || 'Used - Like new' => 1.08,
       'Used - Excellent condition' => 1.0,
       'Used - Fair condition' => .82,
       'Needs repair' => .60,
+      'For parts / not working' => .45,
       _ => .92,
     };
     final suggested = ((median * conditionFactor / 1000).round() * 1000).clamp(1000, 1000000000).toInt();
-    final low = ((prices.first / 1000).floor() * 1000);
-    final high = ((prices.last / 1000).ceil() * 1000);
+    final low = ((stats.low / 1000).floor() * 1000);
+    final high = ((stats.high / 1000).ceil() * 1000);
 
     return await showDialog<int>(
       context: context,
@@ -70,7 +80,7 @@ Future<int?> showSmartPriceSuggestion(
           Expanded(child: Text('Smart price guidance')),
         ]),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Based on ${prices.length} similar active Tanzania listing(s) in $category.'),
+          Text('Based on ${stats.sampleCount} comparable approved Tanzania listings in $category, in $location, from the last 90 days.'),
           const SizedBox(height: 14),
           Text('Suggested asking price', style: Theme.of(context).textTheme.labelLarge),
           Text('TZS ${suggested.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',')}',

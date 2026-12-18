@@ -6301,7 +6301,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         Align(alignment:Alignment.centerRight,child:TextButton.icon(
           onPressed:publishing?null:() async {
-            final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition);
+            final suggestion=await showSmartPriceSuggestion(context,category:category,itemName:name.text,condition:condition,location:location);
             if(suggestion!=null&&ctx.mounted){setDialog(()=>price.text=suggestion.toString().replaceAllMapped(RegExp(r'\\B(?=(\\d{3})+(?!\\d))'),(m)=>','));scheduleDraftSave();}
           },
           icon:const Icon(Icons.insights_outlined,size:17),
