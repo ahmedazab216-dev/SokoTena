@@ -6254,10 +6254,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             // "make" key. Other departments use the general "brand" key.
             keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
+            options: MarketplaceCategoryTaxonomy.brands[isVehicleListing() ? 'Vehicles' : category] ?? const <String>[],
             setDialog: setDialog,
           ),
-        if (category != 'Other' && category != 'Real Estate' && category != 'Property')
+        if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
@@ -6268,7 +6268,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setDialog: setDialog,
           ),
         if (isVehicleListing()) ...[
-          if (isVehicleListing)
+          if (isVehicleListing())
             categoryChoiceField(
               keyName: 'body_type',
               label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
