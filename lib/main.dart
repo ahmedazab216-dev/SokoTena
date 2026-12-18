@@ -1027,11 +1027,12 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
 
 class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
   const _PrimaryMarketplaceCategoryCard({
-    required this.icon, required this.title, required this.subtitle,
+    required this.icon, required this.imageUrl, required this.title, required this.subtitle,
     required this.color, required this.onTap, required this.onPost,
     required this.postLabel,
   });
   final IconData icon;
+  final String imageUrl;
   final String title;
   final String subtitle;
   final Color color;
@@ -1048,7 +1049,33 @@ class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: Colors.white, size: 29),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: SizedBox(
+              height: 76,
+              width: double.infinity,
+              child: Stack(fit: StackFit.expand, children: [
+                Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => ColoredBox(
+                    color: color.withOpacity(.75),
+                    child: Icon(icon, color: Colors.white, size: 34),
+                  ),
+                ),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, color.withOpacity(.72)],
+                    ),
+                  ),
+                ),
+                Positioned(left: 8, bottom: 6, child: Icon(icon, color: Colors.white, size: 23)),
+              ]),
+            ),
+          ),
           const SizedBox(height: 9),
           Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
@@ -3159,6 +3186,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       child: Row(children: [
         Expanded(child: _PrimaryMarketplaceCategoryCard(
           icon: Icons.directions_car_rounded,
+          imageUrl: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=900&auto=format&fit=crop',
           title: appLanguage == 'ar' ? 'السيارات والمركبات' : appLanguage == 'sw' ? 'Magari na vyombo' : appLanguage == 'fr' ? 'Véhicules' : 'Vehicles',
           subtitle: appLanguage == 'ar' ? 'سيارات • دراجات • شاحنات • قطع غيار' : 'Cars • Motorcycles • Trucks • Parts',
           color: const Color(0xFF0B5D1E),
@@ -3181,6 +3209,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(width: 10),
         Expanded(child: _PrimaryMarketplaceCategoryCard(
           icon: Icons.home_work_rounded,
+          imageUrl: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=900&auto=format&fit=crop',
           title: appLanguage == 'ar' ? 'العقارات والأراضي' : appLanguage == 'sw' ? 'Nyumba na viwanja' : appLanguage == 'fr' ? 'Immobilier & terrains' : 'Property & Land',
           subtitle: appLanguage == 'ar' ? 'منازل • شقق • محلات • أراضٍ' : 'Houses • Apartments • Shops • Land',
           color: const Color(0xFF174A75),
