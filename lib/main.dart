@@ -2920,7 +2920,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'district','label':'City / district'},
           {'key':'part_type','label':'Spare part category'},
           {'key':'part_condition','label':'Part condition'},
+          {'key':'compatible_year_range','label':'Compatible vehicle year(s)'},
+          {'key':'part_number','label':'Part number'},
+          {'key':'warranty','label':'Warranty available'},
           {'key':'service_type','label':'Vehicle service type'},
+          {'key':'service_area','label':'Service area / district'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
@@ -2971,7 +2975,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: TextField(
                     controller: controllers[field['key']],
                     textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
                         ? TextInputType.number : TextInputType.text,
                     decoration: InputDecoration(
                       labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
