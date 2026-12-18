@@ -1,6 +1,6 @@
 name: Build SokoLink Android APK and AAB
 # Release rebuild after PR #129 merge: publish the verified main-branch APK as the latest public installer.
-# Android release APK/AAB builds run on relevant main updates; manual dispatch supports private test builds.
+# Android APK/AAB artifacts build on relevant main updates; public publishing requires an explicit manual dispatch.
 on:
   pull_request:
     branches: [main]
@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - "pubspec.yaml"
-  # Automatically build and publish when this workflow is updated on main.
+  # Build verification artifacts on main updates; never publish a public release automatically.
   push:
     branches: [main]
     paths:
@@ -356,7 +356,7 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery'))
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

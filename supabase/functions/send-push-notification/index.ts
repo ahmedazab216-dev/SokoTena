@@ -1,6 +1,6 @@
 // Deploy with Supabase Edge Functions. Configure a Database Webhook on
 // public.user_notifications INSERT to POST the row payload to this function.
-// Required secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+// Required secrets: SUPABASE_URL, SUPABASE_SECRET_KEY,
 // FCM_SERVICE_ACCOUNT_JSON, and PUSH_WEBHOOK_SECRET.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@5.9.6";
@@ -51,7 +51,8 @@ Deno.serve(async (request) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const serviceKey = Deno.env.get("SUPABASE_SECRET_KEY");
+    if (!serviceKey) return json(503, { error: "Push delivery is not configured" });
     const serviceAccount = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!);
     const projectId = serviceAccount.project_id as string;
     const admin = createClient(supabaseUrl, serviceKey, {
