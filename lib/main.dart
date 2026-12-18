@@ -6332,6 +6332,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
             options: MarketplaceCategoryTaxonomy.subcategories[category]!,
             setDialog: setDialog,
+            required: isVehicleListing() || isPropertyListing(),
           ),
         if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
