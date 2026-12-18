@@ -278,138 +278,259 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   );
 
   Widget _buildProducts() {
-    final categories = products.map((p) => (p['category'] ?? '').toString())
-        .where((v) => v.isNotEmpty).toSet().toList()..sort();
+    final categories = products
+        .map((p) => (p['category'] ?? '').toString())
+        .where((value) => value.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
     final query = _listingQuery.trim().toLowerCase();
-    final filtered = products.where((p) {
-      final status = (p['moderation_status'] ?? 'not reviewed').toString().toLowerCase();
-      final isPublished = p['is_active'] == true && status == 'approved';
+    final filtered = products.where((product) {
+      final status = (product['moderation_status'] ?? 'not reviewed')
+          .toString()
+          .toLowerCase();
+      final isPublished =
+          product['is_active'] == true && status == 'approved';
       final statusMatch = _listingStatus == 'all' ||
           (_listingStatus == 'published' && isPublished) ||
           (_listingStatus == 'pending' && status == 'pending') ||
           (_listingStatus == 'rejected' && status == 'rejected') ||
-          (_listingStatus == 'hidden' && p['is_active'] != true);
-      final category = (p['category'] ?? '').toString();
-      final searchable = [p['name'], p['description'], p['location'], p['seller_id'], category]
-          .whereType<Object>().join(' ').toLowerCase();
+          (_listingStatus == 'hidden' && product['is_active'] != true);
+      final category = (product['category'] ?? '').toString();
+      final searchable = [
+        product['name'],
+        product['description'],
+        product['location'],
+        product['seller_id'],
+        category,
+      ].whereType<Object>().join(' ').toLowerCase();
       return statusMatch &&
           (_listingCategory == 'all' || category == _listingCategory) &&
           (query.isEmpty || searchable.contains(query));
     }).toList();
-    return Column(children: [
-      Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Column(children: [
-        TextField(
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search), hintText: 'Search title, seller, category or location',
-            border: OutlineInputBorder(), isDense: true,
-          ),
-          onChanged: (value) => setState(() => _listingQuery = value),
-        ),
-        const SizedBox(height: 8),
-        Row(children: [
-          Expanded(child: DropdownButtonFormField<String>(
-            value: _listingStatus, isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
-            items: const [
-              DropdownMenuItem(value: 'all', child: Text('All statuses')),
-              DropdownMenuItem(value: 'published', child: Text('Published')),
-              DropdownMenuItem(value: 'pending', child: Text('Pending')),
-              DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
-              DropdownMenuItem(value: 'hidden', child: Text('Hidden')),
-            ],
-            onChanged: (value) => setState(() => _listingStatus = value ?? 'all'),
-          )),
-          const SizedBox(width: 8),
-          Expanded(child: DropdownButtonFormField<String>(
-            value: _listingCategory, isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder(), isDense: true),
-            items: [
-              const DropdownMenuItem(value: 'all', child: Text('All categories')),
-              ...categories.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))),
-            ],
-            onChanged: (value) => setState(() => _listingCategory = value ?? 'all'),
-          )),
-        ]),
-        Align(alignment: Alignment.centerLeft, child: Padding(
-          padding: const EdgeInsets.only(top: 7),
-          child: Text('${filtered.length} of ${products.length} listings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-        )),
-      ])),
-      final Widget listingsView = filtered.isEmpty
+
+    final listingsView = filtered.isEmpty
         ? const Center(child: Text('No listings match these filters.'))
-        : RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.all(12), itemCount: filtered.length,
-      itemBuilder: (context, index) {
-        final p = filtered[index];
-        final active = p['is_active'] == true;
-        final imageList = p['image_urls'];
-        final image = (p['image_url'] ?? (imageList is List && imageList.isNotEmpty ? imageList.first : '')).toString();
-        return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(
-              width: 82, height: 82,
-              child: image.isEmpty
-                ? const ColoredBox(color: Color(0xFFE9EEF2), child: Icon(Icons.image_outlined, size: 30))
-                : Image.network(image, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
-            )),
-            const SizedBox(width: 10),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text((p['name'] ?? 'Untitled listing').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text('${p['category'] ?? ''} • ${p['location'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
-              Text(_price(p), style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF168A35))),
-              Text('Seller: ${p['seller_id']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: Colors.black54)),
-              Text('Status: ${active ? 'Published' : 'Hidden'} • ${p['moderation_status'] ?? 'not reviewed'}', style: const TextStyle(fontSize: 10)),
-              Row(children: [
-                TextButton.icon(onPressed: () => _toggleProduct(p), icon: Icon(active ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17), label: Text(active ? 'Hide' : 'Publish')),
-                TextButton.icon(onPressed: () => _deleteProduct(p), icon: const Icon(Icons.remove_circle_outline, size: 17, color: Colors.red), label: const Text('Remove', style: TextStyle(color: Colors.red))),
-              ]),
-            ])),
-          ],
-        )));
-      },
-    ));
-      return Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Column(children: [
-          TextField(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search), hintText: 'Search title, seller, category or location',
-              border: OutlineInputBorder(), isDense: true,
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: filtered.length,
+              itemBuilder: (context, index) {
+                final product = filtered[index];
+                final active = product['is_active'] == true;
+                final imageList = product['image_urls'];
+                final image = (product['image_url'] ??
+                        (imageList is List && imageList.isNotEmpty
+                            ? imageList.first
+                            : ''))
+                    .toString();
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(9),
+                          child: SizedBox(
+                            width: 82,
+                            height: 82,
+                            child: image.isEmpty
+                                ? const ColoredBox(
+                                    color: Color(0xFFE9EEF2),
+                                    child: Icon(Icons.image_outlined, size: 30),
+                                  )
+                                : Image.network(
+                                    image,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.broken_image_outlined),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                (product['name'] ?? 'Untitled listing').toString(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                '${product['category'] ?? ''} • ${product['location'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              Text(
+                                _price(product),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF168A35),
+                                ),
+                              ),
+                              Text(
+                                'Seller: ${product['seller_id']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                              Text(
+                                'Status: ${active ? 'Published' : 'Hidden'} • ${product['moderation_status'] ?? 'not reviewed'}',
+                                style: const TextStyle(fontSize: 10),
+                              ),
+                              Row(
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () => _toggleProduct(product),
+                                    icon: Icon(
+                                      active
+                                          ? Icons.visibility_off_outlined
+                                          : Icons.visibility_outlined,
+                                      size: 17,
+                                    ),
+                                    label: Text(active ? 'Hide' : 'Publish'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => _deleteProduct(product),
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                      size: 17,
+                                      color: Colors.red,
+                                    ),
+                                    label: const Text(
+                                      'Remove',
+                                      style: TextStyle(color: Colors.red),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
-            onChanged: (value) => setState(() => _listingQuery = value),
+          );
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+          child: Column(
+            children: [
+              TextField(
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search),
+                  hintText: 'Search title, seller, category or location',
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+                onChanged: (value) => setState(() => _listingQuery = value),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _listingStatus,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Status',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All statuses'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'published',
+                          child: Text('Published'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'pending',
+                          child: Text('Pending'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'rejected',
+                          child: Text('Rejected'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'hidden',
+                          child: Text('Hidden'),
+                        ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _listingStatus = value ?? 'all',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: _listingCategory,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Category',
+                        border: OutlineInputBorder(),
+                        isDense: true,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: 'all',
+                          child: Text('All categories'),
+                        ),
+                        ...categories.map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(
+                              value,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => setState(
+                        () => _listingCategory = value ?? 'all',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Text(
+                    '${filtered.length} of ${products.length} listings',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Colors.black54,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Row(children: [
-            Expanded(child: DropdownButtonFormField<String>(
-              value: _listingStatus, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
-              items: const [
-                DropdownMenuItem(value: 'all', child: Text('All statuses')),
-                DropdownMenuItem(value: 'published', child: Text('Published')),
-                DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
-                DropdownMenuItem(value: 'hidden', child: Text('Hidden')),
-              ],
-              onChanged: (value) => setState(() => _listingStatus = value ?? 'all'),
-            )),
-            const SizedBox(width: 8),
-            Expanded(child: DropdownButtonFormField<String>(
-              value: _listingCategory, isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder(), isDense: true),
-              items: [
-                const DropdownMenuItem(value: 'all', child: Text('All categories')),
-                ...categories.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))),
-              ],
-              onChanged: (value) => setState(() => _listingCategory = value ?? 'all'),
-            )),
-          ]),
-          Align(alignment: Alignment.centerLeft, child: Padding(
-            padding: const EdgeInsets.only(top: 7),
-            child: Text('${filtered.length} of ${products.length} listings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-          )),
-        ])),
+        ),
         Expanded(child: listingsView),
-      ]);
+      ],
+    );
   }
 
   Widget _buildShops() {
