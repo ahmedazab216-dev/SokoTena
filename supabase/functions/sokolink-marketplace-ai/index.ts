@@ -219,12 +219,19 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       const decision = ["approve","reject","needs_review"].includes(String(parsed.decision)) ? String(parsed.decision) : "needs_review";
       const confidence = ["high","medium","low"].includes(String(parsed.confidence)) ? String(parsed.confidence) : "low";
       const reason = typeof parsed.reason === "string" ? parsed.reason.trim().slice(0, 500) : "Automated review could not confirm that this listing meets marketplace rules.";
-      const finalDecision = decision === "approve" && confidence === "high" ? "approved" : "rejected";
+      // Only high-confidence decisions may automatically publish or reject.
+      // Ambiguous decisions stay pending for a human moderator; never auto-reject
+      // a legitimate seller listing merely because the model is uncertain.
+      const finalDecision = decision === "approve" && confidence === "high"
+        ? "approved"
+        : decision === "reject" && confidence === "high"
+        ? "rejected"
+        : "pending";
       const admin = createClient(supabaseUrl, serviceRoleKey!);
       const { data: updatedRow, error: updateError } = await admin.from("products").update({
         moderation_status: finalDecision,
         moderation_reason: reason,
-        moderation_reviewed_at: new Date().toISOString(),
+        moderation_reviewed_at: finalDecision === "pending" ? null : new Date().toISOString(),
         is_active: finalDecision === "approved",
       }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
       if (updateError || !updatedRow) {
@@ -234,7 +241,12 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         });
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
-      return respond({ moderation_status: finalDecision, approved: finalDecision === "approved", reason });
+      return respond({
+        moderation_status: finalDecision,
+        approved: finalDecision === "approved",
+        human_review_required: finalDecision === "pending",
+        reason,
+      });
     }
 
     if (mode === "listing_draft") {
