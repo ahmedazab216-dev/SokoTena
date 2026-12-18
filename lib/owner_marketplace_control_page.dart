@@ -102,23 +102,23 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           'products',
           'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
         ),
-        _fetchAllRows(
+        _fetchPage(
           'seller_business_profiles',
           'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
         ),
-        _fetchAllRows(
+        _fetchPage(
           'seller_shop_departments',
           'id,seller_id,name,is_active,sort_order',
           orderBy: 'sort_order',
         ),
-        _fetchAllRows(
+        _fetchPage(
           'seller_shop_shelves',
           'id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order',
           orderBy: 'sort_order',
         ),
-        _fetchAllRows('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
-        _fetchAllRows('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
-        _fetchAllRows('seller_applications', 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at'),
+        _fetchPage('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
+        _fetchPage('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
+        _fetchPage('seller_applications', 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at'),
       ]);
 
       final productRows = results[0];
