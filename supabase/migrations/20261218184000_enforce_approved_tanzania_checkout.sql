@@ -264,3 +264,70 @@ create trigger "sokolink-push-on-notification-insert"
 after insert on public.user_notifications
 for each row
 execute function private.enqueue_sokolink_push_notification();
+
+
+-- COD is no longer an accepted SokoLink payment method. Do not retain the
+-- legacy COD exception that allowed an unpaid order to be marked completed.
+create or replace function public.admin_update_order_status(
+  p_order_id uuid,
+  p_new_status text
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_role text;
+  v_current_status text;
+  v_payment_status text;
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication is required';
+  end if;
+
+  select p.role
+    into v_role
+  from public.profiles p
+  where p.id = auth.uid();
+
+  if v_role is null or v_role not in ('owner', 'admin') then
+    raise exception 'Administrator access is required';
+  end if;
+
+  if p_new_status is null or p_new_status not in (
+    'awaiting_payment', 'pending', 'confirmed', 'preparing',
+    'out_for_delivery', 'completed', 'cancelled', 'returned', 'refunded'
+  ) then
+    raise exception 'Invalid order status';
+  end if;
+
+  select o.status, o.payment_status
+    into v_current_status, v_payment_status
+  from public.orders o
+  where o.id = p_order_id
+  for update;
+
+  if not found then
+    raise exception 'Order not found';
+  end if;
+
+  if v_current_status in ('cancelled', 'returned', 'refunded')
+     and p_new_status not in (v_current_status) then
+    raise exception 'A cancelled, returned, or refunded order cannot be reopened';
+  end if;
+
+  if v_current_status = 'completed'
+     and p_new_status not in ('completed', 'returned', 'refunded') then
+    raise exception 'A completed order can only remain completed or be returned/refunded';
+  end if;
+
+  if p_new_status = 'completed' and v_payment_status is distinct from 'paid' then
+    raise exception 'Payment must be verified before completing this order';
+  end if;
+
+  update public.orders
+  set status = p_new_status
+  where id = p_order_id;
+end;
+$function$;
