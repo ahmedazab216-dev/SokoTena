@@ -23,6 +23,26 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   @override void dispose() { tabs.dispose(); super.dispose(); }
 
+  Future<List<Map<String, dynamic>>> _fetchAllRows(
+    String table,
+    String columns, {
+    String orderBy = 'created_at',
+  }) async {
+    const pageSize = 500;
+    final rows = <Map<String, dynamic>>[];
+    var offset = 0;
+    while (true) {
+      final page = await db.from(table).select(columns)
+          .order(orderBy, ascending: orderBy == 'created_at')
+          .range(offset, offset + pageSize - 1);
+      final batch = List<Map<String, dynamic>>.from(page);
+      rows.addAll(batch);
+      if (batch.length < pageSize) break;
+      offset += pageSize;
+    }
+    return rows;
+  }
+
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
     try {
@@ -33,23 +53,50 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       if (!['owner', 'admin'].contains(role)) {
         throw Exception('Owner or administrator access is required.');
       }
-      final result = await Future.wait([
-        db.from('products').select('id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,created_at,country_code').order('created_at', ascending: false).limit(500),
-        db.from('seller_business_profiles').select('id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at').order('created_at', ascending: false).limit(300),
+
+      final results = await Future.wait([
+        _fetchAllRows(
+          'products',
+          'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
+        ),
+        _fetchAllRows(
+          'seller_business_profiles',
+          'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+        ),
+        _fetchAllRows(
+          'seller_shop_departments',
+          'id,seller_id,name,is_active,sort_order',
+          orderBy: 'sort_order',
+        ),
+        _fetchAllRows(
+          'seller_shop_shelves',
+          'id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order',
+          orderBy: 'sort_order',
+        ),
       ]);
-      final shopRows = List<Map<String, dynamic>>.from(result[1] as List);
-      final enriched = <Map<String, dynamic>>[];
-      for (final shop in shopRows) {
-        final sellerId = shop['id'].toString();
-        final nested = await Future.wait([
-          db.from('seller_shop_departments').select('id,name,is_active').eq('seller_id', sellerId).order('sort_order'),
-          db.from('seller_shop_shelves').select('id,title,caption,image_url,price_notes,is_active,department_id').eq('seller_id', sellerId).order('sort_order'),
-        ]);
-        enriched.add({...shop, 'departments': nested[0], 'shelves': nested[1]});
+
+      final productRows = results[0];
+      final shopRows = results[1];
+      final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
+      final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
+      for (final row in results[2]) {
+        departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
+      for (final row in results[3]) {
+        shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
+      }
+      final enriched = shopRows.map((shop) {
+        final sellerId = shop['id'].toString();
+        return <String, dynamic>{
+          ...shop,
+          'departments': departmentsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
+          'shelves': shelvesBySeller[sellerId] ?? const <Map<String, dynamic>>[],
+        };
+      }).toList();
+
       if (!mounted) return;
       setState(() {
-        products = List<Map<String, dynamic>>.from(result[0] as List);
+        products = productRows;
         shops = enriched;
         loading = false;
       });
@@ -73,19 +120,31 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   Future<void> _deleteProduct(Map<String, dynamic> product) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('Delete marketplace listing?'),
-      content: Text('This permanently deletes “${product['name']}”. This action cannot be undone.'),
+      title: const Text('Remove marketplace listing?'),
+      content: Text(
+        '“${product['name']}” will be removed from public listings. Its order, offer, chat, and points history will be preserved.',
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep listing')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Remove from marketplace'),
+        ),
       ],
     ));
     if (yes != true) return;
     try {
-      await db.from('products').delete().eq('id', product['id']);
-      _message('Listing deleted.');
+      await db.from('products').update({
+        'is_active': false,
+        'moderation_status': 'removed',
+        'moderation_reason': 'Removed by owner',
+        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', product['id']);
+      _message('Listing removed from public marketplace; transaction history preserved.');
       await _load();
-    } catch (e) { _message('Could not delete listing: $e'); }
+    } catch (e) {
+      _message('Could not remove listing: $e');
+    }
   }
 
   Future<void> _toggleShop(Map<String, dynamic> shop) async {
@@ -133,7 +192,8 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       itemBuilder: (context, index) {
         final p = products[index];
         final active = p['is_active'] == true;
-        final image = (p['image_url'] ?? '').toString();
+        final imageList = p['image_urls'];
+        final image = (p['image_url'] ?? (imageList is List && imageList.isNotEmpty ? imageList.first : '')).toString();
         return Card(child: Padding(padding: const EdgeInsets.all(10), child: Row(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             ClipRRect(borderRadius: BorderRadius.circular(9), child: SizedBox(
@@ -152,7 +212,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
               Text('Status: ${active ? 'Published' : 'Hidden'} • ${p['moderation_status'] ?? 'not reviewed'}', style: const TextStyle(fontSize: 10)),
               Row(children: [
                 TextButton.icon(onPressed: () => _toggleProduct(p), icon: Icon(active ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17), label: Text(active ? 'Hide' : 'Publish')),
-                TextButton.icon(onPressed: () => _deleteProduct(p), icon: const Icon(Icons.delete_outline, size: 17, color: Colors.red), label: const Text('Delete', style: TextStyle(color: Colors.red))),
+                TextButton.icon(onPressed: () => _deleteProduct(p), icon: const Icon(Icons.remove_circle_outline, size: 17, color: Colors.red), label: const Text('Remove', style: TextStyle(color: Colors.red))),
               ]),
             ])),
           ],
