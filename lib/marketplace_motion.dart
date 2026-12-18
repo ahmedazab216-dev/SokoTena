@@ -126,10 +126,9 @@ class MarketplaceMediaShowcase extends StatefulWidget {
   @override State<MarketplaceMediaShowcase> createState()=>_MarketplaceMediaShowcaseState();
 }
 class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> with SingleTickerProviderStateMixin {
-  int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video; late final AnimationController singlePhotoMotion;
+  int itemIndex=0,photoIndex=0; Timer? itemTimer,photoTimer; VideoPlayerController? video;
   @override void initState(){
     super.initState();
-    singlePhotoMotion=AnimationController(vsync:this,duration:const Duration(milliseconds:2200))..repeat(reverse:true);
     itemTimer=Timer.periodic(const Duration(milliseconds:3000),(_){if(!mounted||widget.items.length<2)return;setState((){itemIndex=(itemIndex+1)%widget.items.length;photoIndex=0;});prepareVideo();});
     photoTimer=Timer.periodic(const Duration(milliseconds:1150),(_){if(!mounted)return;if(photos.length>1&&(video==null||!video!.value.isInitialized))setState(()=>photoIndex=(photoIndex+1)%photos.length);});
     prepareVideo();
@@ -144,7 +143,7 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
     catch(_){if(identical(video,c))video=null;await c.dispose();if(mounted)setState((){});}
   }
   @override void didUpdateWidget(covariant MarketplaceMediaShowcase oldWidget){super.didUpdateWidget(oldWidget);if(widget.items.length!=oldWidget.items.length){itemIndex=0;photoIndex=0;prepareVideo();}}
-  @override void dispose(){itemTimer?.cancel();photoTimer?.cancel();video?.dispose();singlePhotoMotion.dispose();super.dispose();}
+  @override void dispose(){itemTimer?.cancel();photoTimer?.cancel();video?.dispose();super.dispose();}
   Widget media(){
     if(video!=null&&video!.value.isInitialized&&video!.value.isPlaying)return FittedBox(fit:BoxFit.cover,child:SizedBox(width:video!.value.size.width,height:video!.value.size.height,child:VideoPlayer(video!)));
     if(photos.isEmpty)return const Center(child:Icon(Icons.storefront_rounded,color:Colors.white70,size:66));
@@ -152,15 +151,6 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
     final image = File(path).existsSync()
       ? Image.file(File(path),fit:BoxFit.cover,width:double.infinity)
       : Image.network(path,fit:BoxFit.cover,width:double.infinity,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.image_not_supported_outlined,color:Colors.white70,size:52)));
-    if (photos.length == 1) {
-      return AnimatedBuilder(animation: singlePhotoMotion, builder: (_, child) {
-        final t = singlePhotoMotion.value;
-        return ClipRect(child: Transform.translate(
-          offset: Offset(math.sin(t*math.pi*2)*5, math.cos(t*math.pi*2)*3),
-          child: Transform.scale(scale: 1.02 + .055*t, child: child),
-        ));
-      }, child: image);
-    }
     return image;
   }
   @override Widget build(BuildContext context){
@@ -170,7 +160,23 @@ class _MarketplaceMediaShowcaseState extends State<MarketplaceMediaShowcase> wit
       Row(children:[const Icon(Icons.play_circle_fill_rounded,color:_marketGreen,size:21),const SizedBox(width:7),const Text('Live product showcase',style:TextStyle(color:_ink,fontSize:15,fontWeight:FontWeight.w900)),const Spacer(),const Text('Auto preview',style:TextStyle(color:Colors.black54,fontSize:10))]),
       const SizedBox(height:9),
       GestureDetector(onTap:widget.onTap,child:ClipRRect(borderRadius:BorderRadius.circular(20),child:SizedBox(height:206,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:280),child:KeyedSubtree(key:ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),child:media())),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 760),
+          switchInCurve: Curves.easeInOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(begin: const Offset(.06, 0), end: Offset.zero)
+                .animate(CurvedAnimation(parent: animation, curve: Curves.easeInOutCubic)),
+              child: child,
+            ),
+          ),
+          child: KeyedSubtree(
+            key: ValueKey(item.name+photoIndex.toString()+(video?.value.isInitialized.toString()??'false')),
+            child: media(),
+          ),
+        ),
         DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.black.withOpacity(.03),Colors.transparent,Colors.black.withOpacity(.72)]))),
         Positioned(left:14,right:14,bottom:13,child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(item.name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
@@ -294,11 +300,11 @@ class _AnimatedWelcomeMarketplaceHeroState extends State<AnimatedWelcomeMarketpl
               builder: (context, child) {
                 final t = _controller.value * math.pi * 2;
                 return Transform.translate(
-                  offset: Offset(math.sin(t) * 5, math.cos(t) * 3),
-                  child: Transform.scale(scale: 1.02 + .035 * _controller.value, child: child),
+                  offset: Offset.zero,
+                  child: Transform.scale(scale: 1.035, child: child),
                 );
               },
-              child: AnimatedSwitcher(duration:const Duration(milliseconds:160),child:Image.network(
+              child: AnimatedSwitcher(duration:const Duration(milliseconds:720),child:Image.network(
                 slide['image']!,key:ValueKey(slide['image']),fit:BoxFit.cover,
                 errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF66752B),child:Center(child:Icon(Icons.storefront_rounded,size:64,color:Colors.white))),
               )),
@@ -372,7 +378,7 @@ class _CategoryProductCarouselState extends State<CategoryProductCarousel> {
     return Padding(padding:const EdgeInsets.fromLTRB(16,0,16,14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       const Padding(padding:EdgeInsets.only(bottom:9),child:Text('Explore products across every category',style:TextStyle(fontSize:15,fontWeight:FontWeight.w900,color:Color(0xFF26320A)))),
       ClipRRect(borderRadius:BorderRadius.circular(18),child:SizedBox(height:148,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-        AnimatedSwitcher(duration:const Duration(milliseconds:280),child:Image.network(item['image']!,key:ValueKey(item['image']),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF808000),child:Icon(Icons.shopping_bag,color:Colors.white,size:48)))),
+        AnimatedSwitcher(duration:const Duration(milliseconds:720),transitionBuilder:(child,animation)=>FadeTransition(opacity:animation,child:SlideTransition(position:Tween<Offset>(begin:const Offset(.06,0),end:Offset.zero).animate(CurvedAnimation(parent:animation,curve:Curves.easeInOutCubic)),child:child)),child:Image.network(item['image']!,key:ValueKey(item['image']),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF808000),child:Icon(Icons.shopping_bag,color:Colors.white,size:48)))),
         const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.center,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xCC000000)]))),
         Positioned(left:14,bottom:13,child:Text(item['title']!,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900))),
         Positioned(right:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xFFFFFF00),borderRadius:BorderRadius.circular(15)),child:Text('${_index+1} / ${_items.length}',style:const TextStyle(color:Color(0xFF26320A),fontSize:10,fontWeight:FontWeight.w900)))),
