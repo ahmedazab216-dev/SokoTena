@@ -12,6 +12,75 @@ begin
 end;
 $preflight$;
 
+-- Repair the missing payment timestamp and retain who reviewed each manual payment.
+alter table public.orders
+  add column if not exists paid_at timestamptz,
+  add column if not exists payment_reviewed_by uuid references auth.users(id) on delete set null,
+  add column if not exists payment_reviewed_at timestamptz;
+
+comment on column public.orders.paid_at is 'Timestamp when an authorized reviewer confirmed payment.';
+comment on column public.orders.payment_reviewed_by is 'Authenticated owner/admin who made the latest manual payment decision.';
+comment on column public.orders.payment_reviewed_at is 'Timestamp of the latest manual payment review decision.';
+
+create or replace function public.admin_review_order_payment(
+  p_order_id uuid,
+  p_mark_paid boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_actor uuid := auth.uid();
+  v_role text;
+  v_payment_method text;
+  v_payment_status text;
+begin
+  if v_actor is null then
+    raise exception 'Authentication is required';
+  end if;
+
+  if p_mark_paid is null then
+    raise exception 'A payment decision is required';
+  end if;
+
+  select p.role
+    into v_role
+  from public.profiles p
+  where p.id = v_actor;
+
+  if v_role is null or v_role not in ('owner', 'admin') then
+    raise exception 'Owner or administrator access is required';
+  end if;
+
+  select o.payment_method, o.payment_status
+    into v_payment_method, v_payment_status
+  from public.orders o
+  where o.id = p_order_id
+  for update;
+
+  if not found then
+    raise exception 'Order not found';
+  end if;
+
+  if v_payment_method = 'cash_on_delivery' then
+    raise exception 'Legacy cash-on-delivery orders cannot use manual electronic payment review';
+  end if;
+
+  if v_payment_status is distinct from 'pending_review' then
+    raise exception 'This payment is not awaiting manual review';
+  end if;
+
+  update public.orders
+  set payment_status = case when p_mark_paid then 'paid' else 'failed' end,
+      paid_at = case when p_mark_paid then now() else null end,
+      payment_reviewed_by = v_actor,
+      payment_reviewed_at = now()
+  where id = p_order_id;
+end;
+$function$;
+
 -- Checkout must independently enforce listing visibility rules.
 -- Do not rely only on the public SELECT policy: SECURITY DEFINER bypasses RLS.
 create or replace function public.place_marketplace_order(
