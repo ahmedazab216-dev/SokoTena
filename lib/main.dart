@@ -6155,6 +6155,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       (selectedSubcategorySlug ?? '').toLowerCase().contains('plot')
     );
 
+    String listingBrandAttributeKey() => isVehicleListing()
+        ? MarketplaceCategoryTaxonomy.vehicleMakeAttributeKey
+        : MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category);
+
     await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) { if (!didPop) handleCancel(ctx); },
@@ -6248,7 +6252,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
-            keyName: MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category),
+            keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
             options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
             setDialog: setDialog,
@@ -6258,8 +6262,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
             options: MarketplaceCategoryTaxonomy.suggestionsFor(
-              category,
-              (attributes[MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)] ?? '').toString(),
+              isVehicleListing() ? 'Vehicles' : category,
+              (attributes[listingBrandAttributeKey()] ?? '').toString(),
             ),
             setDialog: setDialog,
           ),
