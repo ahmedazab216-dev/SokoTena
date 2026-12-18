@@ -36,6 +36,7 @@ import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'seller_store_page.dart';
 import 'seller_shop_management_page.dart';
+import 'owner_marketplace_control_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
 import 'order_protection_actions.dart';
@@ -2534,6 +2535,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const SizedBox(height:10),
       ],
       if(role=='owner'||role=='admin') ...[
+        FilledButton.icon(
+          onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const OwnerMarketplaceControlPage())),
+          icon:const Icon(Icons.store_mall_directory_outlined),
+          label:const Text('Owner: all listings & seller shops'),
+        ),
+        const SizedBox(height:10),
         FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const VerifiedSellersAdminPage())),icon:const Icon(Icons.verified_user_outlined),label:const Text('Verify sellers after identity review')),
         const SizedBox(height:10),
         FilledButton.icon(onPressed:_showAdminFeedbackPanel,icon:const Icon(Icons.feedback_outlined),label:Text(tr('Customer complaints & suggestions'))),
