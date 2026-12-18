@@ -205,3 +205,62 @@ revoke execute on function public.get_trending_products(text, integer) from publ
 revoke execute on function public.get_trending_products(text, integer) from anon;
 revoke execute on function public.get_trending_products(text, integer) from authenticated;
 grant execute on function public.get_trending_products(text, integer) to anon, authenticated;
+
+
+-- Move the push webhook credential out of pg_trigger metadata.
+-- Configure a matching PUSH_WEBHOOK_SECRET in Supabase Vault and Edge Function
+-- secrets before applying this migration. The function endpoint has verify_jwt=false
+-- and authenticates this private webhook with the Vault-backed header.
+do $preflight$
+begin
+  if not exists (
+    select 1
+    from vault.decrypted_secrets
+    where name = 'PUSH_WEBHOOK_SECRET'
+      and nullif(trim(decrypted_secret), '') is not null
+  ) then
+    raise exception 'Configure a Vault secret named PUSH_WEBHOOK_SECRET before applying this migration';
+  end if;
+end;
+$preflight$;
+
+create or replace function private.enqueue_sokolink_push_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_webhook_secret text;
+begin
+  select decrypted_secret
+    into v_webhook_secret
+  from vault.decrypted_secrets
+  where name = 'PUSH_WEBHOOK_SECRET'
+  limit 1;
+
+  if nullif(trim(v_webhook_secret), '') is null then
+    raise exception 'SokoLink push webhook secret is not configured in Vault';
+  end if;
+
+  perform net.http_post(
+    url := 'https://iwduulyrenqssxxiseix.supabase.co/functions/v1/send-push-notification',
+    body := to_jsonb(new),
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-sokolink-webhook-secret', v_webhook_secret
+    ),
+    timeout_milliseconds := 5000
+  );
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.enqueue_sokolink_push_notification() from public, anon, authenticated;
+
+drop trigger if exists "sokolink-push-on-notification-insert" on public.user_notifications;
+create trigger "sokolink-push-on-notification-insert"
+after insert on public.user_notifications
+for each row
+execute function private.enqueue_sokolink_push_notification();
