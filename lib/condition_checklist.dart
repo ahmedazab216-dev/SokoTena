@@ -51,7 +51,7 @@ class ConditionChecklist {
   /// Convert historic listing/draft labels into the current canonical values.
   /// Unknown legacy values remain readable by mapping to the neutral used grade.
   static String canonicalCondition(String raw) {
-    final value = raw.trim().toLowerCase().replaceAll('_', ' ').replaceAll(RegExp(r'\\s+'), ' ');
+    final value = raw.trim().toLowerCase().replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ');
     if (value == 'new' || value == 'brand new') return 'New';
     if (value.contains('like new')) return 'Used - Like new';
     if (value.contains('excellent')) return 'Used - Excellent condition';
