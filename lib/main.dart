@@ -453,6 +453,23 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
             math.exp(-4 * (t - .12)).toDouble();
       }
+      // Glass impact: a short, bright, inharmonic burst followed by tiny falling shards.
+      if (t >= .18) {
+        final glassTime = t - .18;
+        const glassTones = <List<double>>[
+          [2450, .34, 18], [3180, .27, 13], [3860, .20, 10],
+          [4520, .13, 8], [5280, .09, 7], [6100, .05, 6],
+        ];
+        for (final tone in glassTones) {
+          sample += tone[1] * math.sin(2 * math.pi * tone[0] * glassTime) *
+              math.exp(-tone[2] * glassTime);
+        }
+        final shardEnvelope = math.exp(-7 * glassTime).toDouble();
+        sample += .10 * shardEnvelope *
+            (math.sin(2 * math.pi * 2731 * glassTime) +
+             math.sin(2 * math.pi * 3917 * glassTime) +
+             math.sin(2 * math.pi * 4873 * glassTime)) / 3;
+      }
       for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
         final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
         sample += hit[1] * click * math.sin(2 * math.pi * (3200 - hit[0] * 900) * t);
@@ -637,6 +654,11 @@ class SokoCoinIntroPainter extends CustomPainter {
       ),
       Paint()..color = Colors.white54,
     );
+    // The impact fractures the phone glass; keep the crack visible as the coin rebounds.
+    if (progress >= .58) {
+      _drawScreenCrack(canvas, phone.deflate(5), Offset(w * .56, h * .73),
+          ((progress - .58) / .18).clamp(0.0, 1.0).toDouble());
+    }
 
     // The gold coin rises out of the phone, drops, bounces twice,
     // then rolls a short distance and settles near the bottom of the screen.
@@ -688,6 +710,51 @@ class SokoCoinIntroPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * .16),
     );
     _drawCoin(canvas, Offset(x, y), radius, angle);
+  }
+
+  void _drawScreenCrack(Canvas canvas, RRect screen, Offset impact, double strength) {
+    canvas.save();
+    canvas.clipRRect(screen);
+    final alpha = (.25 + .75 * strength).clamp(0.0, 1.0).toDouble();
+    final glow = Paint()
+      ..color = const Color(0xFFDDF7FF).withOpacity(.18 * alpha)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    canvas.drawCircle(impact, 19 + 12 * strength, glow);
+    final crackPaint = Paint()
+      ..color = const Color(0xFFEAFBFF).withOpacity(.94 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round;
+    final finePaint = Paint()
+      ..color = const Color(0xFF8ED8FF).withOpacity(.78 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .75
+      ..strokeCap = StrokeCap.round;
+    const rays = <List<Offset>>[
+      [Offset(0,0), Offset(-10,-14), Offset(-23,-22), Offset(-35,-40)],
+      [Offset(0,0), Offset(12,-13), Offset(26,-18), Offset(42,-34)],
+      [Offset(0,0), Offset(15,7), Offset(29,18), Offset(43,39)],
+      [Offset(0,0), Offset(1,18), Offset(-8,31), Offset(-13,49)],
+      [Offset(0,0), Offset(-15,8), Offset(-30,16), Offset(-43,32)],
+      [Offset(0,0), Offset(-5,-19), Offset(2,-34), Offset(8,-49)],
+      [Offset(0,0), Offset(20,-2), Offset(36,-7), Offset(51,-19)],
+      [Offset(0,0), Offset(-19,-2), Offset(-34,-8), Offset(-49,-20)],
+    ];
+    for (var i = 0; i < rays.length; i++) {
+      final path = Path()..moveTo(impact.dx, impact.dy);
+      for (final point in rays[i].skip(1)) {
+        path.lineTo(impact.dx + point.dx, impact.dy + point.dy);
+      }
+      canvas.drawPath(path, i.isEven ? crackPaint : finePaint);
+    }
+    for (final point in const <Offset>[
+      Offset(-19,-22), Offset(26,-18), Offset(29,18), Offset(-30,16),
+      Offset(2,-34), Offset(-8,31), Offset(36,-7), Offset(-34,-8),
+    ]) {
+      final center = impact + point;
+      canvas.drawLine(center + const Offset(-3,-2), center + const Offset(3,2), finePaint);
+    }
+    canvas.restore();
   }
 
   void _drawCoin(Canvas canvas, Offset center, double radius, double angle, {bool zoom = false}) {
