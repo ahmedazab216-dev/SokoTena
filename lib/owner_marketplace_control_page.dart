@@ -368,7 +368,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           ],
         )));
       },
-    )),
+    ))),
     ]);
   }
 
