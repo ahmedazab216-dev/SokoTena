@@ -397,7 +397,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     if (!mounted) return;
     setState(() { showTerms = false; _introChecked = true; showHome = false; });
     _controller.forward(from: 0);
-    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 1870), _playCoinSound);
     Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
@@ -432,7 +432,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
 
   Uint8List _buildCoinWave() {
     // A tiny synthesized metallic strike and short rolling shimmer.
-    const sampleRate = 8000;
+    const sampleRate = 16000;
     const duration = 0.78;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
@@ -673,29 +673,38 @@ class SokoCoinIntroPainter extends CustomPainter {
       y = h * (.73 - .33 * eased);
       angle = math.pi * 10 * t;
       radius = 22 + 8 * t;
-    } else if (progress < .58) {
-      final t = ((progress - .34) / .24).clamp(0.0, 1.0).toDouble();
-      x = w * (.56 + .08 * t);
-      y = h * (.40 + .50 * t * t);
+    } else if (progress < .55) {
+      // The coin drops directly onto the lower half of the phone glass.
+      final t = ((progress - .34) / .21).clamp(0.0, 1.0).toDouble();
+      x = w * (.56 + .01 * t);
+      y = h * (.40 + .33 * t * t);
       angle = math.pi * (10 + 4 * t);
       radius = 30;
-    } else if (progress < .72) {
-      final t = ((progress - .58) / .14).clamp(0.0, 1.0).toDouble();
-      x = w * (.64 + .05 * t);
-      y = h * (.90 - .22 * math.sin(math.pi * t));
+    } else if (progress < .67) {
+      // A sharp rebound from the cracked screen.
+      final t = ((progress - .55) / .12).clamp(0.0, 1.0).toDouble();
+      x = w * (.57 + .04 * t);
+      y = h * (.73 - .10 * math.sin(math.pi * t));
       angle = math.pi * (14 + 2 * t);
       radius = 30;
     } else if (progress < .82) {
-      final t = ((progress - .72) / .10).clamp(0.0, 1.0).toDouble();
-      x = w * (.69 + .04 * t);
-      y = h * (.90 - .09 * math.sin(math.pi * t));
+      // It then drops to the ground and makes a smaller floor bounce.
+      final t = ((progress - .67) / .15).clamp(0.0, 1.0).toDouble();
+      x = w * (.61 + .04 * t);
+      y = h * (.63 + .27 * t * t);
       angle = math.pi * (16 + t);
       radius = 30;
+    } else if (progress < .90) {
+      final t = ((progress - .82) / .08).clamp(0.0, 1.0).toDouble();
+      x = w * (.65 + .04 * t);
+      y = h * (.90 - .08 * math.sin(math.pi * t));
+      angle = math.pi * (17 + t);
+      radius = 30;
     } else {
-      final t = ((progress - .82) / .18).clamp(0.0, 1.0).toDouble();
-      x = w * (.73 + .15 * t);
+      final t = ((progress - .90) / .10).clamp(0.0, 1.0).toDouble();
+      x = w * (.69 + .15 * t);
       y = h * .90;
-      angle = math.pi * (17 + 3 * t);
+      angle = math.pi * (18 + 2 * t);
       radius = 30;
     }
 
