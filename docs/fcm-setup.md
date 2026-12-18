@@ -33,7 +33,9 @@ key JSON for the Firebase Admin SDK.
 
 In Supabase Dashboard → Edge Functions → Secrets, add:
 - `FCM_SERVICE_ACCOUNT_JSON`: the complete service-account JSON contents.
-- `PUSH_WEBHOOK_SECRET`: a long random secret generated for this webhook.
+- `PUSH_WEBHOOK_SECRET`: a new long random secret generated for this webhook.
+
+Also store the exact same `PUSH_WEBHOOK_SECRET` value in Supabase Vault under the name `PUSH_WEBHOOK_SECRET`. Do not put the secret in GitHub source, SQL migration text, or chat. The pending security migration reads the webhook header value from Vault at runtime instead of embedding credentials in the database trigger. Configure both locations before applying that migration.
 
 Never put the service-account JSON or private key in GitHub source, the APK,
 or this chat. Confirm the service account belongs to Firebase project
@@ -50,7 +52,8 @@ supabase functions deploy send-push-notification --project-ref iwduulyrenqssxxis
 
 The function is configured for a secret-authenticated database webhook; the
 request must include header `x-sokolink-webhook-secret` with the exact
-`PUSH_WEBHOOK_SECRET` value.
+`PUSH_WEBHOOK_SECRET` value. The replacement database trigger sends only this
+Vault-backed webhook secret; it does not send a static service-role bearer token.
 
 ## 5. Create the Database Webhook
 
@@ -71,3 +74,16 @@ Test a real Android phone for foreground, background, force-closed,
 sign-out/sign-in, token refresh, and multiple devices. Android notification
 permission must be allowed. Do not treat push as production-ready until these
 tests pass.
+
+
+## 7. Credential rotation before production
+
+The currently installed database webhook trigger contains a long-lived service-role
+JWT and a static webhook secret in its trigger arguments. Treat the embedded
+service-role JWT as exposed. Before production release, rotate the project's
+legacy JWT signing secret through the Supabase dashboard, update the app's
+`SUPABASE_ANON_KEY` build secret and any other clients that use the legacy anon
+key, and verify the Edge Function's service-role environment key after rotation.
+This rotation invalidates existing JWT sessions and requires a fresh sign-in.
+Apply the pending Vault-backed trigger migration only after the new
+`PUSH_WEBHOOK_SECRET` is present in both Vault and Edge Function secrets.
