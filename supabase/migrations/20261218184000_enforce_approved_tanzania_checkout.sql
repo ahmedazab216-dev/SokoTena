@@ -266,8 +266,21 @@ for each row
 execute function private.enqueue_sokolink_push_notification();
 
 
--- COD is no longer an accepted SokoLink payment method. Do not retain the
--- legacy COD exception that allowed an unpaid order to be marked completed.
+-- Preserve the already-recorded legacy COD orders without allowing any
+-- future COD order to inherit the historical unpaid-completion exception.
+create table if not exists private.legacy_cod_order_allowlist (
+  order_id uuid primary key references public.orders(id) on delete cascade,
+  captured_at timestamptz not null default now()
+);
+alter table private.legacy_cod_order_allowlist enable row level security;
+revoke all on table private.legacy_cod_order_allowlist from public, anon, authenticated;
+
+insert into private.legacy_cod_order_allowlist(order_id)
+select id
+from public.orders
+where payment_method = 'cash_on_delivery'
+on conflict (order_id) do nothing;
+
 create or replace function public.admin_update_order_status(
   p_order_id uuid,
   p_new_status text
@@ -281,6 +294,8 @@ declare
   v_role text;
   v_current_status text;
   v_payment_status text;
+  v_payment_method text;
+  v_legacy_cod boolean := false;
 begin
   if auth.uid() is null then
     raise exception 'Authentication is required';
@@ -302,8 +317,8 @@ begin
     raise exception 'Invalid order status';
   end if;
 
-  select o.status, o.payment_status
-    into v_current_status, v_payment_status
+  select o.status, o.payment_status, o.payment_method
+    into v_current_status, v_payment_status, v_payment_method
   from public.orders o
   where o.id = p_order_id
   for update;
@@ -312,8 +327,14 @@ begin
     raise exception 'Order not found';
   end if;
 
+  select exists (
+    select 1
+    from private.legacy_cod_order_allowlist l
+    where l.order_id = p_order_id
+  ) into v_legacy_cod;
+
   if v_current_status in ('cancelled', 'returned', 'refunded')
-     and p_new_status not in (v_current_status) then
+     and p_new_status <> v_current_status then
     raise exception 'A cancelled, returned, or refunded order cannot be reopened';
   end if;
 
@@ -322,7 +343,9 @@ begin
     raise exception 'A completed order can only remain completed or be returned/refunded';
   end if;
 
-  if p_new_status = 'completed' and v_payment_status is distinct from 'paid' then
+  if p_new_status = 'completed'
+     and v_payment_status is distinct from 'paid'
+     and not (v_payment_method = 'cash_on_delivery' and v_legacy_cod) then
     raise exception 'Payment must be verified before completing this order';
   end if;
 
