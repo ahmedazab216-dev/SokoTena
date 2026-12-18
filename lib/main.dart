@@ -2918,12 +2918,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
           {'key':'district','label':'City / district'},
+          {'key':'part_type','label':'Spare part category'},
+          {'key':'part_condition','label':'Part condition'},
+          {'key':'service_type','label':'Vehicle service type'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
           {'key':'property_type','label':'Property type'},
           {'key':'listing_type','label':'Sale or rent'},
           {'key':'bedrooms','label':'Bedrooms'},
+          {'key':'rooms','label':'Total rooms'},
           {'key':'bathrooms','label':'Bathrooms'},
           {'key':'area_m2','label':'Area (m²)'},
           {'key':'furnished','label':'Furnished'},
@@ -6085,7 +6089,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
         'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour','drivetrain','registered',
-        'additional_details','steering','seats','doors','import_status','number_of_owners',
+        'additional_details','steering','seats','doors','import_status','number_of_owners','part_type','part_condition','compatible_year_range','part_number','warranty','service_type','service_area','rooms',
         'service_history','district','ward','street','land_size_m2','land_use','title_status',
         'zoning','road_access','plot_frontage_m','facilities','utilities',
       };
@@ -6163,6 +6167,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       (attributes['property_type'] ?? '').toString().toLowerCase().contains('land') ||
       (selectedSubcategorySlug ?? '').toLowerCase().contains('plot')
     );
+
+    bool isVehiclePartsListing() => isVehicleListing() &&
+        (selectedSubcategorySlug ?? '').toLowerCase().contains('part');
+    bool isVehicleServiceListing() => isVehicleListing() &&
+        (selectedSubcategorySlug ?? '').toLowerCase().contains('service');
 
     String listingBrandAttributeKey() => isVehicleListing()
         ? MarketplaceCategoryTaxonomy.vehicleMakeAttributeKey
@@ -6346,6 +6355,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setDialog: setDialog,
           ),
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
+          if (isVehiclePartsListing()) ...[
+            categoryChoiceField(keyName: 'part_type', label: 'Spare part category', options: ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries','Other parts'], setDialog: setDialog),
+            categoryChoiceField(keyName: 'part_condition', label: 'Part condition', options: ['New','Used - tested','Used - untested','Refurbished'], setDialog: setDialog),
+            categoryTextField('compatible_year_range', 'Compatible vehicle year(s)', setDialog),
+            categoryTextField('part_number', 'Part number (if available)', setDialog),
+            categoryBooleanField('warranty', 'Warranty available', setDialog),
+          ],
+          if (isVehicleServiceListing()) ...[
+            categoryChoiceField(keyName: 'service_type', label: 'Vehicle service type', options: ['Mechanical repair','Body work & paint','Diagnostics','Tyre service','Towing & recovery','Car wash & detailing','Electrical repair','Other service'], setDialog: setDialog),
+            categorySuggestionField(keyName: 'service_area', label: 'Service area / district', options: _locationSuggestions, setDialog: setDialog),
+          ],
         ],
         if (isPropertyListing()) ...[
           categoryChoiceField(
@@ -6362,6 +6382,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ),
           if (!isLandListing()) ...[
             categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+            categoryTextField('rooms', 'Total rooms', setDialog, keyboard: TextInputType.number),
             categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
             categoryChoiceField(
               keyName: 'furnished',
