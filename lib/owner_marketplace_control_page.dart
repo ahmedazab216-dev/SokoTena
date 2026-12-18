@@ -32,6 +32,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   static const int _pageSize = 100;
   final Map<String, int> _offsets = {};
   final Map<String, bool> _hasMore = {};
+  final Set<String> _loadingMore = {};
 
   Future<List<Map<String, dynamic>>> _fetchPage(
     String table,
@@ -49,7 +50,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   }
 
   Future<void> _loadMore(String table) async {
-    if (loading || _hasMore[table] != true) return;
+    if (loading || _hasMore[table] != true || !_loadingMore.add(table)) return;
     final columns = <String, String>{
       'products': 'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
       'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
@@ -100,14 +101,17 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       });
     } catch (e) {
       _message('Could not load more $table: $e');
+    } finally {
+      _loadingMore.remove(table);
+      if (mounted) setState(() {});
     }
   }
 
   Widget _loadMoreTile(String table) => Padding(
     padding: const EdgeInsets.all(16),
     child: Center(child: OutlinedButton(
-      onPressed: _hasMore[table] == true ? () => _loadMore(table) : null,
-      child: Text(_hasMore[table] == true ? 'Load more' : 'End of records'),
+      onPressed: _hasMore[table] == true && !_loadingMore.contains(table) ? () => _loadMore(table) : null,
+      child: Text(_loadingMore.contains(table) ? 'Loading…' : (_hasMore[table] == true ? 'Load more' : 'End of records')),
     )),
   );
 
@@ -133,16 +137,6 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           'seller_business_profiles',
           'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
         ),
-        _fetchPage(
-          'seller_shop_departments',
-          'id,seller_id,name,is_active,sort_order',
-          orderBy: 'sort_order',
-        ),
-        _fetchPage(
-          'seller_shop_shelves',
-          'id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order',
-          orderBy: 'sort_order',
-        ),
         _fetchPage('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
         _fetchPage('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
         _fetchPage('seller_applications', 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at'),
@@ -150,12 +144,23 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
       final productRows = results[0];
       final shopRows = results[1];
+      final shopIds = shopRows.map((shop) => shop['id'].toString()).toList();
+      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
+        db.from('seller_shop_departments')
+            .select('id,seller_id,name,is_active,sort_order')
+            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
+        db.from('seller_shop_shelves')
+            .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
+      ]);
       final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
       final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-      for (final row in results[2]) {
+      for (final raw in related[0]) {
+        final row = Map<String, dynamic>.from(raw);
         departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
-      for (final row in results[3]) {
+      for (final raw in related[1]) {
+        final row = Map<String, dynamic>.from(raw);
         shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
       final enriched = shopRows.map((shop) {
@@ -171,9 +176,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       setState(() {
         products = productRows;
         shops = enriched;
-        orders = List<Map<String, dynamic>>.from(results[4]);
-        reports = List<Map<String, dynamic>>.from(results[5]);
-        sellerApplications = List<Map<String, dynamic>>.from(results[6]);
+        orders = List<Map<String, dynamic>>.from(results[2]);
+        reports = List<Map<String, dynamic>>.from(results[3]);
+        sellerApplications = List<Map<String, dynamic>>.from(results[4]);
         loading = false;
       });
     } catch (e) {
@@ -376,14 +381,18 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           (query.isEmpty || searchable.contains(query));
     }).toList();
 
-    final listingsView = filtered.isEmpty
-        ? const Center(child: Text('No listings match these filters.'))
-        : RefreshIndicator(
+    final listingsView = RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
               padding: const EdgeInsets.all(12),
-              itemCount: filtered.length + (_hasMore['products'] == true ? 1 : 0),
+              itemCount: (filtered.isEmpty ? 1 : filtered.length) + (_hasMore['products'] == true ? 1 : 0),
               itemBuilder: (context, index) {
+                if (filtered.isEmpty && index == 0) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: Text('No loaded listings match these filters. Load more to search older listings.')),
+                  );
+                }
                 if (index == filtered.length) return _loadMoreTile('products');
                 final product = filtered[index];
                 final active = product['is_active'] == true;
