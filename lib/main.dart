@@ -5804,7 +5804,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           : <String, dynamic>{};
       return (translations[appLanguage] ?? translations['en'] ?? row['slug']).toString();
     }
-    final restoreDraft = draft != null && await showDialog<bool>(
+    final restoreDraft = initialCategorySlug == null && draft != null && await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Continue your saved listing?'),
