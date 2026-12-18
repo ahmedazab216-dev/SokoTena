@@ -38,6 +38,22 @@ void main() {
       expect(disclosure, contains('Screen and touch tested'));
     });
 
+    test('condition grades are consistently localized and retain canonical values', () {
+      final english = ConditionChecklist.conditionOptions('en');
+      final swahili = ConditionChecklist.conditionOptions('sw');
+      expect(english.map((row) => row['value']), contains('For parts / not working'));
+      expect(swahili.first['label'], 'Mpya');
+      expect(swahili.last['label'], 'Kwa vipuri / haifanyi kazi');
+    });
+
+    test('defect disclosure is required only for lower or non-working grades', () {
+      expect(ConditionChecklist.requiresDefectDisclosure('Used - Fair condition'), isTrue);
+      expect(ConditionChecklist.requiresDefectDisclosure('Needs repair'), isTrue);
+      expect(ConditionChecklist.requiresDefectDisclosure('For parts / not working'), isTrue);
+      expect(ConditionChecklist.requiresDefectDisclosure('Used - Good condition'), isFalse);
+      expect(ConditionChecklist.requiresDefectDisclosure('New'), isFalse);
+    });
+
     test('empty checks do not add a disclosure', () {
       expect(
         ConditionChecklist.disclosure([], languageCode: 'ar'),
