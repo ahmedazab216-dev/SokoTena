@@ -59,19 +59,24 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       'seller_applications': 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at',
     };
     final select = columns[table];
-    if (select == null) return;
+    if (select == null) {
+      _loadingMore.remove(table);
+      return;
+    }
+    final previousOffset = _offsets[table] ?? 0;
+    final previousHasMore = _hasMore[table] ?? false;
     try {
-      final next = await _fetchPage(table, select, offset: _offsets[table] ?? 0);
+      final next = await _fetchPage(table, select, offset: previousOffset);
       if (!mounted) return;
       if (table == 'seller_business_profiles' && next.isNotEmpty) {
         final sellerIds = next.map((shop) => shop['id'].toString()).toList();
         final related = await Future.wait([
           db.from('seller_shop_departments')
               .select('id,seller_id,name,is_active,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order'),
+              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
           db.from('seller_shop_shelves')
               .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order'),
+              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
         ]);
         final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
         final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
@@ -100,6 +105,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         }
       });
     } catch (e) {
+      // Do not skip a page if loading a shop's related departments/shelves fails.
+      _offsets[table] = previousOffset;
+      _hasMore[table] = previousHasMore;
       _message('Could not load more $table: $e');
     } finally {
       _loadingMore.remove(table);
