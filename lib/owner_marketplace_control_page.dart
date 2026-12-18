@@ -14,10 +14,13 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   String? error;
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> shops = [];
+  List<Map<String, dynamic>> orders = [];
+  List<Map<String, dynamic>> reports = [];
+  List<Map<String, dynamic>> sellerApplications = [];
 
   @override void initState() {
     super.initState();
-    tabs = TabController(length: 2, vsync: this);
+    tabs = TabController(length: 6, vsync: this);
     _load();
   }
 
@@ -73,6 +76,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           'id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order',
           orderBy: 'sort_order',
         ),
+        _fetchAllRows('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
+        _fetchAllRows('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
+        _fetchAllRows('seller_applications', 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at'),
       ]);
 
       final productRows = results[0];
@@ -98,11 +104,91 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       setState(() {
         products = productRows;
         shops = enriched;
+        orders = List<Map<String, dynamic>>.from(results[4]);
+        reports = List<Map<String, dynamic>>.from(results[5]);
+        sellerApplications = List<Map<String, dynamic>>.from(results[6]);
         loading = false;
       });
     } catch (e) {
       if (mounted) setState(() { error = e.toString(); loading = false; });
     }
+  }
+
+
+  Widget _metric(String title, String value, IconData icon) => Card(child: ListTile(
+    leading: Icon(icon, color: const Color(0xFF0B5D1E)), title: Text(title, style: const TextStyle(fontSize: 11)),
+    subtitle: Text(value, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900))));
+
+  Widget _buildOverview() {
+    final active = products.where((p) => p['is_active'] == true && p['moderation_status'] == 'approved').length;
+    final pending = products.where((p) => (p['moderation_status'] ?? 'pending') == 'pending').length;
+    final publicShops = shops.where((s) => s['is_public'] == true).length;
+    final payments = orders.where((o) => o['payment_status'] == 'pending_review').length;
+    final openReports = reports.where((r) => !['resolved', 'dismissed'].contains(r['status'])).length;
+    final pendingSellers = sellerApplications.where((a) => a['status'] == 'pending').length;
+    final gross = orders.fold<int>(0, (sum, o) => sum + ((o['total_tzs'] as num?)?.toInt() ?? 0));
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
+      const Text('SokoLink market pulse', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+      const Text('Operational snapshot from marketplace records visible to your account.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      const SizedBox(height: 10),
+      GridView.count(crossAxisCount: MediaQuery.of(context).size.width > 650 ? 3 : 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 2.0, children: [
+        _metric('Approved active listings', '${active}', Icons.inventory_2_outlined),
+        _metric('Public shops', '${publicShops}', Icons.storefront_outlined),
+        _metric('Pending moderation', '${pending}', Icons.pending_actions_outlined),
+        _metric('Orders recorded', '${orders.length}', Icons.shopping_bag_outlined),
+        _metric('Payments awaiting review', '${payments}', Icons.payments_outlined),
+        _metric('Open safety reports', '${openReports}', Icons.report_problem_outlined),
+        _metric('Pending seller applications', '${pendingSellers}', Icons.how_to_reg_outlined),
+        _metric('Gross recorded order value', 'TZS ${gross}', Icons.trending_up_outlined),
+      ]),
+      const SizedBox(height: 12),
+      const Text('Needs attention', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+      _attention('Listing moderation', '${pending} listings waiting', Icons.fact_check_outlined, 1),
+      _attention('Payment review', '${payments} payments waiting', Icons.receipt_long_outlined, 3),
+      _attention('Marketplace safety', '${openReports} reports open', Icons.shield_outlined, 4),
+      _attention('Seller onboarding', '${pendingSellers} applications pending', Icons.store_mall_directory_outlined, 5),
+      const SizedBox(height: 8),
+      const Text('Gross order value is not confirmed collected money. Payment references are manually reviewed; this dashboard does not verify mobile-money transactions.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+    ]));
+  }
+
+  Widget _attention(String title, String subtitle, IconData icon, int tab) => Card(child: ListTile(
+    leading: Icon(icon, color: const Color(0xFF0B5D1E)), title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+    subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right), onTap: () => tabs.animateTo(tab)));
+
+  Widget _buildOrders() {
+    if (orders.isEmpty) return const Center(child: Text('No orders are visible to this account.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: orders.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 6), itemBuilder: (context, i) {
+        final o = orders[i]; final total = (o['total_tzs'] as num?)?.toInt() ?? 0;
+        return Card(child: ListTile(leading: const Icon(Icons.receipt_long_outlined),
+          title: Text((o['order_number'] ?? o['id']).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${o['customer_name'] ?? 'Customer'} • ${o['status'] ?? '—'}\\n${o['payment_method'] ?? '—'} • ${o['payment_status'] ?? '—'}\\n${o['created_at'] ?? ''}'),
+          isThreeLine: true, trailing: Text('TZS ${total}', style: const TextStyle(fontWeight: FontWeight.w900))));
+      }));
+  }
+
+  Widget _buildReports() {
+    if (reports.isEmpty) return const Center(child: Text('No marketplace reports are visible.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: reports.length,
+      separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        final r = reports[i];
+        return ListTile(leading: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
+          title: Text("${r['reason'] ?? 'Report'} • ${r['status'] ?? 'received'}", style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text("${r['target_type'] ?? ''} • ${r['details'] ?? ''}\\n${r['created_at'] ?? ''}"), isThreeLine: true);
+      }));
+  }
+
+  Widget _buildSellers() {
+    if (sellerApplications.isEmpty) return const Center(child: Text('No seller applications are visible.'));
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: sellerApplications.length,
+      separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        final a = sellerApplications[i];
+        return ListTile(leading: const Icon(Icons.storefront_outlined),
+          title: Text((a['business_name'] ?? 'Seller application').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text("${a['location'] ?? ''} • ${a['contact_phone'] ?? ''}\\nStatus: ${a['status'] ?? '—'} • ${a['created_at'] ?? ''}"), isThreeLine: true,
+          trailing: Text((a['status'] ?? '').toString().toUpperCase(), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)));
+      }));
   }
 
   String _price(Map<String, dynamic> row) {
@@ -162,9 +248,13 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     appBar: AppBar(
       title: const Text('Owner • Marketplace control'),
       actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh')],
-      bottom: TabBar(controller: tabs, tabs: const [
+      bottom: TabBar(isScrollable: true, controller: tabs, tabs: const [
+        Tab(icon: Icon(Icons.dashboard_outlined), text: 'Market overview'),
         Tab(icon: Icon(Icons.inventory_2_outlined), text: 'All listings'),
         Tab(icon: Icon(Icons.storefront_outlined), text: 'All shops'),
+        Tab(icon: Icon(Icons.receipt_long_outlined), text: 'Orders & payments'),
+        Tab(icon: Icon(Icons.flag_outlined), text: 'Reports'),
+        Tab(icon: Icon(Icons.groups_outlined), text: 'Sellers'),
       ]),
     ),
     body: loading
@@ -180,8 +270,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
             ],
           )))
         : TabBarView(controller: tabs, children: [
-            _buildProducts(),
-            _buildShops(),
+            _buildOverview(), _buildProducts(), _buildShops(), _buildOrders(), _buildReports(), _buildSellers(),
           ]),
   );
 
