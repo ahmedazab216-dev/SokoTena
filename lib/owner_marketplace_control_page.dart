@@ -17,6 +17,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> reports = [];
   List<Map<String, dynamic>> sellerApplications = [];
+  String _listingQuery = '';
+  String _listingStatus = 'all';
+  String _listingCategory = 'all';
 
   @override void initState() {
     super.initState();
@@ -275,11 +278,69 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   );
 
   Widget _buildProducts() {
-    if (products.isEmpty) return const Center(child: Text('No listings found.'));
-    return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.all(12), itemCount: products.length,
+    final categories = products.map((p) => (p['category'] ?? '').toString())
+        .where((v) => v.isNotEmpty).toSet().toList()..sort();
+    final query = _listingQuery.trim().toLowerCase();
+    final filtered = products.where((p) {
+      final status = (p['moderation_status'] ?? 'not reviewed').toString().toLowerCase();
+      final isPublished = p['is_active'] == true && status == 'approved';
+      final statusMatch = _listingStatus == 'all' ||
+          (_listingStatus == 'published' && isPublished) ||
+          (_listingStatus == 'pending' && status == 'pending') ||
+          (_listingStatus == 'rejected' && status == 'rejected') ||
+          (_listingStatus == 'hidden' && p['is_active'] != true);
+      final category = (p['category'] ?? '').toString();
+      final searchable = [p['name'], p['description'], p['location'], p['seller_id'], category]
+          .whereType<Object>().join(' ').toLowerCase();
+      return statusMatch &&
+          (_listingCategory == 'all' || category == _listingCategory) &&
+          (query.isEmpty || searchable.contains(query));
+    }).toList();
+    return Column(children: [
+      Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 4), child: Column(children: [
+        TextField(
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search), hintText: 'Search title, seller, category or location',
+            border: OutlineInputBorder(), isDense: true,
+          ),
+          onChanged: (value) => setState(() => _listingQuery = value),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: DropdownButtonFormField<String>(
+            value: _listingStatus, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Status', border: OutlineInputBorder(), isDense: true),
+            items: const [
+              DropdownMenuItem(value: 'all', child: Text('All statuses')),
+              DropdownMenuItem(value: 'published', child: Text('Published')),
+              DropdownMenuItem(value: 'pending', child: Text('Pending')),
+              DropdownMenuItem(value: 'rejected', child: Text('Rejected')),
+              DropdownMenuItem(value: 'hidden', child: Text('Hidden')),
+            ],
+            onChanged: (value) => setState(() => _listingStatus = value ?? 'all'),
+          )),
+          const SizedBox(width: 8),
+          Expanded(child: DropdownButtonFormField<String>(
+            value: _listingCategory, isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder(), isDense: true),
+            items: [
+              const DropdownMenuItem(value: 'all', child: Text('All categories')),
+              ...categories.map((v) => DropdownMenuItem(value: v, child: Text(v, overflow: TextOverflow.ellipsis))),
+            ],
+            onChanged: (value) => setState(() => _listingCategory = value ?? 'all'),
+          )),
+        ]),
+        Align(alignment: Alignment.centerLeft, child: Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: Text('${filtered.length} of ${products.length} listings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        )),
+      ])),
+      Expanded(child: filtered.isEmpty
+        ? const Center(child: Text('No listings match these filters.'))
+        : RefreshIndicator(onRefresh: _load, child: ListView.builder(
+      padding: const EdgeInsets.all(12), itemCount: filtered.length,
       itemBuilder: (context, index) {
-        final p = products[index];
+        final p = filtered[index];
         final active = p['is_active'] == true;
         final imageList = p['image_urls'];
         final image = (p['image_url'] ?? (imageList is List && imageList.isNotEmpty ? imageList.first : '')).toString();
@@ -307,7 +368,8 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
           ],
         )));
       },
-    ));
+    )),
+    ]);
   }
 
   Widget _buildShops() {
