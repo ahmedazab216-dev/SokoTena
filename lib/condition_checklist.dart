@@ -48,6 +48,20 @@ class ConditionChecklist {
     },
   };
 
+  /// Convert historic listing/draft labels into the current canonical values.
+  /// Unknown legacy values remain readable by mapping to the neutral used grade.
+  static String canonicalCondition(String raw) {
+    final value = raw.trim().toLowerCase().replaceAll('_', ' ').replaceAll(RegExp(r'\\s+'), ' ');
+    if (value == 'new' || value == 'brand new') return 'New';
+    if (value.contains('like new')) return 'Used - Like new';
+    if (value.contains('excellent')) return 'Used - Excellent condition';
+    if (value.contains('fair') || value == 'acceptable') return 'Used - Fair condition';
+    if (value.contains('repair') || value.contains('needs fixing')) return 'Needs repair';
+    if (value.contains('parts') || value.contains('not working') || value == 'broken') return 'For parts / not working';
+    if (value.contains('good') || value == 'used' || value == 'second hand' || value == 'pre-owned') return 'Used - Good condition';
+    return 'Used - Good condition';
+  }
+
   /// Canonical values are persisted; labels are localized for display.
   static List<Map<String, String>> conditionOptions(String languageCode) {
     final language = _conditionLabels.containsKey(languageCode) ? languageCode : 'en';
