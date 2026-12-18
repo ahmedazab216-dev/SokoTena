@@ -5958,6 +5958,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required List<String> options,
       required StateSetter setDialog,
     }) => Autocomplete<String>(
+      key: ValueKey('autocomplete_${keyName}_${category}_${selectedSubcategorySlug ?? ''}'),
       initialValue: TextEditingValue(text: (attributes[keyName] ?? '').toString()),
       optionsBuilder: (value) {
         final query = value.text.trim().toLowerCase();
@@ -5998,7 +5999,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final storedCurrent = (attributes[keyName] ?? '').toString();
       final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
       return DropdownButtonFormField<String>(
-        key: ValueKey('${keyName}_${category}_${options.length}'),
+        key: ValueKey('${keyName}_${category}_${selectedSubcategorySlug ?? ''}_${options.length}'),
         value: keyName == 'subcategory'
             ? (options.map(MarketplaceCategoryTaxonomy.slugFor).contains(current) ? current : null)
             : (options.contains(current) ? current : null),
