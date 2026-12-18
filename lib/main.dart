@@ -974,7 +974,7 @@ class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
             style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
+            style: TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
           const SizedBox(height: 7),
           const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
             Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
