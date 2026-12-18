@@ -1,3 +1,17 @@
+-- Fail before any schema change unless the matching webhook secret is safely stored in Vault.
+do $preflight$
+begin
+  if not exists (
+    select 1
+    from vault.decrypted_secrets
+    where name = 'PUSH_WEBHOOK_SECRET'
+      and nullif(trim(decrypted_secret), '') is not null
+  ) then
+    raise exception 'Configure a Vault secret named PUSH_WEBHOOK_SECRET before applying this migration';
+  end if;
+end;
+$preflight$;
+
 -- Checkout must independently enforce listing visibility rules.
 -- Do not rely only on the public SELECT policy: SECURITY DEFINER bypasses RLS.
 create or replace function public.place_marketplace_order(
@@ -211,18 +225,7 @@ grant execute on function public.get_trending_products(text, integer) to anon, a
 -- Configure a matching PUSH_WEBHOOK_SECRET in Supabase Vault and Edge Function
 -- secrets before applying this migration. The function endpoint has verify_jwt=false
 -- and authenticates this private webhook with the Vault-backed header.
-do $preflight$
-begin
-  if not exists (
-    select 1
-    from vault.decrypted_secrets
-    where name = 'PUSH_WEBHOOK_SECRET'
-      and nullif(trim(decrypted_secret), '') is not null
-  ) then
-    raise exception 'Configure a Vault secret named PUSH_WEBHOOK_SECRET before applying this migration';
-  end if;
-end;
-$preflight$;
+
 
 create or replace function private.enqueue_sokolink_push_notification()
 returns trigger
