@@ -226,12 +226,12 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         ? "approved"
         : decision === "reject" && confidence === "high"
         ? "rejected"
-        : "pending";
+        : "needs_review";
       const admin = createClient(supabaseUrl, serviceRoleKey!);
       const { data: updatedRow, error: updateError } = await admin.from("products").update({
         moderation_status: finalDecision,
         moderation_reason: reason,
-        moderation_reviewed_at: finalDecision === "pending" ? null : new Date().toISOString(),
+        moderation_reviewed_at: finalDecision === "needs_review" ? null : new Date().toISOString(),
         is_active: finalDecision === "approved",
       }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
       if (updateError || !updatedRow) {
@@ -244,7 +244,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       return respond({
         moderation_status: finalDecision,
         approved: finalDecision === "approved",
-        human_review_required: finalDecision === "pending",
+        human_review_required: finalDecision === "needs_review",
         reason,
       });
     }
