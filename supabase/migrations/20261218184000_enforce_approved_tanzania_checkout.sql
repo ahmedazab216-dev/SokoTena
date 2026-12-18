@@ -1,0 +1,151 @@
+-- Checkout must independently enforce listing visibility rules.
+-- Do not rely only on the public SELECT policy: SECURITY DEFINER bypasses RLS.
+create or replace function public.place_marketplace_order(
+  p_customer_name text,
+  p_customer_phone text,
+  p_delivery_address text,
+  p_items jsonb,
+  p_payment_method text default 'nmb_bank',
+  p_payment_reference text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_customer uuid := (select auth.uid());
+  v_order_id uuid;
+  v_order_number text;
+  v_subtotal bigint := 0;
+  v_item jsonb;
+  v_product record;
+  v_quantity integer;
+  v_item_count integer;
+  v_payment_reference text := nullif(trim(p_payment_reference), '');
+begin
+  if v_customer is null then
+    raise exception 'Sign in is required';
+  end if;
+
+  if coalesce(length(trim(p_customer_name)), 0) not between 1 and 120
+     or coalesce(length(trim(p_customer_phone)), 0) not between 8 and 30
+     or coalesce(length(trim(p_delivery_address)), 0) not between 1 and 500 then
+    raise exception 'Customer name, phone or delivery address is invalid';
+  end if;
+
+  if p_payment_method is null
+     or p_payment_method not in ('nmb_bank', 'vodacom_lipa', 'mixx_by_yas') then
+    raise exception 'Unsupported payment method';
+  end if;
+
+  if v_payment_reference is null or length(v_payment_reference) > 160 then
+    raise exception 'A valid payment transaction reference is required';
+  end if;
+
+  if jsonb_typeof(p_items) is distinct from 'array' then
+    raise exception 'Cart must be a JSON array';
+  end if;
+
+  v_item_count := jsonb_array_length(p_items);
+  if v_item_count < 1 or v_item_count > 20 then
+    raise exception 'Cart must contain between 1 and 20 products';
+  end if;
+
+  if exists (
+    select 1
+    from jsonb_array_elements(p_items) as cart_item(value)
+    group by cart_item.value ->> 'product_id'
+    having count(*) > 1
+  ) then
+    raise exception 'Cart contains the same listing more than once';
+  end if;
+
+  -- Validate and lock every one-off listing before accepting the order.
+  for v_item in select value from jsonb_array_elements(p_items) order by value ->> 'product_id'
+  loop
+    if jsonb_typeof(v_item) is distinct from 'object'
+       or coalesce(v_item ->> 'product_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       or coalesce(v_item ->> 'quantity', '') !~ '^[0-9]{1,3}$' then
+      raise exception 'Cart contains an invalid item';
+    end if;
+
+    v_quantity := (v_item ->> 'quantity')::integer;
+    if v_quantity <> 1 then
+      raise exception 'Each used-item listing is available as one unit only';
+    end if;
+
+    select id, seller_id, name, price_tzs
+      into v_product
+      from public.products
+      where id = (v_item ->> 'product_id')::uuid
+        and is_active = true
+        and moderation_status = 'approved'
+        and country_code = 'TZ'
+      for update;
+
+    if not found then
+      raise exception 'A product is not approved, is outside Tanzania, or is no longer available';
+    end if;
+
+    if v_product.seller_id = v_customer then
+      raise exception 'You cannot purchase your own listing';
+    end if;
+
+    if exists (
+      select 1
+      from public.order_items oi
+      join public.orders o on o.id = oi.order_id
+      where oi.product_id = v_product.id
+        and o.status not in ('cancelled', 'returned', 'refunded')
+        and o.payment_status is distinct from 'failed'
+    ) then
+      raise exception 'This listing has already been ordered and is no longer available';
+    end if;
+
+    v_subtotal := v_subtotal + v_product.price_tzs;
+  end loop;
+
+  v_order_number := 'ST-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+
+  insert into public.orders (
+    customer_id, order_number, customer_name, customer_phone,
+    delivery_address, payment_method, payment_reference, payment_status,
+    subtotal_tzs, total_tzs
+  ) values (
+    v_customer, v_order_number, trim(p_customer_name), trim(p_customer_phone),
+    trim(p_delivery_address), p_payment_method, v_payment_reference, 'pending_review',
+    v_subtotal, v_subtotal
+  ) returning id into v_order_id;
+
+  for v_item in select value from jsonb_array_elements(p_items) order by value ->> 'product_id'
+  loop
+    select id, seller_id, name, price_tzs
+      into v_product
+      from public.products
+      where id = (v_item ->> 'product_id')::uuid
+        and is_active = true
+        and moderation_status = 'approved'
+        and country_code = 'TZ'
+      for update;
+
+    if not found then
+      raise exception 'A product is not approved, is outside Tanzania, or is no longer available';
+    end if;
+
+    insert into public.order_items (
+      order_id, product_id, seller_id, product_name,
+      unit_price_tzs, quantity, line_total_tzs
+    ) values (
+      v_order_id, v_product.id, v_product.seller_id, v_product.name,
+      v_product.price_tzs, 1, v_product.price_tzs
+    );
+  end loop;
+
+  return v_order_id;
+end;
+$function$;
+
+-- Preserve the existing intended RPC audience; authorization is enforced in the body.
+revoke execute on function public.place_marketplace_order(text, text, text, jsonb, text, text) from public, anon;
+grant execute on function public.place_marketplace_order(text, text, text, jsonb, text, text) to authenticated;
