@@ -397,7 +397,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
     if (!mounted) return;
     setState(() { showTerms = false; _introChecked = true; showHome = false; });
     _controller.forward(from: 0);
-    Future.delayed(const Duration(milliseconds: 2040), _playCoinSound);
+    Future.delayed(const Duration(milliseconds: 1870), _playCoinSound);
     Future.delayed(const Duration(milliseconds: 3400), () {
       if (mounted) setState(() => showHome = true);
     });
@@ -432,7 +432,7 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
 
   Uint8List _buildCoinWave() {
     // A tiny synthesized metallic strike and short rolling shimmer.
-    const sampleRate = 8000;
+    const sampleRate = 16000;
     const duration = 0.78;
     final count = (sampleRate * duration).round();
     final pcm = Int16List(count);
@@ -452,6 +452,23 @@ class _SokoLinkSplashGateState extends State<SokoLinkSplashGate>
             math.sin(2 * math.pi * (1150 + 260 * math.sin(2 * math.pi * 4 * t)) * t) *
             math.pow(math.sin(2 * math.pi * 9 * t), 2).toDouble() *
             math.exp(-4 * (t - .12)).toDouble();
+      }
+      // Glass impact: a short, bright, inharmonic burst followed by tiny falling shards.
+      if (t >= .18) {
+        final glassTime = t - .18;
+        const glassTones = <List<double>>[
+          [2450, .34, 18], [3180, .27, 13], [3860, .20, 10],
+          [4520, .13, 8], [5280, .09, 7], [6100, .05, 6],
+        ];
+        for (final tone in glassTones) {
+          sample += tone[1] * math.sin(2 * math.pi * tone[0] * glassTime) *
+              math.exp(-tone[2] * glassTime);
+        }
+        final shardEnvelope = math.exp(-7 * glassTime).toDouble();
+        sample += .10 * shardEnvelope *
+            (math.sin(2 * math.pi * 2731 * glassTime) +
+             math.sin(2 * math.pi * 3917 * glassTime) +
+             math.sin(2 * math.pi * 4873 * glassTime)) / 3;
       }
       for (final hit in const <List<double>>[[0, .72], [.16, .20], [.32, .09]]) {
         final click = math.exp(-math.pow((t - hit[0]) / .009, 2).toDouble());
@@ -637,6 +654,11 @@ class SokoCoinIntroPainter extends CustomPainter {
       ),
       Paint()..color = Colors.white54,
     );
+    // The impact fractures the phone glass; keep the crack visible as the coin rebounds.
+    if (progress >= .55) {
+      _drawScreenCrack(canvas, phone.deflate(5), Offset(w * .56, h * .73),
+          ((progress - .55) / .18).clamp(0.0, 1.0).toDouble());
+    }
 
     // The gold coin rises out of the phone, drops, bounces twice,
     // then rolls a short distance and settles near the bottom of the screen.
@@ -651,29 +673,38 @@ class SokoCoinIntroPainter extends CustomPainter {
       y = h * (.73 - .33 * eased);
       angle = math.pi * 10 * t;
       radius = 22 + 8 * t;
-    } else if (progress < .58) {
-      final t = ((progress - .34) / .24).clamp(0.0, 1.0).toDouble();
-      x = w * (.56 + .08 * t);
-      y = h * (.40 + .50 * t * t);
+    } else if (progress < .55) {
+      // The coin drops directly onto the lower half of the phone glass.
+      final t = ((progress - .34) / .21).clamp(0.0, 1.0).toDouble();
+      x = w * (.56 + .01 * t);
+      y = h * (.40 + .33 * t * t);
       angle = math.pi * (10 + 4 * t);
       radius = 30;
-    } else if (progress < .72) {
-      final t = ((progress - .58) / .14).clamp(0.0, 1.0).toDouble();
-      x = w * (.64 + .05 * t);
-      y = h * (.90 - .22 * math.sin(math.pi * t));
+    } else if (progress < .67) {
+      // A sharp rebound from the cracked screen.
+      final t = ((progress - .55) / .12).clamp(0.0, 1.0).toDouble();
+      x = w * (.57 + .04 * t);
+      y = h * (.73 - .10 * math.sin(math.pi * t));
       angle = math.pi * (14 + 2 * t);
       radius = 30;
     } else if (progress < .82) {
-      final t = ((progress - .72) / .10).clamp(0.0, 1.0).toDouble();
-      x = w * (.69 + .04 * t);
-      y = h * (.90 - .09 * math.sin(math.pi * t));
+      // It then drops to the ground and makes a smaller floor bounce.
+      final t = ((progress - .67) / .15).clamp(0.0, 1.0).toDouble();
+      x = w * (.61 + .04 * t);
+      y = h * (.63 + .27 * t * t);
       angle = math.pi * (16 + t);
       radius = 30;
+    } else if (progress < .90) {
+      final t = ((progress - .82) / .08).clamp(0.0, 1.0).toDouble();
+      x = w * (.65 + .04 * t);
+      y = h * (.90 - .08 * math.sin(math.pi * t));
+      angle = math.pi * (17 + t);
+      radius = 30;
     } else {
-      final t = ((progress - .82) / .18).clamp(0.0, 1.0).toDouble();
-      x = w * (.73 + .15 * t);
+      final t = ((progress - .90) / .10).clamp(0.0, 1.0).toDouble();
+      x = w * (.69 + .15 * t);
       y = h * .90;
-      angle = math.pi * (17 + 3 * t);
+      angle = math.pi * (18 + 2 * t);
       radius = 30;
     }
 
@@ -688,6 +719,51 @@ class SokoCoinIntroPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, radius * .16),
     );
     _drawCoin(canvas, Offset(x, y), radius, angle);
+  }
+
+  void _drawScreenCrack(Canvas canvas, RRect screen, Offset impact, double strength) {
+    canvas.save();
+    canvas.clipRRect(screen);
+    final alpha = (.25 + .75 * strength).clamp(0.0, 1.0).toDouble();
+    final glow = Paint()
+      ..color = const Color(0xFFDDF7FF).withOpacity(.18 * alpha)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    canvas.drawCircle(impact, 19 + 12 * strength, glow);
+    final crackPaint = Paint()
+      ..color = const Color(0xFFEAFBFF).withOpacity(.94 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.25
+      ..strokeCap = StrokeCap.round;
+    final finePaint = Paint()
+      ..color = const Color(0xFF8ED8FF).withOpacity(.78 * alpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .75
+      ..strokeCap = StrokeCap.round;
+    const rays = <List<Offset>>[
+      [Offset(0,0), Offset(-10,-14), Offset(-23,-22), Offset(-35,-40)],
+      [Offset(0,0), Offset(12,-13), Offset(26,-18), Offset(42,-34)],
+      [Offset(0,0), Offset(15,7), Offset(29,18), Offset(43,39)],
+      [Offset(0,0), Offset(1,18), Offset(-8,31), Offset(-13,49)],
+      [Offset(0,0), Offset(-15,8), Offset(-30,16), Offset(-43,32)],
+      [Offset(0,0), Offset(-5,-19), Offset(2,-34), Offset(8,-49)],
+      [Offset(0,0), Offset(20,-2), Offset(36,-7), Offset(51,-19)],
+      [Offset(0,0), Offset(-19,-2), Offset(-34,-8), Offset(-49,-20)],
+    ];
+    for (var i = 0; i < rays.length; i++) {
+      final path = Path()..moveTo(impact.dx, impact.dy);
+      for (final point in rays[i].skip(1)) {
+        path.lineTo(impact.dx + point.dx, impact.dy + point.dy);
+      }
+      canvas.drawPath(path, i.isEven ? crackPaint : finePaint);
+    }
+    for (final point in const <Offset>[
+      Offset(-19,-22), Offset(26,-18), Offset(29,18), Offset(-30,16),
+      Offset(2,-34), Offset(-8,31), Offset(36,-7), Offset(-34,-8),
+    ]) {
+      final center = impact + point;
+      canvas.drawLine(center + const Offset(-3,-2), center + const Offset(3,2), finePaint);
+    }
+    canvas.restore();
   }
 
   void _drawCoin(Canvas canvas, Offset center, double radius, double angle, {bool zoom = false}) {
@@ -946,6 +1022,53 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
       ),
     );
   }
+}
+
+class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
+  const _PrimaryMarketplaceCategoryCard({
+    required this.icon, required this.title, required this.subtitle,
+    required this.color, required this.onTap, required this.onPost,
+    required this.postLabel,
+  });
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+  final VoidCallback onPost;
+  final String postLabel;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: color,
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: Colors.white, size: 29),
+          const SizedBox(height: 9),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
+          const SizedBox(height: 5),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+            onPressed: onPost,
+            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2), visualDensity: VisualDensity.compact),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+            label: Text(postLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          )),
+          const SizedBox(height: 3),
+          const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+          ]),
+        ]),
+      ),
+    ),
+  );
 }
 
 class HomePage extends StatefulWidget {
@@ -1802,13 +1925,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .eq('is_active', true)
           .eq('country_code', 'TZ')
           .eq('price_currency', 'TZS');
+      final selectedBrowseCategory = category > 0 && category < cats.length ? cats[category] : '';
+      final browseCategoryValues = selectedBrowseCategory == 'Real Estate' || selectedBrowseCategory == 'Property'
+          ? ['Property','Real Estate']
+          : selectedBrowseCategory == 'Vehicles' || selectedBrowseCategory == 'Motorcycles & Scooters'
+              ? ['Vehicles','Motorcycles & Scooters']
+              : selectedBrowseCategory.isEmpty ? <String>[] : <String>[selectedBrowseCategory];
+      if (browseCategoryValues.isNotEmpty) {
+        productQuery = productQuery.inFilter('category', browseCategoryValues);
+      }
       if (_marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory.isNotEmpty) {
         final categories = _marketplaceAttributeFilterCategory == 'Property'
             ? ['Property','Real Estate']
             : _marketplaceAttributeFilterCategory == 'Vehicles'
                 ? ['Vehicles','Motorcycles & Scooters']
                 : [_marketplaceAttributeFilterCategory];
-        productQuery = productQuery.inFilter('category', categories);
+        if (browseCategoryValues.isEmpty) {
+          productQuery = productQuery.inFilter('category', categories);
+        }
         for (final entry in _marketplaceAttributeFilters.entries) {
           productQuery = entry.key == 'condition'
               ? productQuery.ilike('condition', '%${entry.value}%')
@@ -2798,16 +2932,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'fuel','label':'Fuel type'},
           {'key':'drivetrain','label':'Drivetrain'},
           {'key':'registered','label':'Registered in Tanzania'},
+          {'key':'import_status','label':'Import / customs status'},
+          {'key':'steering','label':'Steering'},
           {'key':'colour','label':'Colour'},
           {'key':'powertrain_type','label':'Powertrain type'},
           {'key':'mileage_km','label':'Mileage (km)'},
           {'key':'engine_cc','label':'Engine capacity (cc)'},
+          {'key':'district','label':'City / district'},
+          {'key':'part_type','label':'Spare part category'},
+          {'key':'compatible_make_model','label':'Compatible make / model'},
+          {'key':'part_condition','label':'Part condition'},
+          {'key':'compatible_year_range','label':'Compatible vehicle year(s)'},
+          {'key':'tyre_size','label':'Tyre size'},
+          {'key':'tyre_brand','label':'Tyre brand'},
+          {'key':'rim_diameter','label':'Rim diameter (inches)'},
+          {'key':'tyre_condition','label':'Tyre condition'},
+          {'key':'quantity','label':'Quantity available'},
+          {'key':'part_number','label':'Part number'},
+          {'key':'warranty','label':'Warranty available'},
+          {'key':'service_type','label':'Vehicle service type'},
+          {'key':'service_area','label':'Service area / district'},
           {'key':'condition','label':'Condition'},
         ]
       : <Map<String, String>>[
           {'key':'property_type','label':'Property type'},
           {'key':'listing_type','label':'Sale or rent'},
           {'key':'bedrooms','label':'Bedrooms'},
+          {'key':'rooms','label':'Total rooms'},
           {'key':'bathrooms','label':'Bathrooms'},
           {'key':'area_m2','label':'Area (m²)'},
           {'key':'furnished','label':'Furnished'},
@@ -2821,8 +2972,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           {'key':'road_access','label':'Road access'},
           {'key':'plot_frontage_m','label':'Plot frontage (m)'},
           {'key':'utilities','label':'Utilities available'},
+          {'key':'district','label':'City / district'},
+          {'key':'ward','label':'Ward / neighbourhood'},
+          {'key':'street','label':'Street / landmark'},
           {'key':'condition','label':'Condition'},
-          {'key':'frontage_m','label':'Road frontage (m)'},
         ];
     final controllers = <String, TextEditingController>{
       for (final field in fields)
@@ -2849,7 +3002,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   child: TextField(
                     controller: controllers[field['key']],
                     textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m'}.contains(field['key'])
+                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m','rim_diameter','quantity'}.contains(field['key'])
                         ? TextInputType.number : TextInputType.text,
                     decoration: InputDecoration(
                       labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
@@ -2993,6 +3146,55 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Restore the branded welcome and rotating promotions directly at the top of Home.
     SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: MarketplacePromoBanner(language:appLanguage,onTap:(i)=>_handlePromoAction(i)))),
     SliverToBoxAdapter(child: AnimatedWelcomeMarketplaceHero(onTap:()=>_handlePromoAction(0))),
+    // Two first-class marketplace entry points requested for Tanzania vehicles and property.
+    SliverToBoxAdapter(child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
+      child: Row(children: [
+        Expanded(child: _PrimaryMarketplaceCategoryCard(
+          icon: Icons.directions_car_rounded,
+          title: appLanguage == 'ar' ? 'السيارات والمركبات' : appLanguage == 'sw' ? 'Magari na vyombo' : appLanguage == 'fr' ? 'Véhicules' : 'Vehicles',
+          subtitle: appLanguage == 'ar' ? 'سيارات • دراجات • شاحنات • قطع غيار' : 'Cars • Motorcycles • Trucks • Parts',
+          color: const Color(0xFF0B5D1E),
+          postLabel: appLanguage == 'ar' ? 'أضف إعلان سيارة' : appLanguage == 'sw' ? 'Weka tangazo la gari' : appLanguage == 'fr' ? 'Publier une annonce auto' : 'Post a vehicle ad',
+          onPost: () => _addProduct(initialCategorySlug: 'vehicles'),
+          onTap: () {
+            final clearAttributeFilters = _marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory != 'Vehicles';
+            setState(() {
+              category = cats.indexOf('Vehicles');
+              _browseSubcategory = '';
+              if (clearAttributeFilters) {
+                _marketplaceAttributeFilters.clear();
+                _marketplaceAttributeFilterCategory = '';
+              }
+            });
+            _loadOnlineProducts();
+            if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+          },
+        )),
+        const SizedBox(width: 10),
+        Expanded(child: _PrimaryMarketplaceCategoryCard(
+          icon: Icons.home_work_rounded,
+          title: appLanguage == 'ar' ? 'العقارات والأراضي' : appLanguage == 'sw' ? 'Nyumba na viwanja' : appLanguage == 'fr' ? 'Immobilier & terrains' : 'Property & Land',
+          subtitle: appLanguage == 'ar' ? 'منازل • شقق • محلات • أراضٍ' : 'Houses • Apartments • Shops • Land',
+          color: const Color(0xFF174A75),
+          postLabel: appLanguage == 'ar' ? 'أضف إعلان عقار أو أرض' : appLanguage == 'sw' ? 'Weka tangazo la nyumba/kiwanja' : appLanguage == 'fr' ? 'Publier un bien / terrain' : 'Post a property ad',
+          onPost: () => _addProduct(initialCategorySlug: 'property'),
+          onTap: () {
+            final clearAttributeFilters = _marketplaceAttributeFilters.isNotEmpty && _marketplaceAttributeFilterCategory != 'Property';
+            setState(() {
+              category = cats.indexOf('Real Estate');
+              _browseSubcategory = '';
+              if (clearAttributeFilters) {
+                _marketplaceAttributeFilters.clear();
+                _marketplaceAttributeFilterCategory = '';
+              }
+            });
+            _loadOnlineProducts();
+            if (_shopScrollController.hasClients) _shopScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+          },
+        )),
+      ]),
+    )),
     SliverToBoxAdapter(child: Padding(
       padding: const EdgeInsets.fromLTRB(12,8,12,8),
       child: Material(
@@ -3111,7 +3313,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   _marketplaceAttributeFilterCategory='';
                 }
               });
-              if (shouldReload) _loadOnlineProducts();
+              _loadOnlineProducts();
             },selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:4))))),
     if (category > 0 && _browseSubcategories.isNotEmpty)
       SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
@@ -5604,7 +5806,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     password.dispose();
   }
 
-  Future<void> _addProduct() async {
+  Future<void> _addProduct({String? initialCategorySlug}) async {
     final prefs = await SharedPreferences.getInstance();
     Map<String, dynamic>? draft;
     final draftRaw = prefs.getString('sokolink_listing_draft_v1');
@@ -5637,7 +5839,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           : <String, dynamic>{};
       return (translations[appLanguage] ?? translations['en'] ?? row['slug']).toString();
     }
-    final restoreDraft = draft != null && await showDialog<bool>(
+    final restoreDraft = initialCategorySlug == null && draft != null && await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Continue your saved listing?'),
@@ -5652,7 +5854,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final price=TextEditingController(text: restoreDraft ? (draft?['price'] ?? '').toString() : '');
     final description=TextEditingController(text: restoreDraft ? (draft?['description'] ?? '').toString() : '');
     String location=restoreDraft ? (draft?['location'] ?? defaultCity).toString() : defaultCity;
-    String category=restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
+    String category = initialCategorySlug == 'vehicles'
+        ? 'Vehicles'
+        : initialCategorySlug == 'property'
+            ? (taxonomyRows.isEmpty ? 'Real Estate' : 'Property')
+            : restoreDraft ? (draft?['category'] ?? 'Phones & Tablets').toString() : 'Phones & Tablets';
     String condition=restoreDraft ? (draft?['condition'] ?? 'Used - Good condition').toString() : 'Used - Good condition';
     final attributes = restoreDraft && draft?['attributes'] is Map
         ? Map<String, dynamic>.from(draft!['attributes'] as Map)
@@ -5662,7 +5868,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     for (final row in rootTaxonomy) {
       final label = taxonomyLabel(row);
       if (label.toLowerCase() == category.toLowerCase() ||
-          row['slug'].toString() == category) {
+          row['slug'].toString() == category ||
+          (initialCategorySlug != null && row['slug'].toString() == initialCategorySlug)) {
         selectedRoot = row;
         category = label;
         break;
@@ -5805,6 +6012,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required List<String> options,
       required StateSetter setDialog,
     }) => Autocomplete<String>(
+      key: ValueKey('autocomplete_${keyName}_${category}_${selectedSubcategorySlug ?? ''}'),
       initialValue: TextEditingValue(text: (attributes[keyName] ?? '').toString()),
       optionsBuilder: (value) {
         final query = value.text.trim().toLowerCase();
@@ -5827,7 +6035,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
         onChanged: (value) {
           attributes[keyName] = value.trim();
-          if (keyName == MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)) {
+          if (keyName == 'make' || keyName == 'brand') {
             attributes.remove('model');
           }
           scheduleDraftSave();
@@ -5841,16 +6049,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       required String label,
       required List<String> options,
       required StateSetter setDialog,
+      bool required = false,
     }) {
       final storedCurrent = (attributes[keyName] ?? '').toString();
       final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
       return DropdownButtonFormField<String>(
-        key: ValueKey('${keyName}_${category}_${options.length}'),
+        key: ValueKey('${keyName}_${category}_${selectedSubcategorySlug ?? ''}_${options.length}'),
         value: keyName == 'subcategory'
             ? (options.map(MarketplaceCategoryTaxonomy.slugFor).contains(current) ? current : null)
             : (options.contains(current) ? current : null),
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
+        validator: required ? (value) => value == null || value.isEmpty ? 'Required' : null : null,
         items: options.map((value) => DropdownMenuItem(
           value: keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(value) : value,
           child: Text(value),
@@ -5897,6 +6107,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         onChanged: (value) { attributes[keyName] = value.trim(); scheduleDraftSave(); },
       );
 
+    Widget categoryMultiChoiceField(String keyName, String label, List<String> options, StateSetter setDialog) {
+      final selected = attributes[keyName] is List
+          ? List<String>.from(attributes[keyName] as List)
+          : <String>[];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
+        const SizedBox(height: 4),
+        Wrap(spacing: 6, runSpacing: 2, children: options.map((value) => FilterChip(
+          label: Text(value),
+          selected: selected.contains(value),
+          onSelected: publishing ? null : (checked) {
+            setDialog(() {
+              if (checked) {
+                if (!selected.contains(value)) selected.add(value);
+              } else {
+                selected.remove(value);
+              }
+              attributes[keyName] = List<String>.from(selected);
+            });
+            scheduleDraftSave();
+          },
+        )).toList()),
+      ]);
+    }
+
     List<Widget> databaseAttributeFields(StateSetter setDialog) {
       if (taxonomyAttributeRows.isEmpty) return const <Widget>[];
       final selectedSlug = selectedSubcategorySlug ?? selectedCategorySlug;
@@ -5915,7 +6150,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'make','model','year','mileage_km','transmission','fuel','body_type',
         'brand','listing_type','bedrooms','bathrooms','area_m2','furnished',
         'ownership','floor','property_type','fuel_type','engine_cc','powertrain_type','colour','drivetrain','registered',
-        'additional_details',
+        'additional_details','steering','seats','doors','import_status','number_of_owners','part_type','part_condition','compatible_year_range','part_number','warranty','service_type','service_area','rooms',
+        'service_history','district','ward','street','land_size_m2','land_use','title_status',
+        'zoning','road_access','plot_frontage_m','facilities','utilities',
       };
       return definitions.where((row) => !alreadyHandled.contains(row['attribute_key']?.toString())).map((row) {
         final key = row['attribute_key'].toString();
@@ -5983,6 +6220,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         );
       }).toList();
     }
+
+    bool isVehicleListing() => selectedCategorySlug == 'vehicles' || category == 'Vehicles';
+    bool isPropertyListing() => selectedCategorySlug == 'property' || category == 'Property' || category == 'Real Estate';
+    String selectedSubcategoryKey() =>
+        (selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().toLowerCase();
+    bool isLandListing() => isPropertyListing() && (
+      selectedSubcategoryKey() == 'land' ||
+      selectedSubcategoryKey().startsWith('land-') ||
+      (attributes['property_type'] ?? '').toString().toLowerCase().contains('land') ||
+      selectedSubcategoryKey().contains('plot')
+    );
+
+    bool isVehiclePartsListing() => isVehicleListing() && selectedSubcategoryKey().contains('part');
+    bool isVehicleServiceListing() => isVehicleListing() && selectedSubcategoryKey().contains('service');
+    bool isTyresListing() => isVehicleListing() && selectedSubcategoryKey().contains('tyres');
+
+    String listingBrandAttributeKey() => isVehicleListing()
+        ? MarketplaceCategoryTaxonomy.vehicleMakeAttributeKey
+        : MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category);
 
     await showDialog(context:context,barrierDismissible:false,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>PopScope(
       canPop: false,
@@ -6052,6 +6308,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             value: selectedSubcategorySlug,
             isExpanded: true,
             decoration: InputDecoration(labelText: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage)),
+            validator: (value) => (isVehicleListing() || isPropertyListing()) && (value == null || value.isEmpty) ? 'Choose a subcategory' : null,
             items: taxonomyRows
                 .where((row) => row['parent_id']?.toString() == selectedCategoryId)
                 .map((row) => DropdownMenuItem<String>(
@@ -6060,8 +6317,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 )).toList(),
             onChanged: publishing ? null : (value) {
               setDialog(() {
+                // A different branch has a different specification set; don't
+                // carry old car/property values into the newly selected branch.
+                attributes.clear();
                 selectedSubcategorySlug = value;
-                attributes['subcategory'] = value ?? '';
+                if (value != null && value.isNotEmpty) attributes['subcategory'] = value;
               });
               scheduleDraftSave();
             },
@@ -6072,61 +6332,58 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage),
             options: MarketplaceCategoryTaxonomy.subcategories[category]!,
             setDialog: setDialog,
+            required: isVehicleListing() || isPropertyListing(),
           ),
-        if (category != 'Other' && category != 'Real Estate' && category != 'Property')
+        if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
-            keyName: MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category),
+            keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[category] ?? const <String>[],
+            options: MarketplaceCategoryTaxonomy.brands[isVehicleListing() ? 'Vehicles' : category] ?? const <String>[],
             setDialog: setDialog,
           ),
-        if (category != 'Other' && category != 'Real Estate' && category != 'Property')
+        if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
             keyName: 'model',
             label: MarketplaceCategoryTaxonomy.label('Model', appLanguage),
             options: MarketplaceCategoryTaxonomy.suggestionsFor(
-              category,
-              (attributes[MarketplaceCategoryTaxonomy.brandAttributeKeyFor(category)] ?? '').toString(),
+              isVehicleListing() ? 'Vehicles' : category,
+              (attributes[listingBrandAttributeKey()] ?? '').toString(),
             ),
             setDialog: setDialog,
           ),
-        if (category == 'Vehicles' || category == 'Motorcycles & Scooters') ...[
-          if (category == 'Vehicles')
-            categoryChoiceField(
-              keyName: 'body_type',
-              label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
-              options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
-              setDialog: setDialog,
-            ),
+        if (isVehicleListing() && !isVehiclePartsListing() && !isVehicleServiceListing() && !isTyresListing()) ...[
+          categoryChoiceField(
+            keyName: 'body_type',
+            label: MarketplaceCategoryTaxonomy.label('Body type', appLanguage),
+            options: ['Sedan','Hatchback','SUV','Crossover','Pickup','Van','Minibus','Bus','Truck','Wagon','Coupe','Convertible'],
+            setDialog: setDialog,
+          ),
           categorySuggestionField(
             keyName: 'year',
             label: MarketplaceCategoryTaxonomy.label('Year', appLanguage),
             options: List<String>.generate(47, (i) => (2026 - i).toString()),
             setDialog: setDialog,
           ),
-          if (category == 'Vehicles')
-            categoryChoiceField(
-              keyName: 'transmission',
-              label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
-              options: ['Automatic','Manual','CVT','Semi-automatic'],
-              setDialog: setDialog,
-            ),
           categoryChoiceField(
-            // Keep the attribute key aligned with marketplace_category_attributes.
+            keyName: 'transmission',
+            label: MarketplaceCategoryTaxonomy.label('Transmission', appLanguage),
+            options: ['Automatic','Manual','CVT','Semi-automatic'],
+            setDialog: setDialog,
+          ),
+          categoryChoiceField(
             keyName: MarketplaceCategoryTaxonomy.vehicleFuelAttributeKey,
             label: MarketplaceCategoryTaxonomy.label('Fuel type', appLanguage),
             options: ['Petrol','Diesel','Hybrid','Electric','CNG'],
             setDialog: setDialog,
           ),
-          if (category == 'Vehicles')
-            categoryChoiceField(
-              keyName: 'drivetrain',
-              label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
-              options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
-              setDialog: setDialog,
-            ),
+          categoryChoiceField(
+            keyName: 'drivetrain',
+            label: MarketplaceCategoryTaxonomy.label('Drivetrain', appLanguage),
+            options: ['FWD','RWD','AWD','4WD','4x4','4x2'],
+            setDialog: setDialog,
+          ),
           categoryBooleanField('registered', MarketplaceCategoryTaxonomy.label('Registered in Tanzania', appLanguage), setDialog),
           categoryTextField('mileage_km', MarketplaceCategoryTaxonomy.label('Mileage (km)', appLanguage), setDialog, keyboard: TextInputType.number),
           categoryTextField('engine_cc', MarketplaceCategoryTaxonomy.label('Engine capacity (cc)', appLanguage), setDialog, keyboard: TextInputType.number),
@@ -6136,9 +6393,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             options: ['ICE','Hybrid','Plug-in hybrid','Battery electric'],
             setDialog: setDialog,
           ),
+          categoryChoiceField(keyName: 'steering', label: 'Steering', options: ['Left hand drive','Right hand drive'], setDialog: setDialog),
+          categoryTextField('seats', 'Number of seats', setDialog, keyboard: TextInputType.number),
+          categoryTextField('doors', 'Number of doors', setDialog, keyboard: TextInputType.number),
+          categoryChoiceField(keyName: 'import_status', label: 'Import / customs status', options: ['Already in Tanzania','In transit','Import pending'], setDialog: setDialog),
+          categoryTextField('number_of_owners', 'Previous owners', setDialog, keyboard: TextInputType.number),
+          categoryBooleanField('service_history', 'Service history available', setDialog),
+          categorySuggestionField(keyName: 'district', label: 'City / district', options: _locationSuggestions, setDialog: setDialog),
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ],
-        if (category == 'Real Estate' || category == 'Property') ...[
+        if (isVehiclePartsListing()) ...[
+          categoryChoiceField(keyName: 'part_type', label: 'Spare part category', options: ['Engine & mechanical','Body parts','Tyres & wheels','Interior accessories','Audio & electronics','Lights','Batteries','Other parts'], setDialog: setDialog),
+          categoryChoiceField(keyName: 'part_condition', label: 'Part condition', options: ['New','Used - tested','Used - untested','Refurbished'], setDialog: setDialog),
+          categoryTextField('compatible_year_range', 'Compatible vehicle year(s)', setDialog),
+          categoryTextField('part_number', 'Part number (if available)', setDialog),
+          categoryBooleanField('warranty', 'Warranty available', setDialog),
+        ],
+        if (isVehicleServiceListing()) ...[
+          categoryChoiceField(keyName: 'service_type', label: 'Vehicle service type', options: ['Mechanical repair','Body work & paint','Diagnostics','Tyre service','Towing & recovery','Car wash & detailing','Electrical repair','Other service'], setDialog: setDialog),
+          categorySuggestionField(keyName: 'service_area', label: 'Service area / district', options: _locationSuggestions, setDialog: setDialog),
+        ],
+        if (isPropertyListing()) ...[
           categoryChoiceField(
             keyName: 'property_type',
             label: MarketplaceCategoryTaxonomy.label('Property type', appLanguage),
@@ -6150,25 +6425,44 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             label: MarketplaceCategoryTaxonomy.label('Sale or rent', appLanguage),
             options: ['For sale','For rent','Short stay'],
             setDialog: setDialog,
+            required: true,
           ),
-          categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
-          categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
-          categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
-          categoryChoiceField(
-            keyName: 'furnished',
-            label: MarketplaceCategoryTaxonomy.label('Furnished', appLanguage),
-            options: ['Furnished','Unfurnished','Partly furnished'],
-            setDialog: setDialog,
-          ),
+          if (!isLandListing()) ...[
+            categoryTextField('bedrooms', MarketplaceCategoryTaxonomy.label('Bedrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+            categoryTextField('rooms', 'Total rooms', setDialog, keyboard: TextInputType.number),
+            categoryTextField('bathrooms', MarketplaceCategoryTaxonomy.label('Bathrooms', appLanguage), setDialog, keyboard: TextInputType.number),
+            categoryChoiceField(
+              keyName: 'furnished',
+              label: MarketplaceCategoryTaxonomy.label('Furnished', appLanguage),
+              options: ['Furnished','Unfurnished','Partly furnished'],
+              setDialog: setDialog,
+            ),
+            categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
+          ],
+          if (!isLandListing())
+            categoryTextField('area_m2', MarketplaceCategoryTaxonomy.label('Area (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          if (isLandListing()) ...[
+            categoryTextField('land_size_m2', MarketplaceCategoryTaxonomy.label('Land size (m²)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+            categoryChoiceField(keyName: 'land_use', label: MarketplaceCategoryTaxonomy.label('Land use', appLanguage), options: ['Residential','Commercial','Agricultural','Industrial','Mixed use','Other'], setDialog: setDialog),
+            categoryChoiceField(keyName: 'title_status', label: MarketplaceCategoryTaxonomy.label('Title / document status', appLanguage), options: ['Title deed available','Offer letter','Leasehold','Customary','Application in progress','Not specified'], setDialog: setDialog),
+            categoryChoiceField(keyName: 'zoning', label: MarketplaceCategoryTaxonomy.label('Zoning / permitted use', appLanguage), options: ['Residential','Commercial','Agricultural','Industrial','Mixed use','Other'], setDialog: setDialog),
+            categoryChoiceField(keyName: 'road_access', label: MarketplaceCategoryTaxonomy.label('Road access', appLanguage), options: ['Tarmac road','Gravel road','Dirt road','No direct road access'], setDialog: setDialog),
+            categoryTextField('plot_frontage_m', MarketplaceCategoryTaxonomy.label('Plot frontage (m)', appLanguage), setDialog, keyboard: const TextInputType.numberWithOptions(decimal: true)),
+          ] else ...[
+            categoryMultiChoiceField('facilities', MarketplaceCategoryTaxonomy.label('Facilities & amenities', appLanguage), ['Electricity','Water supply','Parking','Security','CCTV','Swimming pool','Gym','Elevator / lift','Air conditioning','Backup generator','Wi-Fi','Balcony','Fitted kitchen','Hot water'], setDialog),
+          ],
+          categoryMultiChoiceField('utilities', MarketplaceCategoryTaxonomy.label('Utilities available', appLanguage), ['Electricity','Water','Sewerage','Internet','Street lighting','Drainage','Gas'], setDialog),
           categoryChoiceField(
             keyName: 'ownership',
             label: MarketplaceCategoryTaxonomy.label('Ownership', appLanguage),
             options: ['Freehold','Leasehold','Title deed available','Customary','Not specified'],
             setDialog: setDialog,
           ),
-          categoryTextField('floor', MarketplaceCategoryTaxonomy.label('Floor', appLanguage), setDialog, keyboard: TextInputType.number),
+          categorySuggestionField(keyName: 'district', label: 'City / district', options: _locationSuggestions, setDialog: setDialog),
+          categoryTextField('ward', 'Ward / neighbourhood', setDialog),
+          categoryTextField('street', 'Street / nearby landmark', setDialog),
         ],
-        if (category != 'Vehicles' && category != 'Motorcycles & Scooters' && category != 'Real Estate' && category != 'Property')
+        if (!isVehicleListing() && !isPropertyListing())
           categoryTextField('colour', MarketplaceCategoryTaxonomy.label('Colour', appLanguage), setDialog),
         ...databaseAttributeFields(setDialog),
         categoryTextField('additional_details', MarketplaceCategoryTaxonomy.label('Additional details', appLanguage), setDialog),
@@ -6206,6 +6500,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           if (proceed != true) return;
         }
         final amount=int.parse(price.text.replaceAll(',','').trim());
+        // Persist stable canonical root names; localized labels are presentation only.
+        final listingCategory = selectedCategorySlug == 'vehicles'
+            ? 'Vehicles'
+            : selectedCategorySlug == 'property'
+                ? 'Property'
+                : category;
         final user=supabaseReady?Supabase.instance.client.auth.currentUser:null;
         if(supabaseReady&&user==null){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Sign in first to publish a listing.')));return;}
         setDialog(() { publishing=true; publishStatus='Checking seller access...'; });
@@ -6234,7 +6534,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':category,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
             setDialog(()=>publishStatus='AI is checking your listing and photos...');
             final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':row['id'].toString(),'language':appLanguage});
             final moderationData=moderation.data is Map ? Map<String,dynamic>.from(moderation.data as Map) : <String,dynamic>{};
@@ -6247,7 +6547,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
             final paths=await Future.wait(photos.map(_persistPickedImage));
-            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),category,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),listingCategory,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
