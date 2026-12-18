@@ -29,25 +29,60 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   @override void dispose() { tabs.dispose(); super.dispose(); }
 
-  Future<List<Map<String, dynamic>>> _fetchAllRows(
+  static const int _pageSize = 100;
+  final Map<String, int> _offsets = {};
+  final Map<String, bool> _hasMore = {};
+
+  Future<List<Map<String, dynamic>>> _fetchPage(
     String table,
     String columns, {
     String orderBy = 'created_at',
+    int offset = 0,
   }) async {
-    const pageSize = 500;
-    final rows = <Map<String, dynamic>>[];
-    var offset = 0;
-    while (true) {
-      final page = await db.from(table).select(columns)
-          .order(orderBy, ascending: orderBy != 'created_at')
-          .range(offset, offset + pageSize - 1);
-      final batch = List<Map<String, dynamic>>.from(page);
-      rows.addAll(batch);
-      if (batch.length < pageSize) break;
-      offset += pageSize;
-    }
+    final page = await db.from(table).select(columns)
+        .order(orderBy, ascending: orderBy != 'created_at')
+        .range(offset, offset + _pageSize - 1);
+    final rows = List<Map<String, dynamic>>.from(page);
+    _offsets[table] = offset + rows.length;
+    _hasMore[table] = rows.length == _pageSize;
     return rows;
   }
+
+  Future<void> _loadMore(String table) async {
+    if (loading || _hasMore[table] != true) return;
+    final columns = <String, String>{
+      'products': 'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
+      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+      'orders': 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference',
+      'marketplace_reports': 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at',
+      'seller_applications': 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at',
+    };
+    final select = columns[table];
+    if (select == null) return;
+    try {
+      final next = await _fetchPage(table, select, offset: _offsets[table] ?? 0);
+      if (!mounted) return;
+      setState(() {
+        switch (table) {
+          case 'products': products.addAll(next); break;
+          case 'seller_business_profiles': shops.addAll(next); break;
+          case 'orders': orders.addAll(next); break;
+          case 'marketplace_reports': reports.addAll(next); break;
+          case 'seller_applications': sellerApplications.addAll(next); break;
+        }
+      });
+    } catch (e) {
+      _message('Could not load more $table: $e');
+    }
+  }
+
+  Widget _loadMoreTile(String table) => Padding(
+    padding: const EdgeInsets.all(16),
+    child: Center(child: OutlinedButton(
+      onPressed: _hasMore[table] == true ? () => _loadMore(table) : null,
+      child: Text(_hasMore[table] == true ? 'Load more' : 'End of records'),
+    )),
+  );
 
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
@@ -60,8 +95,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         throw Exception('Owner or administrator access is required.');
       }
 
+      _offsets.clear();
+      _hasMore.clear();
       final results = await Future.wait([
-        _fetchAllRows(
+        _fetchPage(
           'products',
           'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
         ),
@@ -161,8 +198,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   Widget _buildOrders() {
     if (orders.isEmpty) return const Center(child: Text('No orders are visible to this account.'));
-    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: orders.length,
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: orders.length + (_hasMore['orders'] == true ? 1 : 0),
       separatorBuilder: (_, __) => const SizedBox(height: 6), itemBuilder: (context, i) {
+        if (i == orders.length) return _loadMoreTile('orders');
         final o = orders[i]; final total = (o['total_tzs'] as num?)?.toInt() ?? 0;
         return Card(child: ListTile(leading: const Icon(Icons.receipt_long_outlined),
           title: Text((o['order_number'] ?? o['id']).toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -173,8 +211,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   Widget _buildReports() {
     if (reports.isEmpty) return const Center(child: Text('No marketplace reports are visible.'));
-    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: reports.length,
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: reports.length + (_hasMore['marketplace_reports'] == true ? 1 : 0),
       separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        if (i == reports.length) return _loadMoreTile('marketplace_reports');
         final r = reports[i];
         return ListTile(leading: const Icon(Icons.flag_outlined, color: Colors.deepOrange),
           title: Text("${r['reason'] ?? 'Report'} • ${r['status'] ?? 'received'}", style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -184,8 +223,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
   Widget _buildSellers() {
     if (sellerApplications.isEmpty) return const Center(child: Text('No seller applications are visible.'));
-    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: sellerApplications.length,
+    return RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.all(12), itemCount: sellerApplications.length + (_hasMore['seller_applications'] == true ? 1 : 0),
       separatorBuilder: (_, __) => const Divider(), itemBuilder: (context, i) {
+        if (i == sellerApplications.length) return _loadMoreTile('seller_applications');
         final a = sellerApplications[i];
         return ListTile(leading: const Icon(Icons.storefront_outlined),
           title: Text((a['business_name'] ?? 'Seller application').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -315,8 +355,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
             onRefresh: _load,
             child: ListView.builder(
               padding: const EdgeInsets.all(12),
-              itemCount: filtered.length,
+              itemCount: filtered.length + (_hasMore['products'] == true ? 1 : 0),
               itemBuilder: (context, index) {
+                if (index == filtered.length) return _loadMoreTile('products');
                 final product = filtered[index];
                 final active = product['is_active'] == true;
                 final imageList = product['image_urls'];
@@ -517,7 +558,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                 child: Padding(
                   padding: const EdgeInsets.only(top: 7),
                   child: Text(
-                    '${filtered.length} of ${products.length} listings',
+                    '${filtered.length} of ${products.length} loaded listings',
                     style: const TextStyle(
                       fontSize: 11,
                       color: Colors.black54,
@@ -536,8 +577,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   Widget _buildShops() {
     if (shops.isEmpty) return const Center(child: Text('No seller shops found.'));
     return RefreshIndicator(onRefresh: _load, child: ListView.builder(
-      padding: const EdgeInsets.all(12), itemCount: shops.length,
+      padding: const EdgeInsets.all(12), itemCount: shops.length + (_hasMore['seller_business_profiles'] == true ? 1 : 0),
       itemBuilder: (context, index) {
+        if (index == shops.length) return _loadMoreTile('seller_business_profiles');
         final shop = shops[index];
         final shelves = List<Map<String, dynamic>>.from(shop['shelves'] as List? ?? const []);
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
