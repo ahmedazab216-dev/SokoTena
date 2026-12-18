@@ -8,7 +8,7 @@ class ListingQualityAssistant {
   static const _copy = <String, Map<String, String>>{
     'en': {
       'few': 'Add 2–3 different angles if possible; listings with more useful photos are easier to assess.',
-      'unreadable': 'Photo {n} could not be inspected. Try selecting a clear JPG, PNG or WebP image.',
+      'unreadable': 'Photo {n} could not be inspected by this checker. If it displays correctly, you can still publish it.',
       'small': 'Photo {n} has low resolution. Use the original image rather than a screenshot or thumbnail.',
       'dark': 'Photo {n} looks too dark. Retake it in brighter, even light.',
       'blur': 'Photo {n} may be out of focus. Retake it with the item steady and in focus.',
@@ -16,7 +16,7 @@ class ListingQualityAssistant {
     },
     'sw': {
       'few': 'Ikiwezekana ongeza picha 2–3 kutoka pembe tofauti ili mnunuzi aweze kukagua bidhaa vizuri.',
-      'unreadable': 'Picha {n} haikuweza kukaguliwa. Chagua picha wazi ya JPG, PNG au WebP.',
+      'unreadable': 'Picha {n} haikuweza kukaguliwa na mfumo huu. Ikiwa inaonekana vizuri, bado unaweza kuitangaza.',
       'small': 'Picha {n} ina ubora mdogo. Tumia picha asili badala ya picha ndogo au picha ya skrini.',
       'dark': 'Picha {n} inaonekana giza sana. Piga tena kwenye mwanga mzuri.',
       'blur': 'Picha {n} inaweza kuwa haiko wazi. Hakikisha bidhaa imetulia na imelenga vizuri.',
@@ -24,7 +24,7 @@ class ListingQualityAssistant {
     },
     'ar': {
       'few': 'يفضل إضافة صورتين أو ثلاث من زوايا مختلفة حتى يستطيع المشتري تقييم السلعة.',
-      'unreadable': 'تعذر فحص الصورة {n}. اختر صورة واضحة بصيغة JPG أو PNG أو WebP.',
+      'unreadable': 'تعذر على أداة الفحص قراءة الصورة {n}. إذا كانت تظهر بشكل صحيح، يمكنك متابعة النشر.',
       'small': 'دقة الصورة {n} منخفضة. استخدم الصورة الأصلية بدلاً من صورة مصغرة أو لقطة شاشة.',
       'dark': 'الصورة {n} مظلمة أكثر من اللازم. أعد التصوير في إضاءة جيدة ومتوازنة.',
       'blur': 'قد تكون الصورة {n} غير واضحة. ثبّت السلعة واضبط التركيز ثم أعد التصوير.',
@@ -32,7 +32,7 @@ class ListingQualityAssistant {
     },
     'fr': {
       'few': 'Ajoutez si possible 2 à 3 angles différents pour mieux présenter l’article.',
-      'unreadable': 'La photo {n} n’a pas pu être analysée. Choisissez une image JPG, PNG ou WebP nette.',
+      'unreadable': 'La photo {n} n’a pas pu être analysée par cet outil. Si elle s’affiche correctement, vous pouvez quand même publier l’annonce.',
       'small': 'La résolution de la photo {n} est faible. Utilisez l’image originale.',
       'dark': 'La photo {n} semble trop sombre. Reprenez-la avec un éclairage uniforme.',
       'blur': 'La photo {n} semble floue. Stabilisez l’article et refaites la mise au point.',
