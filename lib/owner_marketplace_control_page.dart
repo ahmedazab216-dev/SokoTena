@@ -62,6 +62,33 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     try {
       final next = await _fetchPage(table, select, offset: _offsets[table] ?? 0);
       if (!mounted) return;
+      if (table == 'seller_business_profiles' && next.isNotEmpty) {
+        final sellerIds = next.map((shop) => shop['id'].toString()).toList();
+        final related = await Future.wait([
+          db.from('seller_shop_departments')
+              .select('id,seller_id,name,is_active,sort_order')
+              .inFilter('seller_id', sellerIds).order('sort_order'),
+          db.from('seller_shop_shelves')
+              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+              .inFilter('seller_id', sellerIds).order('sort_order'),
+        ]);
+        final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
+        final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
+        for (final row in related[0]) {
+          final item = Map<String, dynamic>.from(row);
+          departmentsBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
+        }
+        for (final row in related[1]) {
+          final item = Map<String, dynamic>.from(row);
+          shelvesBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
+        }
+        for (final shop in next) {
+          final id = shop['id'].toString();
+          shop['departments'] = departmentsBySeller[id] ?? <Map<String, dynamic>>[];
+          shop['shelves'] = shelvesBySeller[id] ?? <Map<String, dynamic>>[];
+        }
+      }
+      if (!mounted) return;
       setState(() {
         switch (table) {
           case 'products': products.addAll(next); break;
@@ -169,17 +196,17 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     final gross = orders.fold<int>(0, (sum, o) => sum + ((o['total_tzs'] as num?)?.toInt() ?? 0));
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(14), children: [
       const Text('SokoLink market pulse', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-      const Text('Operational snapshot from marketplace records visible to your account.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+      const Text('Loaded-page snapshot only. Use Load more in each list to inspect older records.', style: TextStyle(fontSize: 12, color: Colors.black54)),
       const SizedBox(height: 10),
       GridView.count(crossAxisCount: MediaQuery.of(context).size.width > 650 ? 3 : 2, shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisSpacing: 8, mainAxisSpacing: 8, childAspectRatio: 2.0, children: [
-        _metric('Approved active listings', '${active}', Icons.inventory_2_outlined),
-        _metric('Public shops', '${publicShops}', Icons.storefront_outlined),
+        _metric('Loaded approved listings', '${active}', Icons.inventory_2_outlined),
+        _metric('Loaded public shops', '${publicShops}', Icons.storefront_outlined),
         _metric('Pending moderation', '${pending}', Icons.pending_actions_outlined),
-        _metric('Orders recorded', '${orders.length}', Icons.shopping_bag_outlined),
+        _metric('Loaded orders', '${orders.length}', Icons.shopping_bag_outlined),
         _metric('Payments awaiting review', '${payments}', Icons.payments_outlined),
         _metric('Open safety reports', '${openReports}', Icons.report_problem_outlined),
         _metric('Pending seller applications', '${pendingSellers}', Icons.how_to_reg_outlined),
-        _metric('Gross recorded order value', 'TZS ${gross}', Icons.trending_up_outlined),
+        _metric('Loaded gross order value', 'TZS ${gross}', Icons.trending_up_outlined),
       ]),
       const SizedBox(height: 12),
       const Text('Needs attention', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
@@ -188,7 +215,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       _attention('Marketplace safety', '${openReports} reports open', Icons.shield_outlined, 4),
       _attention('Seller onboarding', '${pendingSellers} applications pending', Icons.store_mall_directory_outlined, 5),
       const SizedBox(height: 8),
-      const Text('Gross order value is not confirmed collected money. Payment references are manually reviewed; this dashboard does not verify mobile-money transactions.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+      const Text('Figures count only records loaded so far, not marketplace-wide totals. Gross order value is not confirmed collected money; payment references are manually reviewed and not gateway-verified.', style: TextStyle(fontSize: 11, color: Colors.black54)),
     ]));
   }
 
