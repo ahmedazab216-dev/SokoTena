@@ -1558,6 +1558,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _loadPreferences();
       await _loadShoppingState();
       await _loadProducts();
+      await _syncCloudSavedProducts();
       await _configureNotificationListener();
       final initialAuthLink = pendingInitialAuthLink;
       pendingInitialAuthLink = null;
