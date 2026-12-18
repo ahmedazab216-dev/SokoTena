@@ -48,6 +48,7 @@ import 'account_types.dart';
 import 'account_type_settings_page.dart';
 import 'terms_acceptance_page.dart';
 import 'my_listings_orders_page.dart';
+import 'owner_marketplace_control_page.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -1027,50 +1028,67 @@ class _ProductCardMediaState extends State<ProductCardMedia> {
 class _PrimaryMarketplaceCategoryCard extends StatelessWidget {
   const _PrimaryMarketplaceCategoryCard({
     required this.icon, required this.title, required this.subtitle,
-    required this.color, required this.onTap, required this.onPost,
-    required this.postLabel,
+    required this.color, required this.imageUrl, required this.onTap,
+    required this.onPost, required this.postLabel,
   });
   final IconData icon;
   final String title;
   final String subtitle;
   final Color color;
+  final String imageUrl;
   final VoidCallback onTap;
   final VoidCallback onPost;
   final String postLabel;
+
   @override
   Widget build(BuildContext context) => Material(
     color: color,
     borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: Colors.white, size: 29),
-          const SizedBox(height: 9),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10, height: 1.25)),
-          const SizedBox(height: 5),
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(
-            onPressed: onPost,
-            style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2), visualDensity: VisualDensity.compact),
-            icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
-            label: Text(postLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
-          )),
-          const SizedBox(height: 3),
-          const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+      child: Ink(
+        decoration: BoxDecoration(
+          image: DecorationImage(
+            image: NetworkImage(imageUrl),
+            fit: BoxFit.cover,
+            onError: (_, __) {},
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [color.withOpacity(.42), color.withOpacity(.94)],
+            ),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: Colors.white, size: 29),
+            const SizedBox(height: 9),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white.withOpacity(.92), fontSize: 10, height: 1.25)),
+            const SizedBox(height: 5),
+            Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+              onPressed: onPost,
+              style: TextButton.styleFrom(foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 2), visualDensity: VisualDensity.compact),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 16),
+              label: Text(postLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+            )),
+            const SizedBox(height: 3),
+            const Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 17),
+            ]),
           ]),
-        ]),
+        ),
       ),
     ),
   );
 }
-
 class HomePage extends StatefulWidget {
   final VoidCallback? onReady;
   const HomePage({super.key, this.onReady});
@@ -2529,6 +2547,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         FilledButton.icon(onPressed:_showOwnerTeamPanel,icon:const Icon(Icons.manage_accounts),label:Text(tr('Manage administrators & support team'))),
         const SizedBox(height:10),
       ],
+      if(role=='owner'||role=='admin') ...[
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const OwnerMarketplaceControlPage(),
+          )),
+          icon: const Icon(Icons.store_mall_directory_outlined),
+          label: const Text('Owner: all listings & seller shops'),
+        ),
+        const SizedBox(height:10),
+      ],
       if(role=='owner'||role=='admin'||role=='support') ...[
         FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const MarketplaceReportsPage())),icon:const Icon(Icons.flag_outlined),label:const Text('Marketplace safety reports')),
         const SizedBox(height:10),
@@ -3151,6 +3179,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
       child: Row(children: [
         Expanded(child: _PrimaryMarketplaceCategoryCard(
+          imageUrl: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?w=900&auto=format&fit=crop',
           icon: Icons.directions_car_rounded,
           title: appLanguage == 'ar' ? 'السيارات والمركبات' : appLanguage == 'sw' ? 'Magari na vyombo' : appLanguage == 'fr' ? 'Véhicules' : 'Vehicles',
           subtitle: appLanguage == 'ar' ? 'سيارات • دراجات • شاحنات • قطع غيار' : 'Cars • Motorcycles • Trucks • Parts',
@@ -3173,6 +3202,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         )),
         const SizedBox(width: 10),
         Expanded(child: _PrimaryMarketplaceCategoryCard(
+          imageUrl: 'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=900&auto=format&fit=crop',
           icon: Icons.home_work_rounded,
           title: appLanguage == 'ar' ? 'العقارات والأراضي' : appLanguage == 'sw' ? 'Nyumba na viwanja' : appLanguage == 'fr' ? 'Immobilier & terrains' : 'Property & Land',
           subtitle: appLanguage == 'ar' ? 'منازل • شقق • محلات • أراضٍ' : 'Houses • Apartments • Shops • Land',
