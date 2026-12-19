@@ -153,16 +153,20 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       final productRows = results[0];
       final shopRows = results[1];
       final shopIds = shopRows.map((shop) => shop['id'].toString()).toList();
-      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
+      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
         db.from('seller_shop_departments')
             .select('id,seller_id,name,is_active,sort_order')
             .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
         db.from('seller_shop_shelves')
             .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
             .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
+        db.from('products')
+            .select('id,seller_id,name,category,price_tzs,price_amount,price_currency,is_active,moderation_status,image_url,image_urls,created_at')
+            .inFilter('seller_id', shopIds).order('created_at', ascending: false).range(0, 1999),
       ]);
       final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
       final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
+      final productsBySeller = <String, List<Map<String, dynamic>>>{};
       for (final raw in related[0]) {
         final row = Map<String, dynamic>.from(raw);
         departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
@@ -171,12 +175,17 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         final row = Map<String, dynamic>.from(raw);
         shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
       }
+      for (final raw in related[2]) {
+        final row = Map<String, dynamic>.from(raw);
+        productsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
+      }
       final enriched = shopRows.map((shop) {
         final sellerId = shop['id'].toString();
         return <String, dynamic>{
           ...shop,
           'departments': departmentsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
           'shelves': shelvesBySeller[sellerId] ?? const <Map<String, dynamic>>[],
+          'products': productsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
         };
       }).toList();
 
@@ -702,7 +711,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         final shelves = List<Map<String, dynamic>>.from(shop['shelves'] as List? ?? const []);
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
         final avatar = (shop['avatar_url'] ?? shop['banner_url'] ?? '').toString();
-        final shopProducts = products.where((p) => p['seller_id']?.toString() == shop['id']?.toString()).toList();
+        final shopProducts = List<Map<String, dynamic>>.from(shop['products'] as List? ?? const []);
         final isArchived = shop['archived_at'] != null;
         return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
