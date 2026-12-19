@@ -698,6 +698,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
         final avatar = (shop['avatar_url'] ?? shop['banner_url'] ?? '').toString();
         final shopProducts = List<Map<String, dynamic>>.from(shop['products'] as List? ?? const []);
+        final shopProductsTruncated = shop['products_truncated'] == true;
         final isArchived = shop['archived_at'] != null;
         return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -717,6 +718,11 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
             const Divider(),
             if (isArchived) const Chip(avatar: Icon(Icons.archive_outlined, size: 16), label: Text('Archived • hidden from public discovery')),
             Text('Loaded products: ${shopProducts.length} • Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (shopProductsTruncated)
+              const Padding(
+                padding: EdgeInsets.only(top: 5),
+                child: Text('Showing the newest 2,000 products for this shop. More listings exist; use the Products tab to browse the complete paginated listing.', style: TextStyle(fontSize: 11, color: Colors.deepOrange)),
+              ),
             if (shopProducts.isEmpty)
               const Padding(padding: EdgeInsets.only(top: 6), child: Text('No products from this shop are in the currently loaded listing pages.', style: TextStyle(fontSize: 11, color: Colors.black54))),
             ...shopProducts.map((product) => ListTile(
