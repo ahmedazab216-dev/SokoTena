@@ -36,6 +36,7 @@ flutter:
   assets:
     - assets/branding/sokolink_logo.svg
     - assets/branding/sokolink_logo_watermark.svg
+    - assets/geo/tanzania_adm0.geojson
 
 flutter_launcher_icons:
   android: true
