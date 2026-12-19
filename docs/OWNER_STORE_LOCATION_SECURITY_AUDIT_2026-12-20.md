@@ -44,7 +44,7 @@ Live read-only counts:
 - seller_shop_shelves: 0
 - products: 14
 
-The 2 department rows cannot currently be verified through a public storefront because no public shop profile exists. Product-to-shop association is implicit through `seller_id`; there is no separate `shop_id` column, which is acceptable only while each seller has one shop per profile. If multi-shop-per-account is ever introduced, this data model will need an explicit shop identifier and migration.
+The 2 department rows cannot currently be verified through a public storefront because no public shop profile exists. Product-to-shop association is implicit through `seller_id`; there is no separate `shop_id` column, which is acceptable only while each seller has one shop per profile. If multi-shop-per-account is ever introduced, this data model will need an explicit shop identifier and migration.\n\n**Additional integrity gap:** the shelf table has separate foreign keys for `seller_id -> profiles.id` and `department_id -> seller_shop_departments.id`, but no composite constraint requiring both values to belong to the same seller. Seller-side RLS checks this pairing on writes; the broader owner/admin policy does not. An owner/admin API write could therefore attach a shelf to another seller's department by mistake. Add a composite unique key on `seller_shop_departments(id, seller_id)` and a matching composite foreign key from `seller_shop_shelves(department_id, seller_id)`, preserving nullable departments and existing delete behavior. Test both valid and cross-seller inserts before applying the migration. There are currently 0 shelves, so no existing rows were available to validate.
 
 ## 3. Tanzania-only location boundary
 
@@ -104,4 +104,4 @@ There is no review-text summary implementation yet. If added, it must run in a t
 - Insert verified ratings through completed test orders; verify duplicate prevention, private raw text, aggregate projection updates, and the minimum-review summary state.
 - Run Supabase security/performance advisors again after any migration and rerun all RPC negative tests.
 
-**Audit disposition:** no production schema or data changes were made. The highest-priority missing behavior is the Tanzania polygon geofence; the highest-priority owner UI gap is per-shop listing/price control with test data. Rating summaries remain unimplemented by design until there are verified reviews and a privacy-safe server-side path.
+**Audit disposition:** no production schema or data changes were made. The highest-priority missing behavior is the Tanzania polygon geofence; the highest-priority owner UI gap is per-shop listing/price control with test data. Written-review summaries are not implemented; defer them until there are verified reviews and a privacy-safe server-side path.
