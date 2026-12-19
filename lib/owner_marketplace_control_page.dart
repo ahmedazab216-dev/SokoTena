@@ -49,6 +49,39 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     return rows;
   }
 
+
+  Future<Map<String, Map<String, dynamic>>> _loadShopRelated(List<String> sellerIds) async {
+    final result = <String, Map<String, dynamic>>{};
+    for (var start = 0; start < sellerIds.length; start += 10) {
+      final batch = sellerIds.skip(start).take(10).toList();
+      final rows = await Future.wait(batch.map((sellerId) async {
+        final related = await Future.wait([
+          db.from('seller_shop_departments')
+              .select('id,seller_id,name,is_active,sort_order')
+              .eq('seller_id', sellerId).order('sort_order').range(0, 999),
+          db.from('seller_shop_shelves')
+              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+              .eq('seller_id', sellerId).order('sort_order').range(0, 999),
+          db.from('products')
+              .select('id,seller_id,name,category,price_tzs,price_amount,price_currency,is_active,moderation_status,image_url,image_urls,created_at')
+              .eq('seller_id', sellerId).order('created_at', ascending: false).range(0, 2000),
+        ]);
+        final productRows = List<Map<String, dynamic>>.from(related[2]);
+        final truncated = productRows.length > 2000;
+        return MapEntry(sellerId, <String, dynamic>{
+          'departments': List<Map<String, dynamic>>.from(related[0]),
+          'shelves': List<Map<String, dynamic>>.from(related[1]),
+          'products': productRows.take(2000).toList(),
+          'products_truncated': truncated,
+        });
+      }));
+      for (final row in rows) {
+        result[row.key] = row.value;
+      }
+    }
+    return result;
+  }
+
   Future<void> _loadMore(String table) async {
     if (loading || _hasMore[table] != true || !_loadingMore.add(table)) return;
     final columns = <String, String>{
@@ -69,29 +102,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       final next = await _fetchPage(table, select, offset: previousOffset);
       if (!mounted) return;
       if (table == 'seller_business_profiles' && next.isNotEmpty) {
-        final sellerIds = next.map((shop) => shop['id'].toString()).toList();
-        final related = await Future.wait([
-          db.from('seller_shop_departments')
-              .select('id,seller_id,name,is_active,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
-          db.from('seller_shop_shelves')
-              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
-        ]);
-        final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
-        final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-        for (final row in related[0]) {
-          final item = Map<String, dynamic>.from(row);
-          departmentsBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
-        }
-        for (final row in related[1]) {
-          final item = Map<String, dynamic>.from(row);
-          shelvesBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
-        }
+        final relatedBySeller = await _loadShopRelated(next.map((shop) => shop['id'].toString()).toList());
         for (final shop in next) {
-          final id = shop['id'].toString();
-          shop['departments'] = departmentsBySeller[id] ?? <Map<String, dynamic>>[];
-          shop['shelves'] = shelvesBySeller[id] ?? <Map<String, dynamic>>[];
+          final related = relatedBySeller[shop['id'].toString()] ?? const <String, dynamic>{};
+          shop.addAll(related);
         }
       }
       if (!mounted) return;
@@ -152,40 +166,12 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
       final productRows = results[0];
       final shopRows = results[1];
-      final shopIds = shopRows.map((shop) => shop['id'].toString()).toList();
-      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
-        db.from('seller_shop_departments')
-            .select('id,seller_id,name,is_active,sort_order')
-            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
-        db.from('seller_shop_shelves')
-            .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
-            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
-        db.from('products')
-            .select('id,seller_id,name,category,price_tzs,price_amount,price_currency,is_active,moderation_status,image_url,image_urls,created_at')
-            .inFilter('seller_id', shopIds).order('created_at', ascending: false).range(0, 1999),
-      ]);
-      final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
-      final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-      final productsBySeller = <String, List<Map<String, dynamic>>>{};
-      for (final raw in related[0]) {
-        final row = Map<String, dynamic>.from(raw);
-        departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
-      }
-      for (final raw in related[1]) {
-        final row = Map<String, dynamic>.from(raw);
-        shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
-      }
-      for (final raw in related[2]) {
-        final row = Map<String, dynamic>.from(raw);
-        productsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
-      }
+      final relatedBySeller = await _loadShopRelated(shopRows.map((shop) => shop['id'].toString()).toList());
       final enriched = shopRows.map((shop) {
         final sellerId = shop['id'].toString();
         return <String, dynamic>{
           ...shop,
-          'departments': departmentsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
-          'shelves': shelvesBySeller[sellerId] ?? const <Map<String, dynamic>>[],
-          'products': productsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
+          ...?relatedBySeller[sellerId],
         };
       }).toList();
 
