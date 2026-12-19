@@ -12,18 +12,21 @@ const respond = (body: Json, status = 200) =>
 
 // Supabase injects new Secret API keys as a JSON dictionary. The legacy
 // service-role fallback is retained only for a safe staged key migration.
-function backendSecretKey(): string | null {
+function backendSecretKey(): { key: string | null; source: "named_secret" | "legacy_fallback" | "missing" } {
   const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
   if (raw) {
     try {
       const keys = JSON.parse(raw) as Record<string, unknown>;
       const namedKey = keys["soko_link_backend_new_key"];
-      if (typeof namedKey === "string" && namedKey.length > 0) return namedKey;
+      if (typeof namedKey === "string" && namedKey.length > 0) {
+        return { key: namedKey, source: "named_secret" };
+      }
     } catch (error) {
       console.error("Supabase Secret API key dictionary could not be parsed", error);
     }
   }
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? null;
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? null;
+  return { key: legacy, source: legacy ? "legacy_fallback" : "missing" };
 }
 
 function outputText(result: Json): string {
@@ -57,7 +60,9 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const providerKey = Deno.env.get("OPENAI_API_KEY");
-  const serviceRoleKey = backendSecretKey();
+  const backendCredential = backendSecretKey();
+  console.info("SokoLink backend credential source", backendCredential.source);
+  const serviceRoleKey = backendCredential.key;
   if (!supabaseUrl || !anonKey || !providerKey) {
     return respond({ error: "AI listing and search service is not configured. Contact SokoLink support." }, 503);
   }
