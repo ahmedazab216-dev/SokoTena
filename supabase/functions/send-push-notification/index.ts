@@ -1,6 +1,6 @@
 // Deploy with Supabase Edge Functions. Configure a Database Webhook on
 // public.user_notifications INSERT to POST the row payload to this function.
-// Required secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+// Required secrets: SUPABASE_URL, SUPABASE_SECRET_KEYS (auto-injected),
 // FCM_SERVICE_ACCOUNT_JSON, and PUSH_WEBHOOK_SECRET.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@5.9.6";
@@ -8,6 +8,26 @@ import { SignJWT, importPKCS8 } from "npm:jose@5.9.6";
 const corsHeaders = { "content-type": "application/json" };
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: corsHeaders });
+
+// Supabase injects new Secret API keys in a JSON dictionary. Keep the
+// legacy service-role fallback during the staged migration; never expose
+// either credential to a client.
+function backendSecretKey(): { key: string | null; source: "named_secret" | "legacy_fallback" | "missing" } {
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, unknown>;
+      const namedKey = keys["soko_link_backend_new_key"];
+      if (typeof namedKey === "string" && namedKey.length > 0) {
+        return { key: namedKey, source: "named_secret" };
+      }
+    } catch (error) {
+      console.error("Supabase Secret API key dictionary could not be parsed", error);
+    }
+  }
+  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? null;
+  return { key: legacy, source: legacy ? "legacy_fallback" : "missing" };
+}
 
 async function accessToken(serviceAccount: Record<string, string>) {
   const key = await importPKCS8(serviceAccount.private_key, "RS256");
@@ -51,7 +71,10 @@ Deno.serve(async (request) => {
     }
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const backendCredential = backendSecretKey();
+    console.info("SokoLink backend credential source", backendCredential.source);
+    const serviceKey = backendCredential.key;
+    if (!serviceKey) return json(503, { error: "Push delivery is not configured" });
     const serviceAccount = JSON.parse(Deno.env.get("FCM_SERVICE_ACCOUNT_JSON")!);
     const projectId = serviceAccount.project_id as string;
     const admin = createClient(supabaseUrl, serviceKey, {

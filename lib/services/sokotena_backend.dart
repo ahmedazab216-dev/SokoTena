@@ -63,9 +63,31 @@ class SokoTenaBackend {
     }
     return productId;
   }
-  Future<String> placeOrder({required String customerName, required String customerPhone, required String deliveryAddress, required List<Map<String, dynamic>> items}) async {
+  Future<String> placeOrder({
+    required String customerName,
+    required String customerPhone,
+    required String deliveryAddress,
+    required List<Map<String, dynamic>> items,
+    required String paymentMethod,
+    required String paymentReference,
+  }) async {
     if (!isSignedIn) throw StateError('Sign in before placing an online order.');
-    final result = await _client.rpc('place_marketplace_order', params: {'p_customer_name': customerName.trim(), 'p_customer_phone': customerPhone.trim(), 'p_delivery_address': deliveryAddress.trim(), 'p_items': items});
+    const allowedMethods = {'nmb_bank', 'vodacom_lipa', 'mixx_by_yas'};
+    if (!allowedMethods.contains(paymentMethod)) {
+      throw ArgumentError.value(paymentMethod, 'paymentMethod', 'Unsupported payment method.');
+    }
+    final reference = paymentReference.trim();
+    if (reference.isEmpty || reference.length > 160) {
+      throw ArgumentError.value(paymentReference, 'paymentReference', 'Enter a valid payment transaction reference.');
+    }
+    final result = await _client.rpc('place_marketplace_order', params: {
+      'p_customer_name': customerName.trim(),
+      'p_customer_phone': customerPhone.trim(),
+      'p_delivery_address': deliveryAddress.trim(),
+      'p_items': items,
+      'p_payment_method': paymentMethod,
+      'p_payment_reference': reference,
+    });
     return result.toString();
   }
   Future<String> uploadOrderPhoto(File file) async {
