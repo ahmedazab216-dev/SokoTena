@@ -10,6 +10,22 @@ type Json = Record<string, unknown>;
 const respond = (body: Json, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
+// Supabase injects new Secret API keys as a JSON dictionary. The legacy
+// service-role fallback is retained only for a safe staged key migration.
+function backendSecretKey(): string | null {
+  const raw = Deno.env.get("SUPABASE_SECRET_KEYS");
+  if (raw) {
+    try {
+      const keys = JSON.parse(raw) as Record<string, unknown>;
+      const namedKey = keys["soko_link_backend_new_key"];
+      if (typeof namedKey === "string" && namedKey.length > 0) return namedKey;
+    } catch (error) {
+      console.error("Supabase Secret API key dictionary could not be parsed", error);
+    }
+  }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? null;
+}
+
 function outputText(result: Json): string {
   if (typeof result.output_text === "string") return result.output_text;
   const output = Array.isArray(result.output) ? result.output as Json[] : [];
@@ -41,7 +57,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const providerKey = Deno.env.get("OPENAI_API_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SECRET_KEY");
+  const serviceRoleKey = backendSecretKey();
   if (!supabaseUrl || !anonKey || !providerKey) {
     return respond({ error: "AI listing and search service is not configured. Contact SokoLink support." }, 503);
   }
@@ -95,7 +111,7 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
   } else if (mode === "listing_moderate") {
     const productId = typeof body.product_id === "string" ? body.product_id.trim() : "";
     if (!/^[0-9a-f-]{36}$/i.test(productId)) return respond({ error: "Invalid listing reference." }, 400);
-    if (!serviceRoleKey) return respond({ error: "Secure moderation service is not configured. Add SUPABASE_SECRET_KEY to Edge Function secrets." }, 503);
+    if (!serviceRoleKey) return respond({ error: "Secure moderation service is not configured. The backend authorization key is not available in this Edge Function runtime." }, 503);
     const admin = createClient(supabaseUrl, serviceRoleKey);
     const { data: product, error: productError } = await admin.from("products")
       .select("id,seller_id,name,category,description,price_tzs,location,condition,image_urls,image_url,video_url,moderation_status")
