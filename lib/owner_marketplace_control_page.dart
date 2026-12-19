@@ -49,11 +49,44 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     return rows;
   }
 
+
+  Future<Map<String, Map<String, dynamic>>> _loadShopRelated(List<String> sellerIds) async {
+    final result = <String, Map<String, dynamic>>{};
+    for (var start = 0; start < sellerIds.length; start += 10) {
+      final batch = sellerIds.skip(start).take(10).toList();
+      final rows = await Future.wait(batch.map((sellerId) async {
+        final related = await Future.wait([
+          db.from('seller_shop_departments')
+              .select('id,seller_id,name,is_active,sort_order')
+              .eq('seller_id', sellerId).order('sort_order').range(0, 999),
+          db.from('seller_shop_shelves')
+              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
+              .eq('seller_id', sellerId).order('sort_order').range(0, 999),
+          db.from('products')
+              .select('id,seller_id,name,category,price_tzs,price_amount,price_currency,is_active,moderation_status,image_url,image_urls,created_at')
+              .eq('seller_id', sellerId).order('created_at', ascending: false).range(0, 2000),
+        ]);
+        final productRows = List<Map<String, dynamic>>.from(related[2]);
+        final truncated = productRows.length > 2000;
+        return MapEntry(sellerId, <String, dynamic>{
+          'departments': List<Map<String, dynamic>>.from(related[0]),
+          'shelves': List<Map<String, dynamic>>.from(related[1]),
+          'products': productRows.take(2000).toList(),
+          'products_truncated': truncated,
+        });
+      }));
+      for (final row in rows) {
+        result[row.key] = row.value;
+      }
+    }
+    return result;
+  }
+
   Future<void> _loadMore(String table) async {
     if (loading || _hasMore[table] != true || !_loadingMore.add(table)) return;
     final columns = <String, String>{
       'products': 'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
-      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,archived_at,created_at',
       'orders': 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference',
       'marketplace_reports': 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at',
       'seller_applications': 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at',
@@ -69,29 +102,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       final next = await _fetchPage(table, select, offset: previousOffset);
       if (!mounted) return;
       if (table == 'seller_business_profiles' && next.isNotEmpty) {
-        final sellerIds = next.map((shop) => shop['id'].toString()).toList();
-        final related = await Future.wait([
-          db.from('seller_shop_departments')
-              .select('id,seller_id,name,is_active,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
-          db.from('seller_shop_shelves')
-              .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
-              .inFilter('seller_id', sellerIds).order('sort_order').range(0, 999),
-        ]);
-        final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
-        final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-        for (final row in related[0]) {
-          final item = Map<String, dynamic>.from(row);
-          departmentsBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
-        }
-        for (final row in related[1]) {
-          final item = Map<String, dynamic>.from(row);
-          shelvesBySeller.putIfAbsent(item['seller_id'].toString(), () => []).add(item);
-        }
+        final relatedBySeller = await _loadShopRelated(next.map((shop) => shop['id'].toString()).toList());
         for (final shop in next) {
-          final id = shop['id'].toString();
-          shop['departments'] = departmentsBySeller[id] ?? <Map<String, dynamic>>[];
-          shop['shelves'] = shelvesBySeller[id] ?? <Map<String, dynamic>>[];
+          final related = relatedBySeller[shop['id'].toString()] ?? const <String, dynamic>{};
+          shop.addAll(related);
         }
       }
       if (!mounted) return;
@@ -143,7 +157,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         ),
         _fetchPage(
           'seller_business_profiles',
-          'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+          'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,archived_at,created_at',
         ),
         _fetchPage('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
         _fetchPage('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
@@ -152,31 +166,12 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
 
       final productRows = results[0];
       final shopRows = results[1];
-      final shopIds = shopRows.map((shop) => shop['id'].toString()).toList();
-      final related = shopIds.isEmpty ? [<Map<String, dynamic>>[], <Map<String, dynamic>>[]] : await Future.wait([
-        db.from('seller_shop_departments')
-            .select('id,seller_id,name,is_active,sort_order')
-            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
-        db.from('seller_shop_shelves')
-            .select('id,seller_id,title,caption,image_url,price_notes,is_active,department_id,sort_order')
-            .inFilter('seller_id', shopIds).order('sort_order').range(0, 999),
-      ]);
-      final departmentsBySeller = <String, List<Map<String, dynamic>>>{};
-      final shelvesBySeller = <String, List<Map<String, dynamic>>>{};
-      for (final raw in related[0]) {
-        final row = Map<String, dynamic>.from(raw);
-        departmentsBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
-      }
-      for (final raw in related[1]) {
-        final row = Map<String, dynamic>.from(raw);
-        shelvesBySeller.putIfAbsent(row['seller_id'].toString(), () => []).add(row);
-      }
+      final relatedBySeller = await _loadShopRelated(shopRows.map((shop) => shop['id'].toString()).toList());
       final enriched = shopRows.map((shop) {
         final sellerId = shop['id'].toString();
         return <String, dynamic>{
           ...shop,
-          'departments': departmentsBySeller[sellerId] ?? const <Map<String, dynamic>>[],
-          'shelves': shelvesBySeller[sellerId] ?? const <Map<String, dynamic>>[],
+          ...?relatedBySeller[sellerId],
         };
       }).toList();
 
@@ -314,6 +309,72 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     } catch (e) {
       _message('Could not remove listing: $e');
     }
+  }
+
+  Future<void> _editProductPrice(Map<String, dynamic> product) async {
+    final controller = TextEditingController(text: (product['price_amount'] ?? product['price_tzs'] ?? 0).toString());
+    final formKey = GlobalKey<FormState>();
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Edit price • ${product['name'] ?? 'Listing'}'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Price (TZS)', prefixText: 'TZS ', helperText: 'Enter a whole number greater than zero.'),
+            validator: (raw) {
+              final parsed = int.tryParse((raw ?? '').trim());
+              if (parsed == null || parsed <= 0) return 'Enter a valid positive TZS price.';
+              if (parsed > 9000000000000000) return 'Price is too large.';
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState?.validate() != true) return;
+            Navigator.pop(ctx, int.parse(controller.text.trim()));
+          }, child: const Text('Save price')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null) return;
+    try {
+      await db.from('products').update({'price_tzs': value, 'price_amount': value, 'price_currency': 'TZS'}).eq('id', product['id']);
+      _message('Price updated.');
+      await _load();
+    } catch (e) { _message('Could not update price: $e'); }
+  }
+
+  Future<void> _archiveShop(Map<String, dynamic> shop) async {
+    final archived = shop['archived_at'] != null;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(archived ? 'Restore shop record?' : 'Archive this shop?'),
+        content: Text(archived
+          ? 'The shop record will be restored but remain hidden. You can make it public separately.'
+          : 'The shop will be hidden from public discovery and marked archived. Products, orders, offers, chats, and seller history will be preserved. This can be reversed.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(archived ? 'Restore record' : 'Archive shop')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await db.from('seller_business_profiles').update({
+        'archived_at': archived ? null : DateTime.now().toUtc().toIso8601String(),
+        'is_public': false,
+      }).eq('id', shop['id']);
+      _message(archived ? 'Shop record restored and remains hidden.' : 'Shop archived; transaction history preserved.');
+      await _load();
+    } catch (e) { _message('Could not change shop archive state: $e'); }
   }
 
   Future<void> _toggleShop(Map<String, dynamic> shop) async {
@@ -459,6 +520,14 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w900,
                                   color: Color(0xFF168A35),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () => _editProductPrice(product),
+                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  label: const Text('Edit price'),
                                 ),
                               ),
                               Text(
@@ -628,6 +697,9 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         final shelves = List<Map<String, dynamic>>.from(shop['shelves'] as List? ?? const []);
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
         final avatar = (shop['avatar_url'] ?? shop['banner_url'] ?? '').toString();
+        final shopProducts = List<Map<String, dynamic>>.from(shop['products'] as List? ?? const []);
+        final shopProductsTruncated = shop['products_truncated'] == true;
+        final isArchived = shop['archived_at'] != null;
         return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -638,11 +710,28 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                 Text('${shop['business_category'] ?? ''} • ${shop['city'] ?? ''}, ${shop['area'] ?? ''}', style: const TextStyle(fontSize: 11)),
                 Text('Seller ID: ${shop['id']}', style: const TextStyle(fontSize: 9, color: Colors.black54)),
               ])),
-              IconButton(onPressed: () => _toggleShop(shop), tooltip: (shop['is_public'] == true) ? 'Hide shop' : 'Make shop public',
+              IconButton(onPressed: isArchived ? null : () => _toggleShop(shop), tooltip: (shop['is_public'] == true) ? 'Hide shop' : 'Make shop public',
                 icon: Icon(shop['is_public'] == true ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
+              IconButton(onPressed: () => _archiveShop(shop), tooltip: isArchived ? 'Restore archived shop' : 'Archive shop',
+                icon: Icon(isArchived ? Icons.unarchive_outlined : Icons.archive_outlined)),
             ]),
             const Divider(),
-            Text('Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (isArchived) const Chip(avatar: Icon(Icons.archive_outlined, size: 16), label: Text('Archived • hidden from public discovery')),
+            Text('Loaded products: ${shopProducts.length} • Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (shopProductsTruncated)
+              const Padding(
+                padding: EdgeInsets.only(top: 5),
+                child: Text('Showing the newest 2,000 products for this shop. More listings exist; use the Products tab to browse the complete paginated listing.', style: TextStyle(fontSize: 11, color: Colors.deepOrange)),
+              ),
+            if (shopProducts.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('No products from this shop are in the currently loaded listing pages.', style: TextStyle(fontSize: 11, color: Colors.black54))),
+            ...shopProducts.map((product) => ListTile(
+              dense: true, contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text((product['name'] ?? 'Untitled listing').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${_price(product)} • ${product['is_active'] == true ? 'Active' : 'Hidden'}'),
+              trailing: IconButton(tooltip: 'Edit product price', onPressed: () => _editProductPrice(product), icon: const Icon(Icons.edit_outlined)),
+            )),
             if (departments.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 7),
