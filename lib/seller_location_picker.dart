@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
+import 'tanzania_geofence.dart';
+
 /// Private seller-location picker. Coordinates are returned to the caller and
 /// must only be persisted in the owner-only seller_private_locations table.
 class SellerLocationPickerPage extends StatefulWidget {
@@ -20,14 +22,40 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
   GoogleMapController? _mapController;
   LatLng? _selected;
   bool _locating = false;
+  bool _boundaryLoading = true;
+  String? _boundaryError;
+  TanzaniaGeofence? _geofence;
 
   @override
   void initState() {
     super.initState();
-    if (widget.initialLatitude != null && widget.initialLongitude != null) {
-      _selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
+    _loadBoundary();
+  }
+
+  Future<void> _loadBoundary() async {
+    try {
+      final boundary = await TanzaniaGeofence.load();
+      if (!mounted) return;
+      setState(() {
+        _geofence = boundary;
+        _boundaryLoading = false;
+        if (widget.initialLatitude != null && widget.initialLongitude != null) {
+          final initial = LatLng(widget.initialLatitude!, widget.initialLongitude!);
+          _selected = boundary.contains(initial) ? initial : null;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _boundaryLoading = false;
+        _boundaryError = error.toString();
+        _selected = null;
+      });
     }
   }
+
+  bool _isInsideTanzania(LatLng point) =>
+      _geofence?.contains(point) == true && _boundaryError == null;
 
   String _text(String en, String sw, String fr, String ar) => switch (widget.languageCode) {
     'sw' => sw, 'fr' => fr, 'ar' => ar, _ => en,
@@ -56,6 +84,11 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
         locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
       );
       final point = LatLng(position.latitude, position.longitude);
+      if (!_isInsideTanzania(point)) {
+        throw StateError(_boundaryError == null
+          ? 'Your GPS position is outside Tanzania. Select a location inside the country.'
+          : 'Tanzania boundary data could not be loaded. Location selection is disabled.');
+      }
       if (!mounted) return;
       setState(() => _selected = point);
       await _mapController?.animateCamera(CameraUpdate.newLatLngZoom(point, 16));
@@ -91,15 +124,39 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: Text(
-              _text('Move the map and tap the exact point for your shop or pickup area. Your precise pin is private and is not shown on your public profile.', 'Sogeza ramani na uguse eneo halisi la duka au sehemu ya kuchukulia bidhaa. Alama yako kamili ni ya faragha na haitaonekana kwenye wasifu wa umma.', 'Déplacez la carte et touchez le point exact de votre boutique ou du lieu de retrait. Votre position précise reste privée et invisible sur votre profil public.', 'حرّك الخريطة واضغط على الموقع الدقيق لمتجرك أو نقطة الاستلام. موقعك الدقيق خاص ولن يظهر في ملفك العام.'),
+              _text('Choose a point inside the Tanzania boundary. Your precise pin is private and is not shown on your public profile.', 'Chagua eneo ndani ya mipaka ya Tanzania. Alama yako kamili ni ya faragha na haitaonekana kwenye wasifu wa umma.', 'Choisissez un point à l’intérieur des frontières de la Tanzanie. Votre position précise reste privée.', 'اختر نقطة داخل حدود تنزانيا. موقعك الدقيق خاص ولن يظهر في ملفك العام.'),
               textAlign: TextAlign.center,
             ),
           ),
+          if (_boundaryLoading) const LinearProgressIndicator(),
+          if (_boundaryError != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Text(
+                _text('Boundary data failed to load. Location selection is disabled.', 'Imeshindwa kupakia mipaka. Uteuzi wa eneo umezimwa.', 'Échec du chargement des limites. La sélection est désactivée.', 'تعذر تحميل بيانات الحدود. تم تعطيل اختيار الموقع.'),
+                style: const TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+              ),
+            ),
           Expanded(
             child: GoogleMap(
               initialCameraPosition: CameraPosition(target: _initial, zoom: 12),
               onMapCreated: (controller) => _mapController = controller,
-              onTap: (point) => setState(() => _selected = point),
+              onTap: (point) {
+                if (!_isInsideTanzania(point)) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text(_text(
+                      'Choose a point inside Tanzania.',
+                      'Chagua eneo ndani ya Tanzania.',
+                      'Choisissez un point en Tanzanie.',
+                      'اختر نقطة داخل تنزانيا.',
+                    )),
+                  ));
+                  return;
+                }
+                setState(() => _selected = point);
+              },
+              polygons: _geofence?.mapPolygons ?? const <Polygon>{},
               markers: marker == null
                   ? const <Marker>{}
                   : {Marker(markerId: const MarkerId('seller-private-pin'), position: marker)},
@@ -116,7 +173,7 @@ class _SellerLocationPickerPageState extends State<SellerLocationPickerPage> {
               child: SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: marker == null ? null : () => Navigator.of(context).pop(marker),
+                  onPressed: marker == null || _boundaryLoading || _boundaryError != null || !_isInsideTanzania(marker) ? null : () => Navigator.of(context).pop(marker),
                   icon: const Icon(Icons.check_circle_outline),
                   label: Text(_text('Use this private location', 'Tumia eneo hili la faragha', 'Utiliser cet emplacement privé', 'استخدم هذا الموقع الخاص')),
                 ),
