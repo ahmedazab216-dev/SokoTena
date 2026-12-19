@@ -62,7 +62,7 @@ class _SellerStorePageState extends State<SellerStorePage> {
       final results = await Future.wait([
         db.from('seller_public_profiles').select('full_name').eq('id', widget.sellerId).maybeSingle(),
         db.from('seller_public_contacts').select('phone,whatsapp').eq('seller_id', widget.sellerId).eq('contact_visible', true).maybeSingle(),
-        db.from('seller_rating_summary').select('average_stars,rating_count').eq('seller_id', widget.sellerId).maybeSingle(),
+        db.from('seller_rating_summary').select('average_stars,rating_count,verified_rating_summary,summary_rating_count').eq('seller_id', widget.sellerId).maybeSingle(),
         db.from('seller_shop_departments').select('id,name,description').eq('seller_id', widget.sellerId).eq('is_active', true).order('sort_order'),
         db.from('seller_shop_shelves').select('id,title,caption,image_url,price_notes').eq('seller_id', widget.sellerId).eq('is_active', true).order('sort_order'),
       ]);
@@ -123,6 +123,8 @@ class _SellerStorePageState extends State<SellerStorePage> {
         .join(', ');
     final average = (_rating?['average_stars'] as num?)?.toDouble();
     final ratingCount = (_rating?['rating_count'] as num?)?.toInt() ?? 0;
+    final ratingSummary = (_rating?['verified_rating_summary'] ?? '').toString().trim();
+    final summaryRatingCount = (_rating?['summary_rating_count'] as num?)?.toInt() ?? 0;
     return Scaffold(
       appBar: AppBar(title: Text(_t('Seller store', 'Duka la muuzaji', 'Boutique vendeur', 'متجر البائع'))),
       body: _loading
@@ -185,6 +187,34 @@ class _SellerStorePageState extends State<SellerStorePage> {
                                 if (_contacts != null && (_contacts!['whatsapp'] ?? '').toString().isNotEmpty)
                                   Chip(avatar: const Icon(Icons.chat, size: 16), label: Text('WhatsApp: ${_contacts!['whatsapp']}')),
                               ]),
+                              const SizedBox(height: 10),
+                              if (ratingCount >= 5 && ratingSummary.isNotEmpty && summaryRatingCount == ratingCount)
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF4F8F3),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(_t('Verified rating summary', 'Muhtasari wa ukadiriaji uliothibitishwa', 'Résumé des évaluations vérifiées', 'ملخص التقييمات الموثقة'),
+                                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      const SizedBox(height: 4),
+                                      Text(ratingSummary),
+                                      Text(_t('Based on $summaryRatingCount completed-order ratings.', 'Kulingana na ukadiriaji $summaryRatingCount wa oda zilizokamilika.', 'Basé sur $summaryRatingCount évaluations de commandes terminées.', 'مبني على $summaryRatingCount تقييماً لطلبات مكتملة.'),
+                                        style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                                    ],
+                                  ),
+                                )
+                              else
+                                Text(
+                                  ratingCount == 0
+                                    ? _t('No verified ratings yet.', 'Bado hakuna ukadiriaji uliothibitishwa.', 'Aucune évaluation vérifiée pour le moment.', 'لا توجد تقييمات موثقة بعد.')
+                                    : _t('A summary will appear after 5 verified ratings. ($ratingCount/5)', 'Muhtasari utaonekana baada ya ukadiriaji 5 uliothibitishwa. ($ratingCount/5)', 'Un résumé apparaîtra après 5 évaluations vérifiées. ($ratingCount/5)', 'سيظهر الملخص بعد 5 تقييمات موثقة. ($ratingCount/5)'),
+                                  style: const TextStyle(fontSize: 11, color: Colors.black54),
+                                ),
                             ]),
                           )),
                         )),
