@@ -53,7 +53,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     if (loading || _hasMore[table] != true || !_loadingMore.add(table)) return;
     final columns = <String, String>{
       'products': 'id,seller_id,name,category,description,price_tzs,price_amount,price_currency,location,image_url,image_urls,is_active,moderation_status,moderation_reason,moderation_reviewed_at,created_at,country_code',
-      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+      'seller_business_profiles': 'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,archived_at,created_at',
       'orders': 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference',
       'marketplace_reports': 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at',
       'seller_applications': 'id,user_id,business_name,contact_phone,location,status,admin_note,created_at,reviewed_at',
@@ -143,7 +143,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         ),
         _fetchPage(
           'seller_business_profiles',
-          'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,created_at',
+          'id,business_name,business_category,description,country_code,city,area,avatar_url,banner_url,gallery_urls,is_public,archived_at,created_at',
         ),
         _fetchPage('orders', 'id,order_number,customer_id,customer_name,customer_phone,status,payment_method,payment_status,subtotal_tzs,delivery_fee_tzs,total_tzs,created_at,payment_reference'),
         _fetchPage('marketplace_reports', 'id,reporter_id,target_type,product_id,reported_user_id,reason,details,status,admin_reply,created_at,reviewed_at'),
@@ -316,6 +316,72 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     }
   }
 
+  Future<void> _editProductPrice(Map<String, dynamic> product) async {
+    final controller = TextEditingController(text: (product['price_amount'] ?? product['price_tzs'] ?? 0).toString());
+    final formKey = GlobalKey<FormState>();
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Edit price • ${product['name'] ?? 'Listing'}'),
+        content: Form(
+          key: formKey,
+          child: TextFormField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Price (TZS)', prefixText: 'TZS ', helperText: 'Enter a whole number greater than zero.'),
+            validator: (raw) {
+              final parsed = int.tryParse((raw ?? '').trim());
+              if (parsed == null || parsed <= 0) return 'Enter a valid positive TZS price.';
+              if (parsed > 9000000000000000) return 'Price is too large.';
+              return null;
+            },
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (formKey.currentState?.validate() != true) return;
+            Navigator.pop(ctx, int.parse(controller.text.trim()));
+          }, child: const Text('Save price')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null) return;
+    try {
+      await db.from('products').update({'price_tzs': value, 'price_amount': value, 'price_currency': 'TZS'}).eq('id', product['id']);
+      _message('Price updated.');
+      await _load();
+    } catch (e) { _message('Could not update price: $e'); }
+  }
+
+  Future<void> _archiveShop(Map<String, dynamic> shop) async {
+    final archived = shop['archived_at'] != null;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(archived ? 'Restore shop record?' : 'Archive this shop?'),
+        content: Text(archived
+          ? 'The shop record will be restored but remain hidden. You can make it public separately.'
+          : 'The shop will be hidden from public discovery and marked archived. Products, orders, offers, chats, and seller history will be preserved. This can be reversed.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(archived ? 'Restore record' : 'Archive shop')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await db.from('seller_business_profiles').update({
+        'archived_at': archived ? null : DateTime.now().toUtc().toIso8601String(),
+        'is_public': false,
+      }).eq('id', shop['id']);
+      _message(archived ? 'Shop record restored and remains hidden.' : 'Shop archived; transaction history preserved.');
+      await _load();
+    } catch (e) { _message('Could not change shop archive state: $e'); }
+  }
+
   Future<void> _toggleShop(Map<String, dynamic> shop) async {
     try {
       await db.from('seller_business_profiles').update({'is_public': !(shop['is_public'] == true)}).eq('id', shop['id']);
@@ -459,6 +525,14 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w900,
                                   color: Color(0xFF168A35),
+                                ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () => _editProductPrice(product),
+                                  icon: const Icon(Icons.edit_outlined, size: 16),
+                                  label: const Text('Edit price'),
                                 ),
                               ),
                               Text(
@@ -628,6 +702,8 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
         final shelves = List<Map<String, dynamic>>.from(shop['shelves'] as List? ?? const []);
         final departments = List<Map<String, dynamic>>.from(shop['departments'] as List? ?? const []);
         final avatar = (shop['avatar_url'] ?? shop['banner_url'] ?? '').toString();
+        final shopProducts = products.where((p) => p['seller_id']?.toString() == shop['id']?.toString()).toList();
+        final isArchived = shop['archived_at'] != null;
         return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -638,11 +714,23 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                 Text('${shop['business_category'] ?? ''} • ${shop['city'] ?? ''}, ${shop['area'] ?? ''}', style: const TextStyle(fontSize: 11)),
                 Text('Seller ID: ${shop['id']}', style: const TextStyle(fontSize: 9, color: Colors.black54)),
               ])),
-              IconButton(onPressed: () => _toggleShop(shop), tooltip: (shop['is_public'] == true) ? 'Hide shop' : 'Make shop public',
+              IconButton(onPressed: isArchived ? null : () => _toggleShop(shop), tooltip: (shop['is_public'] == true) ? 'Hide shop' : 'Make shop public',
                 icon: Icon(shop['is_public'] == true ? Icons.visibility_outlined : Icons.visibility_off_outlined)),
+              IconButton(onPressed: () => _archiveShop(shop), tooltip: isArchived ? 'Restore archived shop' : 'Archive shop',
+                icon: Icon(isArchived ? Icons.unarchive_outlined : Icons.archive_outlined)),
             ]),
             const Divider(),
-            Text('Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (isArchived) const Chip(avatar: Icon(Icons.archive_outlined, size: 16), label: Text('Archived • hidden from public discovery')),
+            Text('Loaded products: ${shopProducts.length} • Departments: ${departments.length} • Shop displays: ${shelves.length}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            if (shopProducts.isEmpty)
+              const Padding(padding: EdgeInsets.only(top: 6), child: Text('No products from this shop are in the currently loaded listing pages.', style: TextStyle(fontSize: 11, color: Colors.black54))),
+            ...shopProducts.map((product) => ListTile(
+              dense: true, contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text((product['name'] ?? 'Untitled listing').toString(), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${_price(product)} • ${product['is_active'] == true ? 'Active' : 'Hidden'}'),
+              trailing: IconButton(tooltip: 'Edit product price', onPressed: () => _editProductPrice(product), icon: const Icon(Icons.edit_outlined)),
+            )),
             if (departments.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 7),
