@@ -2669,6 +2669,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         Text('My Shop',maxLines:1,style:TextStyle(fontSize:10,fontWeight:FontWeight.w900)),
                       ])),
                     )),
+                    Expanded(child:InkWell(
+                      borderRadius:BorderRadius.circular(12),
+                      onTap:()=>setState(() {
+                        _ownerMarketplacePreview=true;
+                        tab=1;
+                      }),
+                      child:const Padding(padding:EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                        Icon(Icons.store_mall_directory_outlined,size:20),
+                        SizedBox(height:2),
+                        Text('Shop',maxLines:1,style:TextStyle(fontSize:10,fontWeight:FontWeight.w900)),
+                      ])),
+                    )),
                   ]),
                 ))
               : null)
