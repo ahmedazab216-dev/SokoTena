@@ -1127,6 +1127,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<String>? _roleFuture;
   bool _isSigningOut = false;
   bool _showFullAccountOptions = false;
+  bool _ownerMarketplacePreview = false;
   bool _exitDialogOpen = false;
   int _unreadNotifications = 0;
   RealtimeChannel? _notificationChannel;
@@ -2555,7 +2556,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if(role=='owner'||role=='admin') ...[
         FilledButton.icon(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const OwnerMarketplaceControlPage(),
+            builder: (_) => OwnerMarketplaceControlPage(onHomePreview: () {
+              if (mounted) setState(() { _ownerMarketplacePreview = true; tab = 0; });
+            }),
           )),
           icon: const Icon(Icons.store_mall_directory_outlined),
           label: const Text('Owner: all listings & seller shops'),
@@ -2602,6 +2605,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     builder:(context,roleSnapshot){
       final role=roleSnapshot.data??'customer';
       final staff=['owner','admin','support'].contains(role);
+      final showStaffDashboard = staff && !_ownerMarketplacePreview;
       if(supabaseReady && Supabase.instance.client.auth.currentUser!=null &&
           roleSnapshot.connectionState==ConnectionState.waiting) {
         return const Scaffold(body:Center(child:CircularProgressIndicator()));
@@ -2615,8 +2619,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         body:Stack(children:[
           Positioned.fill(child:CustomPaint(painter:TanzaniaFlagBackgroundPainter(backgroundStyle, darkMode: darkMode))),
           Positioned.fill(child:IgnorePointer(child:Center(child:Opacity(opacity:.085,child:Transform.rotate(angle:-.16,child:const SokoLinkLogo(size:310)))))),
-          SafeArea(child:staff ? _staffDashboard(role) :
-            tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
+          SafeArea(child:showStaffDashboard ? _staffDashboard(role) : _ownerMarketplacePreview
+            ? Column(children:[
+                Material(color:const Color(0xFF0B5D1E),child:Padding(
+                  padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),
+                  child:Row(children:[
+                    const Icon(Icons.admin_panel_settings_outlined,color:Colors.white,size:18),
+                    const SizedBox(width:8),
+                    const Expanded(child:Text('Customer marketplace preview',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w800,fontSize:12))),
+                    TextButton.icon(onPressed:()=>setState(()=>_ownerMarketplacePreview=false),icon:const Icon(Icons.dashboard_outlined,color:Colors.white,size:16),label:const Text('Owner controls',style:TextStyle(color:Colors.white,fontSize:11))),
+                  ]),
+                )),
+                Expanded(child:tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
+              ])
+            : tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
         ]),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
@@ -2625,7 +2641,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           icon: const Icon(Icons.auto_awesome_rounded),
           label: const Text('Ask AI',style:TextStyle(fontWeight:FontWeight.w800)),
         ),
-        bottomNavigationBar:staff ? null : SafeArea(top:false,bottom:true,child:Container(
+        bottomNavigationBar:showStaffDashboard ? null : SafeArea(top:false,bottom:true,child:Container(
           margin:const EdgeInsets.fromLTRB(8,2,8,4),
           padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
           decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
