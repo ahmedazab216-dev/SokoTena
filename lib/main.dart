@@ -6399,9 +6399,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ...List<Widget>.generate(4, (depth) {
             final parentId = depth == 0
                 ? selectedCategoryId
-                : (taxonomyRows.where((row) => row['slug']?.toString() == selectedTaxonomyPath[depth]).isEmpty
+                : (selectedTaxonomyPath.length <= depth
                     ? null
-                    : taxonomyRows.firstWhere((row) => row['slug']?.toString() == selectedTaxonomyPath[depth])['id']?.toString());
+                    : (taxonomyRows.where((row) => row['slug']?.toString() == selectedTaxonomyPath[depth]).isEmpty
+                        ? null
+                        : taxonomyRows.firstWhere((row) => row['slug']?.toString() == selectedTaxonomyPath[depth])['id']?.toString()));
             if (parentId == null) return const SizedBox.shrink();
             final children = taxonomyRows.where((row) => row['parent_id']?.toString() == parentId).toList();
             if (children.isEmpty) return const SizedBox.shrink();
