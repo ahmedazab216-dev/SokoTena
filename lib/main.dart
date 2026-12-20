@@ -5930,6 +5930,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     String? selectedCategoryId = selectedRoot?['id']?.toString();
     String? selectedCategorySlug = selectedRoot?['slug']?.toString();
     String? selectedSubcategorySlug;
+    final selectedTaxonomyPath = <String>[];
+    if (selectedCategorySlug != null) selectedTaxonomyPath.add(selectedCategorySlug!);
+    if (restoreDraft && draft?['categoryPath'] is List) {
+      selectedTaxonomyPath
+        ..clear()
+        ..addAll(List<String>.from(draft!['categoryPath'] as List));
+    }
     if (selectedCategoryId != null && attributes['subcategory'] != null) {
       final savedSubcategory = attributes['subcategory'].toString();
       for (final row in taxonomyRows.where((item) => item['parent_id']?.toString() == selectedCategoryId)) {
@@ -5937,6 +5944,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             taxonomyLabel(row).toLowerCase() == savedSubcategory.toLowerCase()) {
           selectedSubcategorySlug = row['slug'].toString();
           attributes['subcategory'] = selectedSubcategorySlug;
+          if (selectedTaxonomyPath.length == 1) selectedTaxonomyPath.add(selectedSubcategorySlug!);
           break;
         }
       }
@@ -5969,7 +5977,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await prefs.setString('sokolink_listing_draft_v1', jsonEncode({
         'name': name.text, 'price': price.text, 'description': description.text, 'defectNotes': defects.text,
         'location': location, 'category': category, 'condition': condition,
-        'attributes': attributes,
+        'attributes': attributes, 'categoryPath': selectedTaxonomyPath,
         'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
         'savedAt': DateTime.now().toIso8601String(),
       }));
@@ -6350,35 +6358,51 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               selectedCategoryId = selectedRoot?['id']?.toString();
               selectedCategorySlug = selectedRoot?['slug']?.toString();
               selectedSubcategorySlug = null;
+              selectedTaxonomyPath..clear();
+              if (selectedCategorySlug != null) selectedTaxonomyPath.add(selectedCategorySlug!);
               attributes.clear();
             });
             scheduleDraftSave();
           },
         ),
         if (taxonomyRows.isNotEmpty && selectedCategoryId != null)
-          DropdownButtonFormField<String>(
-            key: ValueKey('taxonomy_subcategory_$selectedCategoryId'),
-            value: selectedSubcategorySlug,
-            isExpanded: true,
-            decoration: InputDecoration(labelText: MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage)),
-            validator: (value) => (isVehicleListing() || isPropertyListing()) && (value == null || value.isEmpty) ? 'Choose a subcategory' : null,
-            items: taxonomyRows
-                .where((row) => row['parent_id']?.toString() == selectedCategoryId)
-                .map((row) => DropdownMenuItem<String>(
-                  value: row['slug'].toString(),
-                  child: Text(taxonomyLabel(row)),
-                )).toList(),
-            onChanged: publishing ? null : (value) {
-              setDialog(() {
-                // A different branch has a different specification set; don't
-                // carry old car/property values into the newly selected branch.
-                attributes.clear();
-                selectedSubcategorySlug = value;
-                if (value != null && value.isNotEmpty) attributes['subcategory'] = value;
-              });
-              scheduleDraftSave();
-            },
-          )
+          ...List<Widget>.generate(4, (depth) {
+            final parentId = depth == 0
+                ? selectedCategoryId
+                : (taxonomyRows.where((row) => row['slug']?.toString() == selectedTaxonomyPath[depth]).isEmpty
+                    ? null
+                    : taxonomyRows.firstWhere((row) => row['slug']?.toString() == selectedTaxonomyPath[depth])['id']?.toString());
+            if (parentId == null) return const SizedBox.shrink();
+            final children = taxonomyRows.where((row) => row['parent_id']?.toString() == parentId).toList();
+            if (children.isEmpty) return const SizedBox.shrink();
+            final current = selectedTaxonomyPath.length > depth + 1 ? selectedTaxonomyPath[depth + 1] : null;
+            final valid = children.any((row) => row['slug']?.toString() == current);
+            return DropdownButtonFormField<String>(
+              key: ValueKey('taxonomy_depth_${depth}_${parentId}'),
+              value: valid ? current : null,
+              isExpanded: true,
+              decoration: InputDecoration(labelText: depth == 0 ? MarketplaceCategoryTaxonomy.label('Subcategory', appLanguage) : depth == 1 ? 'Brand / product group' : depth == 2 ? 'Series / family' : 'Model / type'),
+              validator: depth == 0 && (isVehicleListing() || isPropertyListing()) && !valid ? (_) => 'Choose a subcategory' : null,
+              items: children.map((row) => DropdownMenuItem<String>(value: row['slug'].toString(), child: Text(taxonomyLabel(row)))).toList(),
+              onChanged: publishing ? null : (value) {
+                setDialog(() {
+                  if (selectedTaxonomyPath.length > depth + 1) selectedTaxonomyPath.removeRange(depth + 1, selectedTaxonomyPath.length);
+                  if (value != null) selectedTaxonomyPath.add(value);
+                  selectedSubcategorySlug = selectedTaxonomyPath.length > 1 ? selectedTaxonomyPath[1] : null;
+                  if (selectedSubcategorySlug != null) attributes['subcategory'] = selectedSubcategorySlug;
+                  else attributes.remove('subcategory');
+                  final chosen = children.where((row) => row['slug']?.toString() == value).toList();
+                  if (depth == 1 && chosen.isNotEmpty) {
+                    final label = taxonomyLabel(chosen.first);
+                    attributes['brand'] = label;
+                    attributes.remove('model');
+                  }
+                  if (depth >= 2 && chosen.isNotEmpty) attributes['model_family'] = taxonomyLabel(chosen.first);
+                });
+                scheduleDraftSave();
+              },
+            );
+          })
         else if ((MarketplaceCategoryTaxonomy.subcategories[category] ?? const <String>[]).isNotEmpty)
           categoryChoiceField(
             keyName: 'subcategory',
@@ -6638,7 +6662,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
             setDialog(()=>publishStatus='AI is checking your listing and photos...');
             final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':row['id'].toString(),'language':appLanguage});
             final moderationData=moderation.data is Map ? Map<String,dynamic>.from(moderation.data as Map) : <String,dynamic>{};
@@ -6646,12 +6670,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final reason=(moderationData['reason']??moderationData['error']??'The listing is not approved yet.').toString();
               throw StateError('AI moderation: $reason');
             }
-            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:[selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            final product=Product(row['id'].toString(),row['name'],row['category'],row['emoji'],row['price_amount'].toString(),row['location'],row['description'],imageUrl:urls.first,imageUrls:urls,videoUrl:videoUrl,condition:condition,categoryPath:selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));
           }else{
             setDialog(()=>publishStatus='Saving photos on this phone...');
             final paths=await Future.wait(photos.map(_persistPickedImage));
-            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),listingCategory,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:[category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
+            final product=Product('user-${DateTime.now().microsecondsSinceEpoch}',name.text.trim(),listingCategory,'🛍️',amount.toString(),location,listingDescription,imagePath:paths.first,imagePaths:paths,videoUrl:video?.path,condition:condition,categoryPath:selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [category, if ((attributes['subcategory'] ?? '').toString().trim().isNotEmpty) attributes['subcategory'].toString()],attributes:Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty));
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
