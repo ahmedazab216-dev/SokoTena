@@ -247,7 +247,7 @@ from families f join public.marketplace_categories p on p.slug=f.parent_slug
 on conflict(slug) do update set parent_id=excluded.parent_id,sort_order=excluded.sort_order,name_translations=excluded.name_translations;
 
 -- Fail atomically if any seeded node still has an unresolved parent.
-do $
+do $guard$
 begin
   if exists (
     select 1
@@ -270,6 +270,6 @@ begin
   ) then
     raise exception 'Electronics taxonomy seed contains unresolved category parents';
   end if;
-end $;
+end $guard$;
 
 commit;
