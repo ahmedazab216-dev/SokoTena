@@ -2528,7 +2528,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _staffDashboard(String role) => Column(children:[
     _header(),
-    Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
+    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(20,20,20,96),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
       Row(children:[
         CircleAvatar(radius:25,backgroundColor:const Color(0xFFE0EFE4),child:Icon(
           role=='owner'?Icons.workspace_premium:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
