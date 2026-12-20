@@ -4588,7 +4588,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => OwnerMarketplaceControlPage(onHomePreview: () {
                   if (mounted) setState(() { _ownerMarketplacePreview = true; tab = 0; });
-                })),
+                }))),
                 icon:const Icon(Icons.admin_panel_settings_outlined),label:const Text('Owner controls • All shops, listings & marketplace')))),
             ],
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
