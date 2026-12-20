@@ -299,12 +299,8 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     ));
     if (yes != true) return;
     try {
-      await db.from('products').update({
-        'is_active': false,
-        'moderation_status': 'rejected',
-        'moderation_reason': 'Removed by owner',
-        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', product['id']);
+      // Moderation fields are AI-owned. Owner removal only changes visibility.
+      await db.from('products').update({'is_active': false}).eq('id', product['id']);
       _message('Listing removed from public marketplace; transaction history preserved.');
       await _load();
     } catch (e) {
