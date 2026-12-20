@@ -2528,7 +2528,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Widget _staffDashboard(String role) => Column(children:[
     _header(),
-    Expanded(child:ListView(padding:const EdgeInsets.all(20),children:[
+    Expanded(child:ListView(padding:const EdgeInsets.fromLTRB(20,20,20,96),keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,children:[
       Row(children:[
         CircleAvatar(radius:25,backgroundColor:const Color(0xFFE0EFE4),child:Icon(
           role=='owner'?Icons.workspace_premium:role=='admin'?Icons.admin_panel_settings:Icons.support_agent,
@@ -2643,18 +2643,47 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           icon: const Icon(Icons.auto_awesome_rounded),
           label: const Text('Ask AI',style:TextStyle(fontWeight:FontWeight.w800)),
         ),
-        bottomNavigationBar:showStaffDashboard ? null : SafeArea(top:false,bottom:true,child:Container(
-          margin:const EdgeInsets.fromLTRB(8,2,8,4),
-          padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
-          decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
-          child:Row(children:[
-            _bottomNavItem(0,Icons.home_outlined,Icons.home_rounded,tr('Home')),
-            _bottomNavItem(1,Icons.favorite_border,Icons.favorite,tr('Saved')),
-            _bottomNavItem(2,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
-            _bottomNavItem(3,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
-            _bottomNavItem(4,Icons.person_outline,Icons.person,tr('Account')),
-          ]),
-        )),
+        bottomNavigationBar:showStaffDashboard
+          ? ((role=='owner'||role=='admin')
+              ? SafeArea(top:false,bottom:true,child:Container(
+                  margin:const EdgeInsets.fromLTRB(8,2,8,4),
+                  padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),
+                  decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
+                  child:Row(children:[
+                    Expanded(child:InkWell(
+                      borderRadius:BorderRadius.circular(12),
+                      onTap:()=>setState(()=>_ownerMarketplacePreview=true),
+                      child:const Padding(padding:EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                        Icon(Icons.info_outline_rounded,size:20),
+                        SizedBox(height:2),
+                        Text('Information',maxLines:1,style:TextStyle(fontSize:10,fontWeight:FontWeight.w700)),
+                      ])),
+                    )),
+                    Expanded(child:InkWell(
+                      borderRadius:BorderRadius.circular(12),
+                      onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
+                      child:const Padding(padding:EdgeInsets.symmetric(vertical:5),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                        Icon(Icons.storefront_rounded,size:20),
+                        SizedBox(height:2),
+                        Text('My Shop',maxLines:1,style:TextStyle(fontSize:10,fontWeight:FontWeight.w900)),
+                      ])),
+                    )),
+                  ]),
+                ))
+              : null)
+          : SafeArea(top:false,bottom:true,child:Container(
+              margin:const EdgeInsets.fromLTRB(8,2,8,4),
+              padding:const EdgeInsets.symmetric(horizontal:4,vertical:3),
+              decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
+              child:Row(children:[
+                _bottomNavItem(0,Icons.home_outlined,Icons.home_rounded,tr('Home')),
+                _bottomNavItem(1,Icons.favorite_border,Icons.favorite,tr('Saved')),
+                _bottomNavItem(2,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
+                _bottomNavItem(3,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
+                _bottomNavItem(4,Icons.person_outline,Icons.person,tr('Account')),
+                if(role=='seller') _bottomNavItem(5,Icons.storefront_outlined,Icons.storefront,'My Shop'),
+              ]),
+            )),
       )));
     },
   );
@@ -2663,7 +2692,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=true; }); _saveShoppingState(); } },
+      onTap:(){
+        if(index==5) {
+          Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage)));
+        } else if(index==0) {
+          _returnHomeAndRefresh();
+        } else {
+          setState(() { tab=index; if(index==4) _showFullAccountOptions=true; });
+          _saveShoppingState();
+        }
+      },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
