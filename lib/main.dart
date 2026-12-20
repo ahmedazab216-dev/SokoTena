@@ -35,6 +35,7 @@ import 'seller_ai_listing_assistant_page.dart';
 import 'marketplace_report_dialog.dart';
 import 'seller_account_page.dart';
 import 'seller_store_page.dart';
+import 'shop_catalog_page.dart';
 import 'seller_shop_management_page.dart';
 import 'tanzania_location_data.dart';
 import 'seller_location_picker.dart';
@@ -1610,7 +1611,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       saved
         ..clear()
         ..addAll(rawSaved);
-      tab = rawTab.clamp(0, 4);
+      tab = rawTab == 0 ? 0 : (rawTab + 1).clamp(0, 5);
     });
   }
 
@@ -2632,9 +2633,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     TextButton.icon(onPressed:()=>setState(()=>_ownerMarketplacePreview=false),icon:const Icon(Icons.dashboard_outlined,color:Colors.white,size:16),label:const Text('Owner controls',style:TextStyle(color:Colors.white,fontSize:11))),
                   ]),
                 )),
-                Expanded(child:tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
+                Expanded(child:tab==0 ? _shop() : tab==1 ? ShopCatalogPage(languageCode:appLanguage,onOpenListing:(productId)=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SharedProductPage(productId:productId)))) : tab==2 ? _saved() : tab==3 ? _cart() : tab==4 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
               ])
-            : tab==0 ? _shop() : tab==1 ? _saved() : tab==2 ? _cart() : tab==3 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
+            : tab==0 ? _shop() : tab==1 ? ShopCatalogPage(languageCode:appLanguage,onOpenListing:(productId)=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SharedProductPage(productId:productId)))) : tab==2 ? _saved() : tab==3 ? _cart() : tab==4 ? _orders() : (_showFullAccountOptions ? _account() : _accountSummary())),
         ]),
         floatingActionButton: FloatingActionButton.extended(
           heroTag: 'sokotena_ai_assistant', tooltip: 'SokoLink AI assistant • Ask anything',
@@ -2677,11 +2678,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.35)),boxShadow:[BoxShadow(color:Colors.black.withOpacity(.08),blurRadius:14,offset:const Offset(0,4))]),
               child:Row(children:[
                 _bottomNavItem(0,Icons.home_outlined,Icons.home_rounded,tr('Home')),
-                _bottomNavItem(1,Icons.favorite_border,Icons.favorite,tr('Saved')),
-                _bottomNavItem(2,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
-                _bottomNavItem(3,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
-                _bottomNavItem(4,Icons.person_outline,Icons.person,tr('Account')),
-                if(role=='seller') _bottomNavItem(5,Icons.storefront_outlined,Icons.storefront,'My Shop'),
+                _bottomNavItem(1,Icons.storefront_outlined,Icons.storefront,tr('Shop')),
+                _bottomNavItem(2,Icons.favorite_border,Icons.favorite,tr('Saved')),
+                _bottomNavItem(3,Icons.shopping_bag_outlined,Icons.shopping_bag,tr('Cart'),badge:cartCount),
+                _bottomNavItem(4,Icons.receipt_long_outlined,Icons.receipt_long,tr('Orders')),
+                _bottomNavItem(5,Icons.person_outline,Icons.person,tr('Account')),
+                if(role=='seller') _bottomNavItem(6,Icons.storefront_outlined,Icons.storefront,'My Shop'),
               ]),
             )),
       )));
@@ -2693,12 +2695,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
       onTap:(){
-        if(index==5) {
+        if(index==6) {
           Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage)));
         } else if(index==0) {
           _returnHomeAndRefresh();
         } else {
-          setState(() { tab=index; if(index==4) _showFullAccountOptions=true; });
+          setState(() { tab=index; if(index==5) _showFullAccountOptions=true; });
           _saveShoppingState();
         }
       },
