@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class OwnerMarketplaceControlPage extends StatefulWidget {
-  const OwnerMarketplaceControlPage({super.key});
+  final VoidCallback? onHomePreview;
+  const OwnerMarketplaceControlPage({super.key, this.onHomePreview});
   @override State<OwnerMarketplaceControlPage> createState() => _OwnerMarketplaceControlPageState();
 }
 
@@ -391,7 +392,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   @override Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Owner • Marketplace control'),
-      actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh')],
+      actions: [
+        IconButton(onPressed: () { Navigator.of(context).pop(); widget.onHomePreview?.call(); }, icon: const Icon(Icons.home_outlined), tooltip: 'Preview customer Home'),
+        IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), tooltip: 'Refresh'),
+      ],
       bottom: TabBar(isScrollable: true, controller: tabs, tabs: const [
         Tab(icon: Icon(Icons.dashboard_outlined), text: 'Market overview'),
         Tab(icon: Icon(Icons.inventory_2_outlined), text: 'All listings'),
