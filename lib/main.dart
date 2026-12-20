@@ -2692,7 +2692,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final selected=tab==index;
     return Expanded(child:InkWell(
       borderRadius:BorderRadius.circular(14),
-      onTap:(){ if(index==0){ _returnHomeAndRefresh(); } else { setState(() { tab=index; if(index==4) _showFullAccountOptions=true; }); _saveShoppingState(); } },
+      onTap:(){
+        if(index==5) {
+          Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage)));
+        } else if(index==0) {
+          _returnHomeAndRefresh();
+        } else {
+          setState(() { tab=index; if(index==4) _showFullAccountOptions=true; });
+          _saveShoppingState();
+        }
+      },
       child:Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Column(mainAxisSize:MainAxisSize.min,children:[
         Stack(clipBehavior:Clip.none,children:[
           Icon(selected?selectedIcon:icon,color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurfaceVariant,size:18),
