@@ -3411,7 +3411,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             selected:selected,
             onSelected:(_){setState(() {
               if (selected) { _browseCategoryPath.removeLast(); }
-              else { if (_browseCategoryPath.length>1) _browseCategoryPath.removeRange(1,_browseCategoryPath.length); _browseCategoryPath.add(key); }
+              else { _browseCategoryPath.add(key); }
               _browseSubcategory=_browseCategoryPath.isEmpty?'':_browseCategoryPath.last;
             });_loadOnlineProducts();},
             selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:5),
@@ -6419,6 +6419,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               onChanged: publishing ? null : (value) {
                 setDialog(() {
                   if (selectedTaxonomyPath.length > depth + 1) selectedTaxonomyPath.removeRange(depth + 1, selectedTaxonomyPath.length);
+                  if (depth == 0) attributes.clear();
                   if (value != null) selectedTaxonomyPath.add(value);
                   selectedSubcategorySlug = selectedTaxonomyPath.length > 1 ? selectedTaxonomyPath[1] : null;
                   if (selectedSubcategorySlug != null) attributes['subcategory'] = selectedSubcategorySlug;
