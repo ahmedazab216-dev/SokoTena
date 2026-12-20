@@ -4586,12 +4586,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),
                 icon:const Icon(Icons.inventory_2_outlined),label:const Text('My listings & incoming orders')))),
               Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
-                onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => OwnerMarketplaceControlPage(onHomePreview: () {
-                  if (mounted) setState(() { _ownerMarketplacePreview = true; tab = 0; });
-                }))),
+                onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const OwnerMarketplaceControlPage())),
                 icon:const Icon(Icons.admin_panel_settings_outlined),label:const Text('Owner controls • All shops, listings & marketplace')))),
             ],
-            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
+            Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerAccountPage(languageCode:appLanguage))),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             if(role!='support') Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger'))))),
           ]);
           return const SizedBox.shrink();
