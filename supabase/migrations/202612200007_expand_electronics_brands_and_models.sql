@@ -74,4 +74,53 @@ select n.slug,p.id,n.sort_order,jsonb_build_object('en',n.en,'sw',n.sw,'fr',n.fr
 from nodes n join public.marketplace_categories p on p.slug=n.parent_slug
 on conflict(slug) do update set parent_id=excluded.parent_id,sort_order=excluded.sort_order,name_translations=excluded.name_translations;
 
+-- Insert the next level in a separate statement so newly seeded brands are visible as parents.
+with families(slug,parent_slug,sort_order,en,sw,fr,ar) as (values
+('galaxy-s-ultra','galaxy-s',1,'Galaxy S Ultra','Galaxy S Ultra','Galaxy S Ultra','جالاكسي S ألترا'),
+('galaxy-s-plus','galaxy-s',2,'Galaxy S Plus','Galaxy S Plus','Galaxy S Plus','جالاكسي S بلس'),
+('galaxy-s-base','galaxy-s',3,'Galaxy S','Galaxy S','Galaxy S','جالاكسي S'),
+('galaxy-a5x','galaxy-a',1,'Galaxy A5x','Galaxy A5x','Galaxy A5x','جالاكسي A5x'),
+('galaxy-a3x','galaxy-a',2,'Galaxy A3x','Galaxy A3x','Galaxy A3x','جالاكسي A3x'),
+('galaxy-z-fold','galaxy-z',1,'Galaxy Z Fold','Galaxy Z Fold','Galaxy Z Fold','جالاكسي زد فولد'),
+('galaxy-z-flip','galaxy-z',2,'Galaxy Z Flip','Galaxy Z Flip','Galaxy Z Flip','جالاكسي زد فليب'),
+('iphone-pro-max','iphone-pro',1,'iPhone Pro Max','iPhone Pro Max','iPhone Pro Max','آيفون برو ماكس'),
+('iphone-pro-regular','iphone-pro',2,'iPhone Pro','iPhone Pro','iPhone Pro','آيفون برو'),
+('iphone-plus','iphone-standard',1,'iPhone Plus','iPhone Plus','iPhone Plus','آيفون بلس'),
+('iphone-base','iphone-standard',2,'iPhone standard','iPhone kawaida','iPhone standard','آيفون العادي'),
+('redmi-note-pro','redmi-note',1,'Redmi Note Pro','Redmi Note Pro','Redmi Note Pro','ريدمي نوت برو'),
+('redmi-note-standard','redmi-note',2,'Redmi Note','Redmi Note','Redmi Note','ريدمي نوت'),
+('spark-go','tecno-spark',1,'Spark Go','Spark Go','Spark Go','سبارك جو'),
+('spark-pro','tecno-spark',2,'Spark Pro','Spark Pro','Spark Pro','سبارك برو'),
+('camon-pro','tecno-camon',1,'Camon Pro','Camon Pro','Camon Pro','كامون برو'),
+('camon-standard','tecno-camon',2,'Camon','Camon','Camon','كامون'),
+('hot-pro','infinix-hot',1,'Hot Pro','Hot Pro','Hot Pro','هوت برو'),
+('note-pro','infinix-note',1,'Note Pro','Note Pro','Note Pro','نوت برو'),
+('hp-probook','laptop-hp',3,'ProBook','ProBook','ProBook','برو بوك'),
+('hp-omen','laptop-hp',4,'OMEN','OMEN','OMEN','أومن'),
+('dell-xps','laptop-dell',3,'XPS','XPS','XPS','إكس بي إس'),
+('dell-vostro','laptop-dell',4,'Vostro','Vostro','Vostro','فوسترو'),
+('lenovo-yoga','laptop-lenovo',3,'Yoga','Yoga','Yoga','يوجا'),
+('lenovo-legion','laptop-lenovo',4,'Legion','Legion','Legion','ليجن'),
+('asus-vivobook','laptop-asus',1,'VivoBook','VivoBook','VivoBook','فيفو بوك'),
+('asus-zenbook','laptop-asus',2,'ZenBook','ZenBook','ZenBook','زين بوك'),
+('acer-aspire','laptop-acer',1,'Aspire','Aspire','Aspire','أسباير'),
+('acer-nitro','laptop-acer',2,'Nitro','Nitro','Nitro','نيترو'),
+('macbook-air-m','macbook-air',1,'MacBook Air M series','MacBook Air M series','MacBook Air M','ماك بوك إير M'),
+('macbook-pro-m','macbook-pro',1,'MacBook Pro M series','MacBook Pro M series','MacBook Pro M','ماك بوك برو M'),
+('tv-samsung-crystal','tv-samsung',3,'Crystal UHD','Crystal UHD','Crystal UHD','كريستال UHD'),
+('tv-lg-nanocell','tv-lg',1,'NanoCell','NanoCell','NanoCell','نانو سيل'),
+('tv-tcl-qled','tv-tcl',1,'TCL QLED','TCL QLED','TCL QLED','تي سي إل QLED'),
+('tv-hisense-uled','tv-hisense',1,'Hisense ULED','Hisense ULED','Hisense ULED','هايسنس ULED'),
+('canon-eos-r','canon-eos-mirrorless',1,'EOS R series','EOS R series','Série EOS R','كانون EOS R'),
+('canon-eos-5d','canon-eos-dslr',1,'EOS 5D series','EOS 5D series','Série EOS 5D','كانون EOS 5D'),
+('sony-alpha-a7','sony-alpha',1,'Alpha A7 series','Alpha A7 series','Série Alpha A7','سوني ألفا A7'),
+('sony-alpha-a6','sony-alpha',2,'Alpha A6 series','Alpha A6 series','Série Alpha A6','سوني ألفا A6'),
+('nikon-z5','nikon-z',1,'Nikon Z5 series','Nikon Z5 series','Série Nikon Z5','نيكون Z5'),
+('nikon-z6','nikon-z',2,'Nikon Z6 series','Nikon Z6 series','Série Nikon Z6','نيكون Z6')
+)
+insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
+select f.slug,p.id,f.sort_order,jsonb_build_object('en',f.en,'sw',f.sw,'fr',f.fr,'ar',f.ar)
+from families f join public.marketplace_categories p on p.slug=f.parent_slug
+on conflict(slug) do update set parent_id=excluded.parent_id,sort_order=excluded.sort_order,name_translations=excluded.name_translations;
+
 commit;
