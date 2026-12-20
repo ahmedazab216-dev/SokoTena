@@ -12,7 +12,7 @@ on:
       - "supabase/functions/**"
       - "supabase/migrations/**"
       - "pubspec.yaml"
-  # Build verification artifacts on main updates; never publish a public release automatically.
+  # Build verification artifacts on main updates; public publishing is gated by an explicit release marker.
   push:
     branches: [main]
     paths:
@@ -20,6 +20,8 @@ on:
       - "lib/**"
       - "test/**"
       - "assets/**"
+      - "supabase/functions/**"
+      - "supabase/migrations/**"
       - "pubspec.yaml"
   workflow_dispatch:
     inputs:
@@ -356,7 +358,7 @@ jobs:
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 14
       - name: Publish public Android APK release
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery')
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish_release == true && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/fcm-background-push' || github.ref == 'refs/heads/feature/voice-shopping-offers-discovery')) || (github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release-sokolink]'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
