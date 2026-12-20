@@ -1112,6 +1112,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Map<String, String> _marketplaceAttributeFilters = <String, String>{};
   String _marketplaceAttributeFilterCategory = '';
   String _browseSubcategory = '';
+  final List<String> _browseCategoryPath = <String>[];
   List<Map<String, dynamic>> _marketplaceCategoryRows = <Map<String, dynamic>>[];
   List<String> recentlyViewedIds = [];
   final Map<String,int> cart = {};
@@ -1973,7 +1974,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               : productQuery.ilike('attributes->>${entry.key}', '%${entry.value}%');
         }
       }
-      if (_browseSubcategory.isNotEmpty) {
+      if (_browseCategoryPath.isNotEmpty) {
+        productQuery = productQuery.contains('category_path', _browseCategoryPath);
+      } else if (_browseSubcategory.isNotEmpty) {
         productQuery = productQuery.ilike('attributes->>subcategory', '%$_browseSubcategory%');
       }
       final rows = await productQuery
@@ -2357,32 +2360,31 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   List<Map<String, dynamic>> get _browseSubcategories {
     if (category <= 0 || category >= cats.length) return const <Map<String, dynamic>>[];
     final selectedLabel = cats[category].trim().toLowerCase();
-    final canonicalSlug = switch (selectedLabel) {
-      'real estate' || 'property' => 'property',
-      'vehicles' => 'vehicles',
-      _ => '',
-    };
     final roots = _marketplaceCategoryRows.where((row) {
       if (row['parent_id'] != null) return false;
-      final slug = row['slug']?.toString() ?? '';
-      if (slug != 'vehicles' && slug != 'property') return false;
       final names = row['name_translations'] is Map
           ? Map<String, dynamic>.from(row['name_translations'] as Map)
           : <String, dynamic>{};
-      return slug == canonicalSlug ||
-          names.values.any((name) => name.toString().trim().toLowerCase() == selectedLabel);
+      return names.values.any((name) => name.toString().trim().toLowerCase() == selectedLabel) ||
+          (selectedLabel == 'real estate' && row['slug'] == 'property');
     });
     if (roots.isNotEmpty) {
       final rootId = roots.first['id']?.toString();
-      return _marketplaceCategoryRows
-          .where((row) => row['parent_id']?.toString() == rootId)
-          .toList();
+      return _marketplaceCategoryRows.where((row) => row['parent_id']?.toString() == rootId).toList();
     }
     final fallback = MarketplaceCategoryTaxonomy.subcategories[cats[category]] ?? const <String>[];
     return fallback.map((label) => <String, dynamic>{
       'slug': MarketplaceCategoryTaxonomy.slugFor(label),
       'name_translations': <String, String>{'en': label},
     }).toList();
+  }
+
+  List<Map<String, dynamic>> get _browseSelectedChildren {
+    if (_browseCategoryPath.isEmpty) return const <Map<String, dynamic>>[];
+    final selected = _marketplaceCategoryRows.where((row) => row['slug']?.toString() == _browseCategoryPath.last);
+    if (selected.isEmpty) return const <Map<String, dynamic>>[];
+    final id = selected.first['id']?.toString();
+    return _marketplaceCategoryRows.where((row) => row['parent_id']?.toString() == id).toList();
   }
   List<String> get _locationSuggestions {
     final values = <String>{
@@ -3359,6 +3361,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setState(() {
                 category=i;
                 _browseSubcategory=cats[i] == 'Motorcycles & Scooters' ? 'motorcycles' : '';
+              _browseCategoryPath.clear();
+              if (_browseSubcategory.isNotEmpty) _browseCategoryPath.add(_browseSubcategory);
                 if (shouldReload) {
                   _marketplaceAttributeFilters.clear();
                   _marketplaceAttributeFilterCategory='';
@@ -3380,11 +3384,37 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             visualDensity:VisualDensity.compact,
             label:Text(value,style:TextStyle(fontSize:10,color:selected?Colors.white:ink)),
             selected:selected,
-            onSelected:(_){setState(()=>_browseSubcategory=selected?'':key);_loadOnlineProducts();},
+            onSelected:(_){setState(() {
+              if (selected) { _browseCategoryPath.clear(); _browseSubcategory=''; }
+              else { _browseCategoryPath..clear()..add(key); _browseSubcategory=key; }
+            });_loadOnlineProducts();},
             selectedColor:green,
             backgroundColor:Theme.of(context).colorScheme.surface,
             side:BorderSide.none,
             padding:const EdgeInsets.symmetric(horizontal:5),
+          ));
+        }).toList(),
+      ))),
+    if (_browseCategoryPath.isNotEmpty && _browseSelectedChildren.isNotEmpty)
+      SliverToBoxAdapter(child:SizedBox(height:40,child:ListView(
+        scrollDirection:Axis.horizontal,
+        padding:const EdgeInsets.fromLTRB(12,0,12,2),
+        children:_browseSelectedChildren.map((row) {
+          final names=row['name_translations'] is Map ? Map<String, dynamic>.from(row['name_translations'] as Map) : <String, dynamic>{};
+          final value=(names[appLanguage] ?? names['en'] ?? row['slug'] ?? '').toString();
+          final key=row['slug'].toString();
+          final selected=_browseCategoryPath.length>1 && _browseCategoryPath.last==key;
+          return Padding(padding:const EdgeInsets.only(right:5),child:ChoiceChip(
+            materialTapTargetSize:MaterialTapTargetSize.shrinkWrap,
+            visualDensity:VisualDensity.compact,
+            label:Text(value,style:TextStyle(fontSize:10,color:selected?Colors.white:ink)),
+            selected:selected,
+            onSelected:(_){setState(() {
+              if (selected) { _browseCategoryPath.removeLast(); }
+              else { if (_browseCategoryPath.length>1) _browseCategoryPath.removeRange(1,_browseCategoryPath.length); _browseCategoryPath.add(key); }
+              _browseSubcategory=_browseCategoryPath.isEmpty?'':_browseCategoryPath.last;
+            });_loadOnlineProducts();},
+            selectedColor:green,backgroundColor:Theme.of(context).colorScheme.surface,side:BorderSide.none,padding:const EdgeInsets.symmetric(horizontal:5),
           ));
         }).toList(),
       ))),
