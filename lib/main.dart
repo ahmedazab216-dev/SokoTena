@@ -4578,6 +4578,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:4),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:_requestSuperSellerMembership,icon:const Icon(Icons.workspace_premium),label:const Text('Join Super Seller • from TZS 250,000')))),
           ]);
           if(['admin','owner','support'].contains(role)) return Column(children:[
+            if(role=='owner'||role=='admin') ...[
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => SellerShopManagementPage(languageCode:appLanguage))),
+                icon:const Icon(Icons.storefront),label:const Text('My Shop • Manage my store, departments & shelves')))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => MyListingsOrdersPage(languageCode:appLanguage))),
+                icon:const Icon(Icons.inventory_2_outlined),label:const Text('My listings & incoming orders')))),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => OwnerMarketplaceControlPage(onHomePreview: () {
+                  if (mounted) setState(() { _ownerMarketplacePreview = true; tab = 0; });
+                })),
+                icon:const Icon(Icons.admin_panel_settings_outlined),label:const Text('Owner controls • All shops, listings & marketplace')))),
+            ],
             Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_) => const SellerAccountPage())),icon:const Icon(Icons.account_balance_wallet_outlined),label:const Text('Seller account & protection review')))),
             if(role!='support') Padding(padding:const EdgeInsets.symmetric(horizontal:20,vertical:6),child:SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:_showMyCommissions,icon:const Icon(Icons.percent),label:Text(tr('Seller commission ledger'))))),
           ]);
