@@ -6441,7 +6441,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setDialog: setDialog,
             required: isVehicleListing() || isPropertyListing(),
           ),
-        if (category != 'Other' && !isPropertyListing())
+        if (category != 'Other' && !isPropertyListing() && (isVehicleListing() || selectedTaxonomyPath.length <= 1))
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
