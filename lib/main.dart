@@ -6880,6 +6880,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         setDialog(() { publishing=true; publishStatus='Checking seller access...'; });
         var awaitingModeration = false;
         String? savedProductReference;
+        final uploadedObjectPaths = <String>[];
+        var productInsertAttempted = false;
+        void rememberUploadedObjectPath(String url) {
+          final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
+          final bucketIndex = segments.indexOf('sokotena-products');
+          if (bucketIndex >= 0 && bucketIndex + 1 < segments.length) {
+            uploadedObjectPaths.add(segments.skip(bucketIndex + 1).join('/'));
+          }
+        }
         try{
           if(supabaseReady){
             final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
@@ -6896,6 +6905,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final contentType=_imageMimeTypeForExtension(ext);
               final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType);
               urls.add(url);
+              rememberUploadedObjectPath(url);
             }
             String? videoUrl;
             if(video!=null){
@@ -6903,6 +6913,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final ext=video!.path.split('.').last.toLowerCase();
               final contentType=_videoMimeTypeForExtension(ext);
               videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
+              rememberUploadedObjectPath(videoUrl!);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
             final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
@@ -6937,6 +6948,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setState(()=>myProducts.insert(0,product));await _saveProducts();
           }
         }catch(e){
+          if (supabaseReady && !productInsertAttempted && uploadedObjectPaths.isNotEmpty) {
+            try {
+              await Supabase.instance.client.storage.from('sokotena-products').remove(uploadedObjectPaths);
+            } catch (cleanupError) {
+              debugPrint('SokoLink could not clean up unreferenced listing uploads: $cleanupError');
+            }
+          }
           setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Publishing failed: $e')));
           return;
