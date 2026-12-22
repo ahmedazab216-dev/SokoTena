@@ -268,6 +268,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         typeof value === "string" && value.startsWith("sokolink-staging://")
       ).map((value) => value.slice("sokolink-staging://".length))
         .filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
+      const stagingPrefix = "sokolink-staging://";
       let publicImageUrls: string[] = [];
       let publicVideoUrl: string | null = null;
       if (finalDecision === "approved") {
