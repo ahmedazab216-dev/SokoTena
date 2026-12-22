@@ -24,6 +24,32 @@ void main() {
       ]));
     });
 
+    test('includes commercial kitchen and popcorn machine categories', () {
+      expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Equipment & Tools'],
+          contains('Restaurant & Catering Equipment'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Restaurant & Catering Equipment'],
+          contains('Commercial Kitchen Equipment'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Kitchen Equipment'],
+          containsAll(['Popcorn Machines', 'Commercial Bakery Ovens',
+            'Industrial Mixers', 'Commercial Deep Fryers']));
+    });
+
+    test('separates commercial equipment from household kitchen appliances', () {
+      expect(MarketplaceCategoryTaxonomy.subcategories['Home, Furniture & Appliances'],
+          contains('Home Appliances'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Kitchen Equipment'],
+          isNot(contains('Home Appliances')));
+    });
+
+    test('maps commercial kitchen labels to the database category slugs', () {
+      expect(MarketplaceCategoryTaxonomy.slugFor('Commercial Kitchen Equipment'),
+          'commercial-kitchen-equipment');
+      expect(MarketplaceCategoryTaxonomy.slugFor('Popcorn Machines'),
+          'popcorn-machines');
+      expect(MarketplaceCategoryTaxonomy.slugFor('Commercial Bakery Ovens'),
+          'commercial-bakery-ovens');
+    });
+
     test('normalizes static labels and database subcategory slugs consistently', () {
       expect(MarketplaceCategoryTaxonomy.slugFor('Cars'), 'cars');
       expect(MarketplaceCategoryTaxonomy.slugFor('Motorcycles & Scooters'), 'motorcycles');
