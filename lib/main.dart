@@ -3180,15 +3180,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     );
                   }
                   if (options.isNotEmpty && field['type'] != 'multiselect') {
-                    final available = options.contains('') ? options : options;
                     final current = enteredFilters[key];
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: DropdownButtonFormField<String>(
-                        value: available.contains(current) ? current : null,
+                        value: options.contains(current) ? current : null,
                         isExpanded: true,
                         decoration: InputDecoration(labelText: label, isDense: true),
-                        items: available.map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
+                        items: options.map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
                         onChanged: (value) {
                           if (value == null) enteredFilters.remove(key);
                           else enteredFilters[key] = value;
