@@ -31,6 +31,7 @@ jobs:
         run: |
           deno check supabase/functions/send-push-notification/index.ts
           deno check supabase/functions/sokolink-marketplace-ai/index.ts
+          deno check supabase/functions/sokolink-listing-media/index.ts
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze Flutter and Dart
