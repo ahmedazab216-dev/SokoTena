@@ -6207,9 +6207,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final storedCurrent = (attributes[keyName] ?? '').toString();
       final current = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor(storedCurrent) : storedCurrent;
       final selectableOptions = options.contains('Other') ? options : [...options, 'Other'];
+      final otherValue = keyName == 'subcategory' ? MarketplaceCategoryTaxonomy.slugFor('Other') : 'Other';
       final selectedValue = keyName == 'subcategory'
           ? (selectableOptions.map(MarketplaceCategoryTaxonomy.slugFor).contains(current) ? current : null)
           : (selectableOptions.contains(current) ? current : null);
+      final isOtherSelected = current == otherValue;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         DropdownButtonFormField<String>(
           key: ValueKey('${keyName}_${category}_${selectedSubcategorySlug ?? ''}_${selectableOptions.length}'),
@@ -6229,7 +6231,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             scheduleDraftSave();
           },
         ),
-        if (current == 'Other')
+        if (isOtherSelected)
           TextFormField(
             key: ValueKey('${keyName}_other_${attributes['${keyName}_other'] ?? ''}'),
             initialValue: (attributes['${keyName}_other'] ?? '').toString(),
@@ -6279,10 +6281,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final selected = attributes[keyName] is List
           ? List<String>.from(attributes[keyName] as List)
           : <String>[];
+      final selectableOptions = options.contains('Other') ? options : [...options, 'Other'];
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Align(alignment: Alignment.centerLeft, child: Text(label, style: const TextStyle(fontWeight: FontWeight.w600))),
         const SizedBox(height: 4),
-        Wrap(spacing: 6, runSpacing: 2, children: options.map((value) => FilterChip(
+        Wrap(spacing: 6, runSpacing: 2, children: selectableOptions.map((value) => FilterChip(
           label: Text(value),
           selected: selected.contains(value),
           onSelected: publishing ? null : (checked) {
@@ -6291,12 +6294,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 if (!selected.contains(value)) selected.add(value);
               } else {
                 selected.remove(value);
+                if (value == 'Other') attributes.remove('${keyName}_other');
               }
               attributes[keyName] = List<String>.from(selected);
             });
             scheduleDraftSave();
           },
         )).toList()),
+        if (selected.contains('Other'))
+          TextFormField(
+            key: ValueKey('${keyName}_other_${attributes['${keyName}_other'] ?? ''}'),
+            initialValue: (attributes['${keyName}_other'] ?? '').toString(),
+            enabled: !publishing,
+            decoration: InputDecoration(labelText: '$label — specify other'),
+            onChanged: (value) { attributes['${keyName}_other'] = value.trim(); scheduleDraftSave(); },
+          ),
       ]);
     }
 
