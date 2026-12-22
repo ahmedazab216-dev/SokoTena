@@ -25,7 +25,7 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
   Future<void> _loadProducts() async {
     try {
       final rows = await _db.from('products')
-        .select('id,name,category,description,price_tzs,location,image_url,is_active,moderation_status,moderation_reason,created_at')
+        .select('id,name,category,description,price_tzs,location,image_url,attributes,category_path,is_active,moderation_status,moderation_reason,created_at')
         .eq('seller_id', _uid).eq('country_code','TZ')
         .order('created_at', ascending:false);
       if (!mounted) return;
@@ -48,6 +48,11 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
     final price = TextEditingController(text:(row['price_tzs']??'').toString());
     final description = TextEditingController(text:(row['description']??'').toString());
     final location = TextEditingController(text:(row['location']??'').toString());
+    final attributes = Map<String,dynamic>.from(row['attributes'] as Map? ?? const <String,dynamic>{});
+    final otherControllers = <String,TextEditingController>{
+      for (final entry in attributes.entries.where((entry) => entry.key.endsWith('_other')))
+        entry.key: TextEditingController(text:entry.value.toString()),
+    };
     final ok = await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:const Text('Edit listing'),
       content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -55,6 +60,19 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
         TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Price (TZS)')),
         TextField(controller:description,maxLines:3,decoration:const InputDecoration(labelText:'Description')),
         TextField(controller:location,decoration:const InputDecoration(labelText:'Location')),
+        if (otherControllers.isNotEmpty) ...[
+          const SizedBox(height:8),
+          const Align(alignment:Alignment.centerLeft,child:Text('Custom Other values',style:TextStyle(fontWeight:FontWeight.w700))),
+          ...otherControllers.entries.map((entry)=>Padding(
+            padding:const EdgeInsets.only(top:6),
+            child:TextField(
+              controller:entry.value,
+              decoration:InputDecoration(
+                labelText:'${entry.key.replaceAll('_other','').replaceAll('_',' ')} — specify other',
+              ),
+            ),
+          )),
+        ],
       ])),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save changes'))],
     ));
@@ -64,9 +82,15 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
         _note('Enter a title and a valid price.'); 
       } else {
         try {
+          for (final entry in otherControllers.entries) {
+            final value = entry.value.text.trim();
+            if (value.isEmpty) attributes.remove(entry.key);
+            else attributes[entry.key] = value;
+          }
           await _db.from('products').update({
             'name':name.text.trim(),'price_tzs':amount,'price_amount':amount,
             'description':description.text.trim(),'location':location.text.trim(),
+            'attributes':attributes,
             'updated_at':DateTime.now().toUtc().toIso8601String(),
           }).eq('id',row['id']).eq('seller_id',_uid);
           try {
@@ -83,6 +107,9 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
       }
     }
     name.dispose();price.dispose();description.dispose();location.dispose();
+    for (final controller in otherControllers.values) {
+      controller.dispose();
+    }
   }
 
   Future<void> _hide(Map<String,dynamic> row) async {
