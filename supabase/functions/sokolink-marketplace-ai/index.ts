@@ -276,6 +276,13 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         : "needs_review";
       const admin = createClient(supabaseUrl, serviceRoleKey!);
       const approvedMedia: string[] = [];
+      const publishedPaths: string[] = [];
+      const cleanupPublishedMedia = async () => {
+        if (publishedPaths.length > 0) {
+          const cleanup = await admin.storage.from("sokotena-products").remove(publishedPaths);
+          if (cleanup.error) console.error("Could not roll back partially published listing media", cleanup.error.message);
+        }
+      };
       let approvedVideoUrl = product.video_url as string | null;
       if (finalDecision === "approved") {
         // Copy private media into the public catalogue only after high-confidence approval.
@@ -283,6 +290,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           const downloaded = await admin.storage.from(pendingBucket).download(objectPath);
           if (downloaded.error || !downloaded.data) {
             console.error("Approved listing media could not be read from private storage", downloaded.error?.message);
+            await cleanupPublishedMedia();
             return respond({ error: "The listing passed review, but its private media could not be safely published. It remains unpublished." }, 503);
           }
           const copied = await admin.storage.from("sokotena-products").upload(objectPath, downloaded.data, {
@@ -291,8 +299,10 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           });
           if (copied.error) {
             console.error("Approved listing media could not be copied to public storage", copied.error.message);
+            await cleanupPublishedMedia();
             return respond({ error: "The listing passed review, but its media could not be safely published. It remains unpublished." }, 503);
           }
+          publishedPaths.push(objectPath);
           approvedMedia.push(admin.storage.from("sokotena-products").getPublicUrl(objectPath).data.publicUrl);
         }
         const videoValue = typeof product.video_url === "string" ? product.video_url : "";
@@ -304,6 +314,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
             if (parsedVideo.origin === new URL(supabaseUrl).origin && videoPath.startsWith(user.id + "/videos/") && !videoPath.split("/").some((part) => !part || part === "." || part === "..")) {
               const downloadedVideo = await admin.storage.from(pendingBucket).download(videoPath);
               if (downloadedVideo.error || !downloadedVideo.data) {
+                await cleanupPublishedMedia();
                 return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
               }
               const copiedVideo = await admin.storage.from("sokotena-products").upload(videoPath, downloadedVideo.data, {
@@ -311,8 +322,10 @@ Rules: describe only visible product characteristics; do not infer condition, fu
                 contentType: downloadedVideo.data.type || undefined,
               });
               if (copiedVideo.error) {
+                await cleanupPublishedMedia();
                 return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
               }
+              publishedPaths.push(videoPath);
               approvedVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(videoPath).data.publicUrl;
             }
           } catch {
@@ -320,8 +333,10 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           }
         }
       }
-      const approvedImageUrls = finalDecision === "approved" && approvedMedia.length > 0
-        ? approvedMedia
+      const legacyPublicUrls = ((product.image_urls as string[] | null) ?? [product.image_url as string])
+        .filter((url): url is string => typeof url === "string" && url.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/"));
+      const approvedImageUrls = finalDecision === "approved"
+        ? [...legacyPublicUrls, ...approvedMedia]
         : (product.image_urls as string[] | null) ?? [product.image_url as string];
       const { data: updatedRow, error: updateError } = await admin.from("products").update({
         ...(finalDecision === "approved" ? {
@@ -335,6 +350,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         is_active: finalDecision === "approved",
       }).eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
       if (updateError || !updatedRow) {
+        if (finalDecision === "approved") await cleanupPublishedMedia();
         console.error("AI moderation could not finalize listing", {
           code: updateError?.code ?? "no_pending_row",
           message: updateError?.message?.slice(0, 200) ?? "The pending listing was already reviewed or changed.",
