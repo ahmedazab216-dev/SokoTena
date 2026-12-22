@@ -28,8 +28,25 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
         .select('id,name,category,description,price_tzs,location,image_url,attributes,category_path,is_active,moderation_status,moderation_reason,created_at')
         .eq('seller_id', _uid).eq('country_code','TZ')
         .order('created_at', ascending:false);
+      final products = List<Map<String,dynamic>>.from(rows);
+      const stagingPrefix = 'sokolink-staging://';
+      for (final product in products) {
+        final storedUrl = (product['image_url'] ?? '').toString();
+        if (!storedUrl.startsWith(stagingPrefix)) continue;
+        final objectPath = storedUrl.substring(stagingPrefix.length);
+        if (!objectPath.startsWith('$_uid/')) continue;
+        try {
+          final signed = await _db.storage
+            .from('sokotena-product-staging')
+            .createSignedUrl(objectPath, 3600);
+          product['image_url'] = signed;
+        } catch (error) {
+          debugPrint('SokoLink could not sign the seller private listing photo: $error');
+          product['image_url'] = null;
+        }
+      }
       if (!mounted) return;
-      setState(() { _products = List<Map<String,dynamic>>.from(rows); _loadingProducts=false; _productError=null; });
+      setState(() { _products = products; _loadingProducts=false; _productError=null; });
     } catch(e) { if(mounted) setState(() { _loadingProducts=false; _productError=e.toString(); }); }
   }
 
