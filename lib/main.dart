@@ -6226,7 +6226,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onChanged: publishing ? null : (value) {
             setDialog(() {
               attributes[keyName] = value ?? '';
-              if (value != 'Other') attributes.remove('${keyName}_other');
+              if (value != otherValue) attributes.remove('${keyName}_other');
             });
             scheduleDraftSave();
           },
