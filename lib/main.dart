@@ -6931,6 +6931,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':savedProductReference,'language':appLanguage});
               final moderationData=moderation.data is Map ? Map<String,dynamic>.from(moderation.data as Map) : <String,dynamic>{};
               final moderationStatus=(moderationData['moderation_status']??'').toString();
+              if (moderationData['approved'] == true && moderationData['image_urls'] is List) {
+                final approvedUrls = (moderationData['image_urls'] as List).map((value) => value.toString()).toList();
+                if (approvedUrls.isNotEmpty) {
+                  urls
+                    ..clear()
+                    ..addAll(approvedUrls);
+                }
+                videoUrl = moderationData['video_url']?.toString();
+              }
               if(moderationData['approved']!=true){
                 final reason=(moderationData['reason']??moderationData['error']??'The listing is not approved yet.').toString();
                 if(moderationStatus == 'rejected') {
