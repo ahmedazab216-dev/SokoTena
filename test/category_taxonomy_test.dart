@@ -39,6 +39,15 @@ void main() {
           isNot(contains('Small appliances')));
     });
 
+    test('maps commercial kitchen labels to the database category slugs', () {
+      expect(MarketplaceCategoryTaxonomy.slugFor('Commercial Kitchen Equipment'),
+          'commercial-kitchen-equipment');
+      expect(MarketplaceCategoryTaxonomy.slugFor('Popcorn Machines'),
+          'popcorn-machines');
+      expect(MarketplaceCategoryTaxonomy.slugFor('Commercial Bakery Ovens'),
+          'commercial-bakery-ovens');
+    });
+
     test('normalizes static labels and database subcategory slugs consistently', () {
       expect(MarketplaceCategoryTaxonomy.slugFor('Cars'), 'cars');
       expect(MarketplaceCategoryTaxonomy.slugFor('Motorcycles & Scooters'), 'motorcycles');
