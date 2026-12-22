@@ -52,7 +52,7 @@ with seed(slug, parent_slug, sort_order, en, sw, fr, ar) as (
     ('commercial-food-preparation','commercial-kitchen-equipment',7,'Commercial food preparation equipment','Vifaa vya kuandaa chakula vya biashara','Équipement professionnel de préparation alimentaire','معدات تحضير الطعام التجارية'),
     ('beverage-coffee-equipment','commercial-kitchen-equipment',8,'Beverage & coffee equipment','Vifaa vya vinywaji na kahawa','Équipement pour boissons et café','معدات المشروبات والقهوة'),
     ('food-display-warming','commercial-kitchen-equipment',9,'Food display & warming equipment','Vifaa vya kuonyesha na kupasha chakula','Équipement de présentation et maintien au chaud','معدات عرض وتسخين الطعام'),
-    ('catering-supplies','commercial-kitchen-equipment',10,'Catering supplies','Vifaa vya upishi wa hafla','Fournitures de restauration','مستلزمات تقديم الطعام')
+    ('catering-supplies','restaurant-equipment',2,'Catering supplies','Vifaa vya upishi wa hafla','Fournitures de restauration','مستلزمات تقديم الطعام')
 )
 insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
 select s.slug,p.id,s.sort_order,jsonb_build_object('en',s.en,'sw',s.sw,'fr',s.fr,'ar',s.ar)
