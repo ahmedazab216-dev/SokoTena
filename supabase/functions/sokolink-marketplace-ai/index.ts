@@ -125,11 +125,16 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
     if (product.moderation_status !== "pending") return respond({ error: "This listing is not awaiting moderation." }, 409);
     const rawUrls = Array.isArray(product.image_urls) ? product.image_urls : [product.image_url];
     const stagingPrefix = "sokolink-staging://";
+    const existingPublicUrls = rawUrls.filter((value): value is string =>
+      typeof value === "string" && value.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/")
+    ).slice(0, 6);
     const stagingPaths = rawUrls.filter((value): value is string =>
       typeof value === "string" && value.startsWith(stagingPrefix)
     ).map((value) => value.slice(stagingPrefix.length)).filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
-    if (stagingPaths.length < 1 || !serviceRoleKey) return respond({ error: "A valid private listing photo is required for moderation." }, 422);
-    const signedUrls: string[] = [];
+    if (existingPublicUrls.length + stagingPaths.length < 1 || (stagingPaths.length > 0 && !serviceRoleKey)) {
+      return respond({ error: "A valid listing photo is required for moderation." }, 422);
+    }
+    const signedUrls = [...existingPublicUrls];
     for (const path of stagingPaths) {
       const { data: signed, error: signError } = await admin.storage.from("sokotena-product-staging").createSignedUrl(path, 300);
       if (signError || !signed?.signedUrl) return respond({ error: "The private listing photo could not be opened for review." }, 503);
@@ -264,13 +269,17 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       }
       const moderationRawUrls = Array.isArray(moderationMediaRow.image_urls)
         ? moderationMediaRow.image_urls : [moderationMediaRow.image_url];
-      const stagingPaths = moderationRawUrls.filter((value): value is string =>
-        typeof value === "string" && value.startsWith("sokolink-staging://")
-      ).map((value) => value.slice("sokolink-staging://".length))
-        .filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
       const stagingPrefix = "sokolink-staging://";
-      let publicImageUrls: string[] = [];
-      let publicVideoUrl: string | null = null;
+      const publicImageUrls = moderationRawUrls.filter((value): value is string =>
+        typeof value === "string" && value.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/")
+      ).slice(0, 6);
+      const stagingPaths = moderationRawUrls.filter((value): value is string =>
+        typeof value === "string" && value.startsWith(stagingPrefix)
+      ).map((value) => value.slice(stagingPrefix.length))
+        .filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
+      let publicVideoUrl: string | null = typeof moderationMediaRow.video_url === "string"
+        && moderationMediaRow.video_url.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/")
+        ? moderationMediaRow.video_url : null;
       if (finalDecision === "approved") {
         for (const path of stagingPaths) {
           const { error: copyError } = await admin.storage.from("sokotena-product-staging")
