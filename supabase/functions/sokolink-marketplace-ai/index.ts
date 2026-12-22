@@ -256,6 +256,18 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         ? "rejected"
         : "needs_review";
       const admin = createClient(supabaseUrl, serviceRoleKey!);
+      const { data: moderationMediaRow, error: mediaRowError } = await admin.from("products")
+        .select("image_urls,image_url,video_url")
+        .eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").maybeSingle();
+      if (mediaRowError || !moderationMediaRow) {
+        return respond({ error: "The pending listing media record could not be verified." }, 404);
+      }
+      const moderationRawUrls = Array.isArray(moderationMediaRow.image_urls)
+        ? moderationMediaRow.image_urls : [moderationMediaRow.image_url];
+      const stagingPaths = moderationRawUrls.filter((value): value is string =>
+        typeof value === "string" && value.startsWith("sokolink-staging://")
+      ).map((value) => value.slice("sokolink-staging://".length))
+        .filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
       let publicImageUrls: string[] = [];
       let publicVideoUrl: string | null = null;
       if (finalDecision === "approved") {
@@ -268,8 +280,8 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           }
           publicImageUrls.push(admin.storage.from("sokotena-products").getPublicUrl(path).data.publicUrl);
         }
-        if (typeof product.video_url === "string" && product.video_url.startsWith(stagingPrefix)) {
-          const videoPath = product.video_url.slice(stagingPrefix.length);
+        if (typeof moderationMediaRow.video_url === "string" && moderationMediaRow.video_url.startsWith(stagingPrefix)) {
+          const videoPath = moderationMediaRow.video_url.slice(stagingPrefix.length);
           if (videoPath.startsWith(user.id + "/")) {
             const { error: videoCopyError } = await admin.storage.from("sokotena-product-staging")
               .copy(videoPath, videoPath, { destinationBucket: "sokotena-products" });
@@ -302,8 +314,8 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
       if (finalDecision === "approved" && stagingPaths.length > 0) {
-        const videoPath = typeof product.video_url === "string" && product.video_url.startsWith(stagingPrefix)
-          ? product.video_url.slice(stagingPrefix.length) : null;
+        const videoPath = typeof moderationMediaRow.video_url === "string" && moderationMediaRow.video_url.startsWith(stagingPrefix)
+          ? moderationMediaRow.video_url.slice(stagingPrefix.length) : null;
         const cleanupPaths = [...stagingPaths, ...(videoPath && videoPath.startsWith(user.id + "/") ? [videoPath] : [])];
         const { error: cleanupError } = await admin.storage.from("sokotena-product-staging").remove(cleanupPaths);
         if (cleanupError) console.error("Approved private staging media cleanup deferred", cleanupError.message.slice(0, 180));
