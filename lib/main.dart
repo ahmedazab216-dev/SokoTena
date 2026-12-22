@@ -3010,110 +3010,203 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _showMarketplaceAttributeFilters() async {
     if (category <= 0 || category >= cats.length) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose Vehicles or Real Estate first.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Choose a category first.')));
       return;
     }
-    // These browse chips are aliases for the canonical root categories stored on listings.
     final selectedCategory = switch (cats[category]) {
       'Real Estate' => 'Property',
       'Motorcycles & Scooters' => 'Vehicles',
       final value => value,
     };
-    final isVehicle = selectedCategory == 'Vehicles';
-    final isProperty = selectedCategory == 'Real Estate' || selectedCategory == 'Property';
-    if (!isVehicle && !isProperty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('These filters are available for Vehicles and Real Estate categories.')));
+
+    // Read filterable fields from the same database taxonomy used by Add Product.
+    // This keeps category filters in sync when new departments or attributes are added.
+    final fields = <Map<String, dynamic>>[];
+    try {
+      var categoryRows = _marketplaceCategoryRows;
+      if (categoryRows.isEmpty) {
+        final rows = await Supabase.instance.client
+            .from('marketplace_categories')
+            .select('id,slug,parent_id,name_translations')
+            .eq('is_active', true);
+        categoryRows = rows.map((row) => Map<String, dynamic>.from(row)).toList();
+      }
+      bool matchesRoot(Map<String, dynamic> row) {
+        if (row['parent_id'] != null) return false;
+        final names = row['name_translations'] is Map
+            ? Map<String, dynamic>.from(row['name_translations'] as Map)
+            : <String, dynamic>{};
+        final label = (names['en'] ?? row['slug'] ?? '').toString().toLowerCase();
+        return label == selectedCategory.toLowerCase() ||
+            (selectedCategory == 'Property' && label == 'real estate');
+      }
+      final roots = categoryRows.where(matchesRoot).toList();
+      if (roots.isNotEmpty) {
+        final ids = <String>{roots.first['id'].toString()};
+        var changed = true;
+        while (changed) {
+          changed = false;
+          for (final row in categoryRows) {
+            final parent = row['parent_id']?.toString();
+            final id = row['id']?.toString();
+            if (parent != null && ids.contains(parent) && id != null && ids.add(id)) {
+              changed = true;
+            }
+          }
+        }
+        final attributeRows = await Supabase.instance.client
+            .from('marketplace_category_attributes')
+            .select('category_id,attribute_key,label_translations,input_type,options,sort_order')
+            .eq('is_filterable', true)
+            .inFilter('category_id', ids.toList())
+            .order('sort_order');
+        final byKey = <String, Map<String, dynamic>>{};
+        for (final raw in attributeRows) {
+          final row = Map<String, dynamic>.from(raw);
+          final key = row['attribute_key']?.toString() ?? '';
+          if (key.isEmpty) continue;
+          final existing = byKey[key];
+          final options = row['options'] is List
+              ? (row['options'] as List).map((value) => value.toString()).toList()
+              : <String>[];
+          if (existing == null) {
+            final translations = row['label_translations'] is Map
+                ? Map<String, dynamic>.from(row['label_translations'] as Map)
+                : <String, dynamic>{};
+            byKey[key] = {
+              'key': key,
+              'label': (translations[appLanguage] ?? translations['en'] ?? key).toString(),
+              'type': row['input_type']?.toString() ?? 'text',
+              'options': options,
+            };
+          } else {
+            final merged = List<String>.from(existing['options'] as List);
+            for (final option in options) {
+              if (!merged.contains(option)) merged.add(option);
+            }
+            existing['options'] = merged;
+          }
+        }
+        fields.addAll(byKey.values);
+      }
+    } catch (error) {
+      debugPrint('SokoLink database filter attributes unavailable: $error');
+    }
+
+    // Keep a safe fallback for older deployments that have not applied taxonomy migrations.
+    if (fields.isEmpty && (selectedCategory == 'Vehicles' || selectedCategory == 'Property')) {
+      final fallback = selectedCategory == 'Vehicles'
+          ? <Map<String, dynamic>>[
+              {'key':'make','label':'Brand / make'}, {'key':'model','label':'Model'},
+              {'key':'year','label':'Year'}, {'key':'body_type','label':'Body type'},
+              {'key':'transmission','label':'Transmission'}, {'key':'fuel','label':'Fuel type'},
+              {'key':'drivetrain','label':'Drivetrain'}, {'key':'registered','label':'Registered in Tanzania'},
+              {'key':'import_status','label':'Import / customs status'}, {'key':'steering','label':'Steering'},
+              {'key':'colour','label':'Colour'}, {'key':'powertrain_type','label':'Powertrain type'},
+              {'key':'mileage_km','label':'Mileage (km)'}, {'key':'engine_cc','label':'Engine capacity (cc)'},
+              {'key':'district','label':'City / district'}, {'key':'part_type','label':'Spare part category'},
+              {'key':'part_condition','label':'Part condition'}, {'key':'compatible_year_range','label':'Compatible vehicle year(s)'},
+              {'key':'part_number','label':'Part number'}, {'key':'warranty','label':'Warranty available'},
+              {'key':'service_type','label':'Vehicle service type'}, {'key':'service_area','label':'Service area / district'},
+            ]
+          : <Map<String, dynamic>>[
+              {'key':'property_type','label':'Property type'}, {'key':'listing_type','label':'Sale or rent'},
+              {'key':'bedrooms','label':'Bedrooms'}, {'key':'rooms','label':'Total rooms'},
+              {'key':'bathrooms','label':'Bathrooms'}, {'key':'area_m2','label':'Area (m²)'},
+              {'key':'furnished','label':'Furnished'}, {'key':'ownership','label':'Ownership'},
+              {'key':'floor','label':'Floor'}, {'key':'facilities','label':'Facilities & amenities'},
+              {'key':'land_size_m2','label':'Land size (m²)'}, {'key':'land_use','label':'Land use'},
+              {'key':'title_status','label':'Title / document status'}, {'key':'zoning','label':'Zoning / permitted use'},
+              {'key':'road_access','label':'Road access'}, {'key':'plot_frontage_m','label':'Plot frontage (m)'},
+              {'key':'utilities','label':'Utilities available'}, {'key':'district','label':'City / district'},
+              {'key':'ward','label':'Ward / neighbourhood'}, {'key':'street','label':'Street / landmark'},
+            ];
+      fields.addAll(fallback);
+    }
+    if (!fields.any((field) => field['key'] == 'condition')) {
+      fields.add({'key':'condition','label':'Condition','type':'text','options':<String>[]});
+    }
+    if (fields.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No filters are configured for this category yet.')));
       return;
     }
-    final fields = isVehicle
-      ? <Map<String, String>>[
-          {'key':'make','label':'Brand / make'},
-          {'key':'model','label':'Model'},
-          {'key':'year','label':'Year'},
-          {'key':'body_type','label':'Body type'},
-          {'key':'transmission','label':'Transmission'},
-          {'key':'fuel','label':'Fuel type'},
-          {'key':'drivetrain','label':'Drivetrain'},
-          {'key':'registered','label':'Registered in Tanzania'},
-          {'key':'import_status','label':'Import / customs status'},
-          {'key':'steering','label':'Steering'},
-          {'key':'colour','label':'Colour'},
-          {'key':'powertrain_type','label':'Powertrain type'},
-          {'key':'mileage_km','label':'Mileage (km)'},
-          {'key':'engine_cc','label':'Engine capacity (cc)'},
-          {'key':'district','label':'City / district'},
-          {'key':'part_type','label':'Spare part category'},
-          {'key':'compatible_make_model','label':'Compatible make / model'},
-          {'key':'part_condition','label':'Part condition'},
-          {'key':'compatible_year_range','label':'Compatible vehicle year(s)'},
-          {'key':'tyre_size','label':'Tyre size'},
-          {'key':'tyre_brand','label':'Tyre brand'},
-          {'key':'rim_diameter','label':'Rim diameter (inches)'},
-          {'key':'tyre_condition','label':'Tyre condition'},
-          {'key':'quantity','label':'Quantity available'},
-          {'key':'part_number','label':'Part number'},
-          {'key':'warranty','label':'Warranty available'},
-          {'key':'service_type','label':'Vehicle service type'},
-          {'key':'service_area','label':'Service area / district'},
-          {'key':'condition','label':'Condition'},
-        ]
-      : <Map<String, String>>[
-          {'key':'property_type','label':'Property type'},
-          {'key':'listing_type','label':'Sale or rent'},
-          {'key':'bedrooms','label':'Bedrooms'},
-          {'key':'rooms','label':'Total rooms'},
-          {'key':'bathrooms','label':'Bathrooms'},
-          {'key':'area_m2','label':'Area (m²)'},
-          {'key':'furnished','label':'Furnished'},
-          {'key':'ownership','label':'Ownership'},
-          {'key':'floor','label':'Floor'},
-          {'key':'facilities','label':'Facilities & amenities'},
-          {'key':'land_size_m2','label':'Land size (m²)'},
-          {'key':'land_use','label':'Land use'},
-          {'key':'title_status','label':'Title / document status'},
-          {'key':'zoning','label':'Zoning / permitted use'},
-          {'key':'road_access','label':'Road access'},
-          {'key':'plot_frontage_m','label':'Plot frontage (m)'},
-          {'key':'utilities','label':'Utilities available'},
-          {'key':'district','label':'City / district'},
-          {'key':'ward','label':'Ward / neighbourhood'},
-          {'key':'street','label':'Street / landmark'},
-          {'key':'condition','label':'Condition'},
-        ];
+
     final controllers = <String, TextEditingController>{
       for (final field in fields)
-        field['key']!: TextEditingController(
-          text: _marketplaceAttributeFilterCategory == selectedCategory
-              ? (_marketplaceAttributeFilters[field['key']] ?? '')
-              : '',
-        ),
+        if ((field['options'] is! List) || (field['options'] as List).isEmpty || field['type'] == 'multiselect')
+          field['key']!.toString(): TextEditingController(
+            text: _marketplaceAttributeFilterCategory == selectedCategory
+                ? (_marketplaceAttributeFilters[field['key']!.toString()] ?? '')
+                : '',
+          ),
+    };
+    final enteredFilters = <String, String>{
+      if (_marketplaceAttributeFilterCategory == selectedCategory) ..._marketplaceAttributeFilters,
     };
     String? action;
-    Map<String, String> enteredFilters = <String, String>{};
     try {
       action = await showDialog<String>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(tr('Vehicle / property filters')),
+          title: Text('${tr('Filters')} — ${selectedCategory}'),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: fields.map((field) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: controllers[field['key']],
-                    textCapitalization: TextCapitalization.words,
-                    keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m','rim_diameter','quantity'}.contains(field['key'])
-                        ? TextInputType.number : TextInputType.text,
-                    decoration: InputDecoration(
-                      labelText: MarketplaceCategoryTaxonomy.label(field['label']!, appLanguage),
-                      hintText: tr('Enter any value'),
-                      isDense: true,
+                children: fields.map((field) {
+                  final key = field['key']!.toString();
+                  final label = MarketplaceCategoryTaxonomy.label(field['label']?.toString() ?? key, appLanguage);
+                  final options = field['options'] is List
+                      ? (field['options'] as List).map((value) => value.toString()).toList()
+                      : <String>[];
+                  if (field['type'] == 'boolean') {
+                    final values = const ['true','false'];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: DropdownButtonFormField<String>(
+                        value: values.contains(enteredFilters[key]) ? enteredFilters[key] : null,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: label, isDense: true),
+                        items: [
+                          DropdownMenuItem<String>(value: 'true', child: Text(tr('Yes'))),
+                          DropdownMenuItem<String>(value: 'false', child: Text(tr('No'))),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) enteredFilters.remove(key);
+                          else enteredFilters[key] = value;
+                        },
+                      ),
+                    );
+                  }
+                  if (options.isNotEmpty && field['type'] != 'multiselect') {
+                    final available = options.contains('') ? options : options;
+                    final current = enteredFilters[key];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: DropdownButtonFormField<String>(
+                        value: available.contains(current) ? current : null,
+                        isExpanded: true,
+                        decoration: InputDecoration(labelText: label, isDense: true),
+                        items: available.map((value) => DropdownMenuItem<String>(value: value, child: Text(value))).toList(),
+                        onChanged: (value) {
+                          if (value == null) enteredFilters.remove(key);
+                          else enteredFilters[key] = value;
+                        },
+                      ),
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextField(
+                      controller: controllers[key],
+                      textCapitalization: TextCapitalization.words,
+                      keyboardType: const {'year','mileage_km','engine_cc','bedrooms','rooms','bathrooms','area_m2','floor','land_size_m2','frontage_m','plot_frontage_m','rim_diameter','quantity'}.contains(key)
+                          ? TextInputType.number : TextInputType.text,
+                      decoration: InputDecoration(labelText: label, hintText: tr('Enter any value'), isDense: true),
                     ),
-                  ),
-                )).toList(),
+                  );
+                }).toList(),
               ),
             ),
           ),
@@ -3125,10 +3218,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         ),
       );
       if (action == 'apply') {
-        enteredFilters = {
-          for (final entry in controllers.entries)
-            if (entry.value.text.trim().isNotEmpty) entry.key: entry.value.text.trim(),
-        };
+        for (final entry in controllers.entries) {
+          if (entry.value.text.trim().isNotEmpty) enteredFilters[entry.key] = entry.value.text.trim();
+          else enteredFilters.remove(entry.key);
+        }
       }
     } finally {
       for (final controller in controllers.values) {
