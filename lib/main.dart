@@ -126,12 +126,14 @@ Future<String> _uploadListingMediaWithRetry({
         ? '$userId/$uniqueName'
         : '$userId/$folder/$uniqueName';
     try {
-      await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(
+      final storage = Supabase.instance.client.storage.from('sokotena-pending-media');
+      await storage.uploadBinary(
         objectPath,
         await localFile.readAsBytes(),
         fileOptions: FileOptions(contentType: contentType, upsert: false),
       );
-      return Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(objectPath);
+      final signed = await storage.createSignedUrl(objectPath, 60 * 60 * 24 * 30);
+      return signed;
     } catch (error) {
       lastError = error;
       if (attempt < 3) {
@@ -139,7 +141,7 @@ Future<String> _uploadListingMediaWithRetry({
       }
     }
   }
-  throw StateError('Media upload failed after 3 attempts: $lastError');
+  throw StateError('Private media upload failed after 3 attempts: $lastError');
 }
 
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
@@ -6883,7 +6885,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         var productInsertAttempted = false;
         void rememberUploadedObjectPath(String url) {
           final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-          final bucketIndex = segments.indexOf('sokotena-products');
+          final bucketIndex = segments.indexOf('sokotena-pending-media');
           if (bucketIndex >= 0 && bucketIndex + 1 < segments.length) {
             uploadedObjectPaths.add(segments.skip(bucketIndex + 1).join('/'));
           }
@@ -6952,7 +6954,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }catch(e){
           if (supabaseReady && !productInsertAttempted && uploadedObjectPaths.isNotEmpty) {
             try {
-              await Supabase.instance.client.storage.from('sokotena-products').remove(uploadedObjectPaths);
+              await Supabase.instance.client.storage.from('sokotena-pending-media').remove(uploadedObjectPaths);
             } catch (cleanupError) {
               debugPrint('SokoLink could not clean up unreferenced listing uploads: $cleanupError');
             }
