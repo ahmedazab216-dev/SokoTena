@@ -117,7 +117,7 @@ Future<String> _uploadListingMediaWithRetry({
   if (fileSize > 15 * 1024 * 1024) {
     throw FormatException('Each listing photo or video must be 15 MB or smaller.');
   }
-
+  final client = Supabase.instance.client;
   final extension = file.path.split('.').last.toLowerCase();
   Object? lastError;
   for (var attempt = 1; attempt <= 3; attempt++) {
@@ -126,12 +126,12 @@ Future<String> _uploadListingMediaWithRetry({
         ? '$userId/$uniqueName'
         : '$userId/$folder/$uniqueName';
     try {
-      await Supabase.instance.client.storage.from('sokotena-products').uploadBinary(
+      await client.storage.from('sokotena-product-staging').uploadBinary(
         objectPath,
         await localFile.readAsBytes(),
         fileOptions: FileOptions(contentType: contentType, upsert: false),
       );
-      return Supabase.instance.client.storage.from('sokotena-products').getPublicUrl(objectPath);
+      return 'sokolink-staging://$objectPath';
     } catch (error) {
       lastError = error;
       if (attempt < 3) {
@@ -139,7 +139,7 @@ Future<String> _uploadListingMediaWithRetry({
       }
     }
   }
-  throw StateError('Media upload failed after 3 attempts: $lastError');
+  throw StateError('Private media upload failed after 3 attempts: $lastError');
 }
 
 const fcmEnabled = bool.fromEnvironment('FCM_ENABLED', defaultValue: false);
@@ -6883,9 +6883,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         var productInsertAttempted = false;
         void rememberUploadedObjectPath(String url) {
           final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
-          final bucketIndex = segments.indexOf('sokotena-products');
-          if (bucketIndex >= 0 && bucketIndex + 1 < segments.length) {
-            uploadedObjectPaths.add(segments.skip(bucketIndex + 1).join('/'));
+          const stagingPrefix = 'sokolink-staging://';
+          if (url.startsWith(stagingPrefix)) {
+            uploadedObjectPaths.add(url.substring(stagingPrefix.length));
           }
         }
         try{
@@ -6895,6 +6895,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
               return;
+            }
+            final mediaSetup = await Supabase.instance.client.functions.invoke(
+              'sokolink-listing-media',
+              body: {'mode': 'prepare'},
+            );
+            if (mediaSetup.data is! Map || (mediaSetup.data as Map)['ready'] != true) {
+              throw StateError('Private listing media storage is not ready. Please try again.');
             }
             final urls=<String>[];
             for(var i=0;i<photos.length;i++){
@@ -6952,7 +6959,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }catch(e){
           if (supabaseReady && !productInsertAttempted && uploadedObjectPaths.isNotEmpty) {
             try {
-              await Supabase.instance.client.storage.from('sokotena-products').remove(uploadedObjectPaths);
+              await Supabase.instance.client.storage.from('sokotena-product-staging').remove(uploadedObjectPaths);
             } catch (cleanupError) {
               debugPrint('SokoLink could not clean up unreferenced listing uploads: $cleanupError');
             }
