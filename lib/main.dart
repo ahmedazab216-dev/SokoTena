@@ -6882,7 +6882,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final uploadedObjectPaths = <String>[];
         var productInsertAttempted = false;
         void rememberUploadedObjectPath(String url) {
-          final segments = Uri.tryParse(url)?.pathSegments ?? const <String>[];
           const stagingPrefix = 'sokolink-staging://';
           if (url.startsWith(stagingPrefix)) {
             uploadedObjectPaths.add(url.substring(stagingPrefix.length));
