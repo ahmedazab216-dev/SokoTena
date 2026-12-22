@@ -6916,6 +6916,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               rememberUploadedObjectPath(videoUrl!);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
+            // After the insert is sent, a timeout may leave its outcome ambiguous.
+            // Keep uploaded files rather than deleting media a committed row may reference.
+            productInsertAttempted = true;
             final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
             savedProductReference = row['id'].toString();
             setDialog(()=>publishStatus='AI is checking your listing and photos...');
