@@ -28,6 +28,8 @@ void main() {
       expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Equipment & Tools'],
           contains('Restaurant & Catering Equipment'));
       expect(MarketplaceCategoryTaxonomy.subcategories['Restaurant & Catering Equipment'],
+          contains('Commercial Kitchen Equipment'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Kitchen Equipment'],
           containsAll(['Popcorn Machines', 'Commercial Bakery Ovens',
             'Industrial Mixers', 'Commercial Deep Fryers']));
     });
@@ -35,7 +37,7 @@ void main() {
     test('separates commercial equipment from household kitchen appliances', () {
       expect(MarketplaceCategoryTaxonomy.subcategories['Home Appliances'],
           contains('Small appliances'));
-      expect(MarketplaceCategoryTaxonomy.subcategories['Restaurant & Catering Equipment'],
+      expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Kitchen Equipment'],
           isNot(contains('Small appliances')));
     });
 
