@@ -35,10 +35,10 @@ void main() {
     });
 
     test('separates commercial equipment from household kitchen appliances', () {
-      expect(MarketplaceCategoryTaxonomy.subcategories['Home Appliances'],
-          contains('Small appliances'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Home, Furniture & Appliances'],
+          contains('Home Appliances'));
       expect(MarketplaceCategoryTaxonomy.subcategories['Commercial Kitchen Equipment'],
-          isNot(contains('Small appliances')));
+          isNot(contains('Home Appliances')));
     });
 
     test('maps commercial kitchen labels to the database category slugs', () {
