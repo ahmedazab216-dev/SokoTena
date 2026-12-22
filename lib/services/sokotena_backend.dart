@@ -1,6 +1,16 @@
 import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class ListingPendingModerationException implements Exception {
+  ListingPendingModerationException(this.productId, this.reason);
+  final String productId;
+  final String reason;
+
+  @override
+  String toString() =>
+      'Your listing was saved securely but is not visible yet. It is awaiting SokoLink safety review. You do not need to submit it again. Reference: $productId. $reason';
+}
+
 class SokoTenaBackend {
   SokoTenaBackend._();
   static final instance = SokoTenaBackend._();
@@ -50,18 +60,37 @@ class SokoTenaBackend {
       'is_active': false,
     }).select('id').single();
     final productId = row['id'].toString();
-    final moderation = await _client.functions.invoke('sokolink-marketplace-ai', body: {
-      'mode': 'listing_moderate',
-      'product_id': productId,
-      'language': 'en',
-    });
-    final result = moderation.data is Map
-        ? Map<String, dynamic>.from(moderation.data as Map)
-        : <String, dynamic>{};
-    if (result['approved'] != true) {
-      throw StateError('The listing remains unpublished: ${result['reason'] ?? result['error'] ?? 'AI moderation did not approve it.'}');
+    try {
+      final moderation = await _client.functions.invoke('sokolink-marketplace-ai', body: {
+        'mode': 'listing_moderate',
+        'product_id': productId,
+        'language': 'en',
+      });
+      final result = moderation.data is Map
+          ? Map<String, dynamic>.from(moderation.data as Map)
+          : <String, dynamic>{};
+      final status = (result['moderation_status'] ?? '').toString();
+      final reason = (result['reason'] ?? result['error'] ?? '').toString();
+      if (result['approved'] == true && status == 'approved') return productId;
+      if (status == 'rejected') {
+        throw StateError('The listing was not approved: ${reason.isEmpty ? 'It does not meet marketplace rules.' : reason}');
+      }
+      throw ListingPendingModerationException(
+        productId,
+        reason.isEmpty ? 'A moderator will review it before it appears to buyers.' : reason,
+      );
+    } on FunctionException catch (error) {
+      // The product row was already inserted with moderation_status=pending and
+      // is_active=false. A transient AI outage must never look like a failed
+      // insert or invite the seller to submit a duplicate listing.
+      if (error.status >= 500) {
+        throw ListingPendingModerationException(
+          productId,
+          'Automatic review is temporarily unavailable. Your listing remains hidden until review completes.',
+        );
+      }
+      rethrow;
     }
-    return productId;
   }
   Future<String> placeOrder({
     required String customerName,
