@@ -137,7 +137,7 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
     ).slice(0, 6);
     const stagingPaths = rawUrls.filter((value): value is string =>
       typeof value === "string" && value.startsWith(stagingPrefix)
-    ).map((value) => value.slice(stagingPrefix.length)).filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
+    ).map((value) => value.slice(stagingPrefix.length)).filter((path) => isOwnedStagingPath(path, user.id)).slice(0, 6);
     if (existingPublicUrls.length + stagingPaths.length < 1 || (stagingPaths.length > 0 && !serviceRoleKey)) {
       return respond({ error: "A valid listing photo is required for moderation." }, 422);
     }
