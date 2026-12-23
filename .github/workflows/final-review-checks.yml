@@ -27,7 +27,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      # Run the exact same type checks on every security-review PR update.
+      # Validate the current PR merge commit, including the private-media function.
       - name: Type-check changed Supabase Edge Functions
         run: |
           deno check supabase/functions/send-push-notification/index.ts
