@@ -91,6 +91,7 @@ Deno.serve(async (req: Request) => {
   let moderationProduct: { [key: string]: unknown } | null = null;
   const pendingBucket = "sokotena-pending-media";
   const pendingPaths: string[] = [];
+  let pendingVideoPath: string | null = null;
 
   if (mode === "listing_draft") {
     const images = Array.isArray(body.images) ? body.images : [];
@@ -154,6 +155,26 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
         safeUrls.push(signed.data.signedUrl);
       } catch {
         // Ignore malformed or foreign media references.
+      }
+    }
+    const videoValue = typeof product.video_url === "string" ? product.video_url : "";
+    const videoMarker = "/storage/v1/object/sign/" + pendingBucket + "/";
+    if (videoValue.startsWith(supabaseUrl + videoMarker)) {
+      try {
+        const parsedVideo = new URL(videoValue);
+        const markerIndex = parsedVideo.pathname.indexOf(videoMarker);
+        const videoPath = decodeURIComponent(parsedVideo.pathname.slice(markerIndex + videoMarker.length));
+        const parts = videoPath.split("/");
+        if (
+          parsedVideo.origin !== new URL(supabaseUrl).origin ||
+          !videoPath.startsWith(user.id + "/videos/") ||
+          parts.some((part) => !part || part === "." || part === "..")
+        ) {
+          return respond({ error: "The listing video reference is invalid. The listing remains unpublished." }, 422);
+        }
+        pendingVideoPath = videoPath;
+      } catch {
+        return respond({ error: "The listing video reference is invalid. The listing remains unpublished." }, 422);
       }
     }
     if (safeUrls.length < 1) return respond({ error: "A valid private listing photo is required for moderation." }, 422);
@@ -308,33 +329,22 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           publishedPaths.push(objectPath);
           approvedMedia.push(admin.storage.from("sokotena-products").getPublicUrl(objectPath).data.publicUrl);
         }
-        const videoValue = typeof moderationProduct?.video_url === "string" ? moderationProduct.video_url : "";
-        if (videoValue.startsWith(supabaseUrl + "/storage/v1/object/sign/" + pendingBucket + "/")) {
-          try {
-            const parsedVideo = new URL(videoValue);
-            const marker = "/storage/v1/object/sign/" + pendingBucket + "/";
-            const videoPath = decodeURIComponent(parsedVideo.pathname.slice(parsedVideo.pathname.indexOf(marker) + marker.length));
-            if (parsedVideo.origin === new URL(supabaseUrl).origin && videoPath.startsWith(user.id + "/videos/") && !videoPath.split("/").some((part) => !part || part === "." || part === "..")) {
-              const downloadedVideo = await admin.storage.from(pendingBucket).download(videoPath);
-              if (downloadedVideo.error || !downloadedVideo.data) {
-                await cleanupPublishedMedia();
-                return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
-              }
-              const copiedVideo = await admin.storage.from("sokotena-products").upload(videoPath, downloadedVideo.data, {
-                upsert: true,
-                contentType: downloadedVideo.data.type || undefined,
-              });
-              if (copiedVideo.error) {
-                await cleanupPublishedMedia();
-                return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
-              }
-              publishedPaths.push(videoPath);
-              approvedVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(videoPath).data.publicUrl;
-            }
-          } catch {
+        if (pendingVideoPath) {
+          const downloadedVideo = await admin.storage.from(pendingBucket).download(pendingVideoPath);
+          if (downloadedVideo.error || !downloadedVideo.data) {
             await cleanupPublishedMedia();
-            return respond({ error: "The listing video reference is invalid. The listing remains unpublished." }, 422);
+            return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
           }
+          const copiedVideo = await admin.storage.from("sokotena-products").upload(pendingVideoPath, downloadedVideo.data, {
+            upsert: true,
+            contentType: downloadedVideo.data.type || undefined,
+          });
+          if (copiedVideo.error) {
+            await cleanupPublishedMedia();
+            return respond({ error: "The listing video could not be safely published. The listing remains unpublished." }, 503);
+          }
+          publishedPaths.push(pendingVideoPath);
+          approvedVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(pendingVideoPath).data.publicUrl;
         }
       }
       const storedImageUrls = Array.isArray(moderationProduct?.image_urls)
@@ -364,9 +374,12 @@ Rules: describe only visible product characteristics; do not infer condition, fu
         });
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
-      if (finalDecision === "approved" && pendingPaths.length > 0) {
-        const removed = await admin.storage.from(pendingBucket).remove(pendingPaths);
-        if (removed.error) console.error("Approved listing private-media cleanup failed", removed.error.message);
+      if (finalDecision === "approved") {
+        const approvedPrivatePaths = [...pendingPaths, ...(pendingVideoPath ? [pendingVideoPath] : [])];
+        if (approvedPrivatePaths.length > 0) {
+          const removed = await admin.storage.from(pendingBucket).remove(approvedPrivatePaths);
+          if (removed.error) console.error("Approved listing private-media cleanup failed", removed.error.message);
+        }
       }
       return respond({
         moderation_status: finalDecision,
