@@ -87,6 +87,10 @@ Deno.serve(async (req: Request) => {
 
   let instructions = "";
   let input: unknown;
+  // Keep listing moderation state available after the shared AI response is parsed.
+  let moderationProduct: { [key: string]: unknown } | null = null;
+  const pendingBucket = "sokotena-pending-media";
+  const pendingPaths: string[] = [];
 
   if (mode === "listing_draft") {
     const images = Array.isArray(body.images) ? body.images : [];
@@ -124,8 +128,7 @@ Rules: do not invent brand, model, age, technical specifications, ownership, war
     if (productError || !product) return respond({ error: "Listing not found or access denied." }, 404);
     if (product.moderation_status !== "pending") return respond({ error: "This listing is not awaiting moderation." }, 409);
     const rawUrls = Array.isArray(product.image_urls) ? product.image_urls : [product.image_url];
-    const pendingBucket = "sokotena-pending-media";
-    const pendingPaths: string[] = [];
+    moderationProduct = product;
     const safeUrls: string[] = [];
     for (const value of rawUrls) {
       if (typeof value !== "string") continue;
@@ -283,7 +286,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           if (cleanup.error) console.error("Could not roll back partially published listing media", cleanup.error.message);
         }
       };
-      let approvedVideoUrl = product.video_url as string | null;
+      let approvedVideoUrl = typeof moderationProduct?.video_url === "string" ? moderationProduct.video_url : null;
       if (finalDecision === "approved") {
         // Copy private media into the public catalogue only after high-confidence approval.
         for (const objectPath of pendingPaths) {
@@ -305,7 +308,7 @@ Rules: describe only visible product characteristics; do not infer condition, fu
           publishedPaths.push(objectPath);
           approvedMedia.push(admin.storage.from("sokotena-products").getPublicUrl(objectPath).data.publicUrl);
         }
-        const videoValue = typeof product.video_url === "string" ? product.video_url : "";
+        const videoValue = typeof moderationProduct?.video_url === "string" ? moderationProduct.video_url : "";
         if (videoValue.startsWith(supabaseUrl + "/storage/v1/object/sign/" + pendingBucket + "/")) {
           try {
             const parsedVideo = new URL(videoValue);
@@ -329,15 +332,19 @@ Rules: describe only visible product characteristics; do not infer condition, fu
               approvedVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(videoPath).data.publicUrl;
             }
           } catch {
+            await cleanupPublishedMedia();
             return respond({ error: "The listing video reference is invalid. The listing remains unpublished." }, 422);
           }
         }
       }
-      const legacyPublicUrls = ((product.image_urls as string[] | null) ?? [product.image_url as string])
-        .filter((url): url is string => typeof url === "string" && url.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/"));
+      const storedImageUrls = Array.isArray(moderationProduct?.image_urls)
+        ? moderationProduct.image_urls.filter((url): url is string => typeof url === "string")
+        : [typeof moderationProduct?.image_url === "string" ? moderationProduct.image_url : ""];
+      const legacyPublicUrls = storedImageUrls
+        .filter((url) => url.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/"));
       const approvedImageUrls = finalDecision === "approved"
         ? [...legacyPublicUrls, ...approvedMedia]
-        : (product.image_urls as string[] | null) ?? [product.image_url as string];
+        : storedImageUrls;
       const { data: updatedRow, error: updateError } = await admin.from("products").update({
         ...(finalDecision === "approved" ? {
           image_urls: approvedImageUrls,
