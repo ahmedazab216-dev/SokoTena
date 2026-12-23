@@ -47,12 +47,13 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, secretKey);
   const bucket = "sokotena-product-staging";
   const { data: existingBucket, error: bucketError } = await admin.storage.getBucket(bucket);
+  const bucketOptions = {
+    public: false,
+    fileSizeLimit: 15 * 1024 * 1024,
+    allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/heic", "video/mp4", "video/quicktime", "video/webm"],
+  };
   if (!existingBucket) {
-    const { error: createError } = await admin.storage.createBucket(bucket, {
-      public: false,
-      fileSizeLimit: 15 * 1024 * 1024,
-      allowedMimeTypes: ["image/jpeg", "image/png", "image/webp", "image/heic", "video/mp4", "video/quicktime", "video/webm"],
-    });
+    const { error: createError } = await admin.storage.createBucket(bucket, bucketOptions);
     if (createError) {
       const { data: racedBucket, error: racedError } = await admin.storage.getBucket(bucket);
       if (racedError || !racedBucket) {
@@ -63,6 +64,18 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "Private listing storage could not be initialized. Please try again." }, 503);
       }
     }
+  }
+  // Do not trust a pre-existing bucket's configuration. Enforce private access
+  // and the expected limits on every preparation request, then verify the result.
+  const { error: updateBucketError } = await admin.storage.updateBucket(bucket, bucketOptions);
+  if (updateBucketError) {
+    console.error("Could not enforce private listing media bucket settings", updateBucketError.message.slice(0, 180));
+    return respond({ error: "Private listing storage settings could not be verified. Please try again." }, 503);
+  }
+  const { data: verifiedBucket, error: verifyBucketError } = await admin.storage.getBucket(bucket);
+  if (verifyBucketError || !verifiedBucket || verifiedBucket.public !== false) {
+    console.error("Private listing media bucket verification failed", verifyBucketError?.message ?? "Bucket is missing or public.");
+    return respond({ error: "Private listing storage is not safely configured. Please contact support." }, 503);
   }
   return respond({ ready: true, bucket, private: true });
 });
