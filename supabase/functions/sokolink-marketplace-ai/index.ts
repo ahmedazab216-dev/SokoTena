@@ -53,6 +53,13 @@ function parseJson(text: string): Json | null {
   }
 }
 
+function isOwnedStagingPath(path: string, userId: string): boolean {
+  if (path.length > 1024 || path.includes("\\") || path.startsWith("/")) return false;
+  const parts = path.split("/");
+  return parts.length >= 2 && parts[0] === userId &&
+    parts.every((part) => part.length > 0 && part !== "." && part !== "..");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
@@ -276,31 +283,44 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       const stagingPaths = moderationRawUrls.filter((value): value is string =>
         typeof value === "string" && value.startsWith(stagingPrefix)
       ).map((value) => value.slice(stagingPrefix.length))
-        .filter((path) => path.startsWith(user.id + "/")).slice(0, 6);
+        .filter((path) => isOwnedStagingPath(path, user.id)).slice(0, 6);
+      const stagingVideoPath = typeof moderationMediaRow.video_url === "string" &&
+        moderationMediaRow.video_url.startsWith(stagingPrefix)
+        ? moderationMediaRow.video_url.slice(stagingPrefix.length) : null;
+      if (stagingVideoPath !== null && !isOwnedStagingPath(stagingVideoPath, user.id)) {
+        return respond({ error: "The listing video reference is invalid. The listing remains unpublished." }, 422);
+      }
       let publicVideoUrl: string | null = typeof moderationMediaRow.video_url === "string"
         && moderationMediaRow.video_url.startsWith(supabaseUrl + "/storage/v1/object/public/sokotena-products/")
         ? moderationMediaRow.video_url : null;
+      const publishedPaths: string[] = [];
+      const rollbackPublishedMedia = async () => {
+        if (publishedPaths.length === 0) return;
+        const { error } = await admin.storage.from("sokotena-products").remove(publishedPaths);
+        if (error) console.error("Could not roll back partially published listing media", error.message.slice(0, 180));
+      };
       if (finalDecision === "approved") {
         for (const path of stagingPaths) {
           const { error: copyError } = await admin.storage.from("sokotena-product-staging")
             .copy(path, path, { destinationBucket: "sokotena-products" });
           if (copyError) {
+            await rollbackPublishedMedia();
             console.error("Approved listing media could not be published", { message: copyError.message.slice(0, 180) });
             return respond({ error: "The listing passed review but its photos could not be safely published. It remains hidden." }, 503);
           }
+          publishedPaths.push(path);
           publicImageUrls.push(admin.storage.from("sokotena-products").getPublicUrl(path).data.publicUrl);
         }
-        if (typeof moderationMediaRow.video_url === "string" && moderationMediaRow.video_url.startsWith(stagingPrefix)) {
-          const videoPath = moderationMediaRow.video_url.slice(stagingPrefix.length);
-          if (videoPath.startsWith(user.id + "/")) {
-            const { error: videoCopyError } = await admin.storage.from("sokotena-product-staging")
-              .copy(videoPath, videoPath, { destinationBucket: "sokotena-products" });
-            if (videoCopyError) {
-              console.error("Approved listing video could not be published", { message: videoCopyError.message.slice(0, 180) });
-              return respond({ error: "The listing passed review but its video could not be safely published. It remains hidden." }, 503);
-            }
-            publicVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(videoPath).data.publicUrl;
+        if (stagingVideoPath !== null) {
+          const { error: videoCopyError } = await admin.storage.from("sokotena-product-staging")
+            .copy(stagingVideoPath, stagingVideoPath, { destinationBucket: "sokotena-products" });
+          if (videoCopyError) {
+            await rollbackPublishedMedia();
+            console.error("Approved listing video could not be published", { message: videoCopyError.message.slice(0, 180) });
+            return respond({ error: "The listing passed review but its video could not be safely published. It remains hidden." }, 503);
           }
+          publishedPaths.push(stagingVideoPath);
+          publicVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(stagingVideoPath).data.publicUrl;
         }
       }
       const updatePayload: Json = {
@@ -317,18 +337,19 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       const { data: updatedRow, error: updateError } = await admin.from("products").update(updatePayload)
         .eq("id", String(body.product_id)).eq("seller_id", user.id).eq("moderation_status", "pending").select("id").maybeSingle();
       if (updateError || !updatedRow) {
+        await rollbackPublishedMedia();
         console.error("AI moderation could not finalize listing", {
           code: updateError?.code ?? "no_pending_row",
           message: updateError?.message?.slice(0, 200) ?? "The pending listing was already reviewed or changed.",
         });
         return respond({ error: "AI review finished, but the listing could not be safely updated. It remains unpublished." }, 503);
       }
-      if (finalDecision === "approved" && stagingPaths.length > 0) {
-        const videoPath = typeof moderationMediaRow.video_url === "string" && moderationMediaRow.video_url.startsWith(stagingPrefix)
-          ? moderationMediaRow.video_url.slice(stagingPrefix.length) : null;
-        const cleanupPaths = [...stagingPaths, ...(videoPath && videoPath.startsWith(user.id + "/") ? [videoPath] : [])];
-        const { error: cleanupError } = await admin.storage.from("sokotena-product-staging").remove(cleanupPaths);
-        if (cleanupError) console.error("Approved private staging media cleanup deferred", cleanupError.message.slice(0, 180));
+      if (finalDecision === "approved") {
+        const cleanupPaths = [...stagingPaths, ...(stagingVideoPath !== null ? [stagingVideoPath] : [])];
+        if (cleanupPaths.length > 0) {
+          const { error: cleanupError } = await admin.storage.from("sokotena-product-staging").remove(cleanupPaths);
+          if (cleanupError) console.error("Approved private staging media cleanup deferred", cleanupError.message.slice(0, 180));
+        }
       }
       return respond({
         moderation_status: finalDecision,
