@@ -218,9 +218,9 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
           icon: _generating ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.auto_awesome),
           label: Text(_generating ? 'Preparing your draft...' : 'Generate listing draft'),
         ),
-        if (_generated) ...[
+        if (_photos.isNotEmpty) ...[
           const SizedBox(height: 18),
-          const Text('Review and edit the AI suggestions', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          Text(_generated ? 'Review and edit the AI suggestions' : 'Complete your listing details manually', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           TextField(controller: _title, maxLength: 100, decoration: const InputDecoration(labelText: 'Listing title')),
           const SizedBox(height: 8),
