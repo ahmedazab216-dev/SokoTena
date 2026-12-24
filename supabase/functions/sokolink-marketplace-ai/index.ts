@@ -243,8 +243,17 @@ Rules: describe only visible product characteristics; do not infer condition, fu
       if (response.status === 401 || response.status === 403) {
         return respond({ error: "The AI service credentials or model access need attention. Please contact SokoLink support." }, 503);
       }
+      if (response.status === 429 && (providerCode === "credit_balance_exhausted" ||
+          providerMessage.toLowerCase().includes("no credits remaining"))) {
+        console.error("Marketplace AI credits exhausted; seller can continue manually.", { model });
+        return respond({
+          code: "AI_CREDITS_EXHAUSTED",
+          error: "AI photo drafting is temporarily unavailable because the AI service has no remaining credits. You can still complete the listing manually below.",
+          manual_fallback: true,
+        }, 503);
+      }
       if (response.status === 429 || response.status === 503 || response.status === 504) {
-        return respond({ error: "The AI service is busy or temporarily rate-limited. Please try again shortly." }, 503);
+        return respond({ code: "AI_TEMPORARILY_UNAVAILABLE", error: "The AI service is temporarily unavailable. You can complete the listing manually and try AI again later.", manual_fallback: true }, 503);
       }
       return respond({ error: "The AI service could not process this request. Please try again or use regular search." }, 502);
     }
