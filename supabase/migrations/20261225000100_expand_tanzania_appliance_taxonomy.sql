@@ -6,7 +6,7 @@ create table if not exists public.marketplace_brands (
   id uuid primary key default gen_random_uuid(),
   category_id uuid not null references public.marketplace_categories(id) on delete cascade,
   name text not null check (length(trim(name)) between 1 and 80),
-  normalized_name text generated always as (lower(regexp_replace(trim(name), '\\s+', ' ', 'g'))) stored,
+  normalized_name text generated always as (lower(trim(name))) stored,
   is_active boolean not null default true,
   sort_order integer not null default 0,
   created_at timestamptz not null default now(),
