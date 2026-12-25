@@ -84,6 +84,17 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   String _friendlyAssistantError(Object error) {
     final raw = error.toString().toLowerCase();
+    if (error is FunctionException && error.details is Map) {
+      final details = error.details as Map;
+      final code = (details['code'] ?? details['error'] ?? '').toString().toLowerCase();
+      final message = (details['message'] ?? '').toString().toLowerCase();
+      if (code.contains('credits_exhausted') || code.contains('insufficient_quota') || message.contains('نفاد رصيد')) {
+        return 'رصيد OpenAI API غير كافٍ حالياً. هذا ليس عطلاً في الإنترنت. استخدم مساعد الأسعار والأسئلة الأساسية المتاحة من بيانات SokoLink دون OpenAI.';
+      }
+      if (code.contains('temporarily_unavailable')) {
+        return 'خدمة OpenAI غير متاحة مؤقتاً أو وصلت إلى حد الاستخدام. هذا لا يعني وجود مشكلة في اتصال هاتفك. مساعد الأسعار والأسئلة الأساسية ما زالا متاحين.';
+      }
+    }
     if (raw.contains('ai_credits_exhausted') || raw.contains('insufficient_quota') || raw.contains('credit_balance_exhausted')) {
       return 'خدمة الذكاء الاصطناعي المدفوعة متوقفة حالياً بسبب نفاد رصيد مزود الخدمة. هذا ليس عطلاً في الإنترنت. يمكنك استخدام مساعد الأسعار والأسئلة الأساسية المتاحة من بيانات SokoLink، وستعود ميزات OpenAI عند توفر الرصيد.';
     }
