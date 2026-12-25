@@ -6054,6 +6054,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Keep the curated offline taxonomy as a safe fallback for older databases.
     var taxonomyRows = <Map<String, dynamic>>[];
     var taxonomyAttributeRows = <Map<String, dynamic>>[];
+    var taxonomyBrandRows = <Map<String, dynamic>>[];
     try {
       final rows = await Supabase.instance.client
           .from('marketplace_categories')
@@ -6066,6 +6067,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .select('attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order,marketplace_categories!inner(slug)')
           .order('sort_order');
       taxonomyAttributeRows = attributes.map((row) => Map<String, dynamic>.from(row)).toList();
+      final brands = await Supabase.instance.client
+          .from('marketplace_brands')
+          .select('name,sort_order,marketplace_categories!inner(slug)')
+          .eq('is_active', true)
+          .order('sort_order');
+      taxonomyBrandRows = brands.map((row) => Map<String, dynamic>.from(row)).toList();
     } catch (error) {
       debugPrint('SokoLink database taxonomy unavailable; using offline categories: $error');
     }
@@ -6563,7 +6570,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clear clip can help buyers inspect the item and improve buyer confidence.',style:TextStyle(fontSize:11,color:Colors.black54)))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add optional video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
-        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title',helperText:'Start typing a product name to get category suggestions'),onChanged:(value){
+          scheduleDraftSave();
+          final suggestedPath = MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle(value);
+          if (suggestedPath == null || taxonomyRows.isEmpty) return;
+          if (selectedCategorySlug == suggestedPath.first && selectedSubcategorySlug == suggestedPath[1]) return;
+          final rootMatches = taxonomyRows.where((row) => row['slug']?.toString() == suggestedPath.first).toList();
+          if (rootMatches.isEmpty) return;
+          final root = rootMatches.first;
+          final childMatches = taxonomyRows.where((row) => row['slug']?.toString() == suggestedPath[1] && row['parent_id']?.toString() == root['id']?.toString()).toList();
+          if (childMatches.isEmpty) return;
+          setDialog(() {
+            category = taxonomyLabel(root);
+            selectedRoot = root;
+            selectedCategoryId = root['id']?.toString();
+            selectedCategorySlug = root['slug']?.toString();
+            selectedSubcategorySlug = suggestedPath[1];
+            selectedTaxonomyPath..clear()..addAll(suggestedPath);
+            attributes.clear();
+            attributes['subcategory'] = suggestedPath[1];
+          });
+          scheduleDraftSave();
+        },validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         Align(alignment:Alignment.centerRight,child:TextButton.icon(
           onPressed:publishing?null:() async {
@@ -6651,13 +6679,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             setDialog: setDialog,
             required: isVehicleListing() || isPropertyListing(),
           ),
-        if (category != 'Other' && !isPropertyListing() && (isVehicleListing() || selectedTaxonomyPath.length <= 1))
+        if (category != 'Other' && !isPropertyListing())
           categorySuggestionField(
             // The live taxonomy stores vehicle manufacturers under the canonical
             // "make" key. Other departments use the general "brand" key.
             keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[isVehicleListing() ? 'Vehicles' : category] ?? const <String>[],
+            options: (() {
+              final categorySlug = isVehicleListing() ? 'vehicles' : (selectedCategorySlug ?? '');
+              final databaseBrands = taxonomyBrandRows.where((row) {
+                final categoryRow = row['marketplace_categories'];
+                return categoryRow is Map && categoryRow['slug']?.toString() == categorySlug;
+              }).map((row) => row['name'].toString()).toList();
+              return databaseBrands.isNotEmpty
+                  ? databaseBrands
+                  : MarketplaceCategoryTaxonomy.brandsFor(isVehicleListing() ? 'Vehicles' : category);
+            })(),
             setDialog: setDialog,
           ),
         if (category != 'Other' && !isPropertyListing())

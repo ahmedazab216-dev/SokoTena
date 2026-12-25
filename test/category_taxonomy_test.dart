@@ -64,6 +64,30 @@ void main() {
       expect(MarketplaceCategoryTaxonomy.brands['Real Estate'], isEmpty);
     });
 
+    test('offers Jiji Tanzania home appliance and kitchen appliance subcategories', () {
+      expect(MarketplaceCategoryTaxonomy.subcategories['Home appliances'], containsAll([
+        'Fans', 'Standing fans', 'Ceiling fans', 'Portable fans', 'Washing machines',
+        'Air conditioners', 'Vacuum cleaners', 'Irons',
+      ]));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Kitchen appliances'], containsAll([
+        'Blenders', 'Popcorn makers', 'Microwaves', 'Kettles', 'Food processors',
+      ]));
+    });
+
+    test('brand suggestions are case-insensitive and category-aware', () {
+      expect(MarketplaceCategoryTaxonomy.brandsFor('Home appliances'), contains('Hisense'));
+      expect(MarketplaceCategoryTaxonomy.brandsFor('home appliances'), contains('Samsung'));
+      expect(MarketplaceCategoryTaxonomy.brandsFor('Kitchen Appliances'), contains('Kenwood'));
+      expect(MarketplaceCategoryTaxonomy.brandsFor('kitchen appliances'), contains('Sokany'));
+    });
+
+    test('routes common product words to the correct Tanzania category', () {
+      expect(MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle('Fan'), ['home-appliances', 'fans']);
+      expect(MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle('Blender'), ['kitchen-appliances', 'blenders']);
+      expect(MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle('Toyota Van'), ['vehicles', 'vans-buses-trucks']);
+      expect(MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle('Popcorn machine'), ['kitchen-appliances', 'popcorn-makers']);
+    });
+
     test('includes common Tanzania vehicle makes and models', () {
       expect(MarketplaceCategoryTaxonomy.vehicleMakes, contains('Toyota'));
       expect(MarketplaceCategoryTaxonomy.suggestionsFor('Vehicles', 'Toyota'), contains('Passo'));

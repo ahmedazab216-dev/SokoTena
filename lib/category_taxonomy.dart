@@ -23,7 +23,10 @@ class MarketplaceCategoryTaxonomy {
     'TVs & Audio': ['Televisions','Speakers','Home theatre','Headphones','Receivers'],
     'Cameras & Photography': ['Digital cameras','Lenses','Video cameras','Tripods & lighting','Accessories'],
     'Video Games & Consoles': ['PlayStation','Xbox','Nintendo','Gaming PCs','Games & accessories'],
-    'Home Appliances': ['Refrigerators','Freezers','Washing machines','Cookers','Microwaves','Air conditioners','Small appliances'],
+    'Home Appliances': ['Fans','Standing fans','Ceiling fans','Wall fans','Table fans','Tower fans','Portable fans','Rechargeable fans','Washing machines','Refrigerators','Freezers','Air conditioners','Air coolers','Irons','Steam irons','Vacuum cleaners','Garment steamers','Air purifiers','Water heaters','Sewing machines','Room heaters','Humidifiers','Dehumidifiers','Small appliances'],
+    'Home appliances': ['Fans','Standing fans','Ceiling fans','Wall fans','Table fans','Tower fans','Portable fans','Rechargeable fans','Washing machines','Refrigerators','Freezers','Air conditioners','Air coolers','Irons','Steam irons','Vacuum cleaners','Garment steamers','Air purifiers','Water heaters','Sewing machines','Room heaters','Humidifiers','Dehumidifiers','Small appliances'],
+    'Kitchen Appliances': ['Refrigerators','Cookers & ovens','Chest and deep freezers','Ovens','Blenders','Water dispensers','Microwaves','Kettles','Food grinders','Mixers','Air fryers','Stoves','Juicers','Rice cookers','Coffee machines','Food processors','Deep fryers','Dishwashers','Toasters','Grills & outdoor cooking','Ice makers','Sandwich makers','Meat grinders','Popcorn makers','Breakfast maker machines'],
+    'Kitchen appliances': ['Refrigerators','Cookers & ovens','Chest and deep freezers','Ovens','Blenders','Water dispensers','Microwaves','Kettles','Food grinders','Mixers','Air fryers','Stoves','Juicers','Rice cookers','Coffee machines','Food processors','Deep fryers','Dishwashers','Toasters','Grills & outdoor cooking','Ice makers','Sandwich makers','Meat grinders','Popcorn makers','Breakfast maker machines'],
     'Furniture': ['Sofas','Beds','Wardrobes','Dining sets','Office furniture','Tables','Chairs'],
     'Home & Garden': ['Home décor','Garden tools','Outdoor furniture','Lighting','Storage'],
     'Kitchen & Dining': ['Cookware','Kitchen appliances','Dining sets','Utensils','Water filters'],
@@ -94,7 +97,10 @@ class MarketplaceCategoryTaxonomy {
     'Computers & Accessories': ['Apple','HP','Dell','Lenovo','Asus','Acer','Microsoft','MSI','Toshiba','Samsung'],
     'TVs & Audio': ['Samsung','LG','Sony','Hisense','TCL','Skyworth','JBL','Bose','Panasonic','Toshiba'],
     'Cameras & Photography': ['Canon','Nikon','Sony','Fujifilm','Panasonic','GoPro','DJI'],
-    'Home Appliances': ['Samsung','LG','Hisense','Haier','Whirlpool','Bosch','Midea','TCL','Von','Ramtons'],
+    'Home Appliances': ['Ailyons','Arctic','Ariston','Bajaj','Beko','Binatone','Black & Decker','Bosch','Bruhm','Dolphin','Hisense','LG','Midea','Panasonic','Philips','Ramtons','Samsung','Sharp','TCL','Von','Whirlpool','Westpoint','Nasco','Sayona','VON Hotpoint'],
+    'Home appliances': ['Ailyons','Arctic','Ariston','Bajaj','Beko','Binatone','Black & Decker','Bosch','Bruhm','Dolphin','Hisense','LG','Midea','Panasonic','Philips','Ramtons','Samsung','Sharp','TCL','Von','Whirlpool','Westpoint','Nasco','Sayona','VON Hotpoint'],
+    'Kitchen Appliances': ['Beko','Bosch','Braun','Bruhm','Decakila','Hisense','Kenwood','LG','Midea','Panasonic','Philips','Raf','Ramtons','Samsung','Sharp','Silver Crest','Sokany','TCL','Von','Westpoint','Nasco','Sayona','Ailyons','Moulinex','Black & Decker'],
+    'Kitchen appliances': ['Beko','Bosch','Braun','Bruhm','Decakila','Hisense','Kenwood','LG','Midea','Panasonic','Philips','Raf','Ramtons','Samsung','Sharp','Silver Crest','Sokany','TCL','Von','Westpoint','Nasco','Sayona','Ailyons','Moulinex','Black & Decker'],
     'Vehicles': vehicleMakes,
     'Real Estate': [],
     'Property': [],
@@ -125,6 +131,36 @@ class MarketplaceCategoryTaxonomy {
         .replaceAll('&', 'and')
         .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
         .replaceAll(RegExp(r'^-+|-+$'), '');
+  }
+
+  /// Category-aware brand choices. Database labels can differ in capitalization.
+  static List<String> brandsFor(String category) {
+    final key = brands.keys.firstWhere(
+      (candidate) => candidate.toLowerCase() == category.trim().toLowerCase(),
+      orElse: () => '',
+    );
+    return key.isEmpty ? const <String>[] : brands[key]!;
+  }
+
+  /// Deterministic product-name routing; works offline and does not consume AI credits.
+  /// Returns the root category and first subcategory slugs.
+  static List<String>? suggestedCategoryPathForTitle(String title) {
+    final value = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ');
+    bool hasAny(List<String> words) => words.any((word) =>
+        RegExp(r'\b' + RegExp.escape(word) + r'\b').hasMatch(value));
+    if (hasAny(['van','minivan','minibus'])) return const ['vehicles','vans-buses-trucks'];
+    if (hasAny(['fan','fans','ceiling fan','standing fan','table fan','tower fan','wall fan'])) {
+      return const ['home-appliances','fans'];
+    }
+    if (hasAny(['blender','blenders','smoothie blender'])) return const ['kitchen-appliances','blenders'];
+    if (hasAny(['popcorn maker','popcorn machine'])) return const ['kitchen-appliances','popcorn-makers'];
+    if (hasAny(['washing machine','washer'])) return const ['home-appliances','washing-machines'];
+    if (hasAny(['vacuum cleaner','vacuum'])) return const ['home-appliances','vacuum-cleaners'];
+    if (hasAny(['iron','steam iron'])) return const ['home-appliances','irons'];
+    if (hasAny(['microwave'])) return const ['kitchen-appliances','microwaves'];
+    if (hasAny(['kettle'])) return const ['kitchen-appliances','kettles'];
+    if (hasAny(['refrigerator','fridge'])) return const ['kitchen-appliances','refrigerators'];
+    return null;
   }
 
   static List<String> suggestionsFor(String category, String brand) {
