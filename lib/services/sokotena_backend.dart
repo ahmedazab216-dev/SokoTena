@@ -60,6 +60,23 @@ class SokoTenaBackend {
       'is_active': false,
     }).select('id').single();
     final productId = row['id'].toString();
+    // Resolve the role from the protected profile row; never trust a client flag.
+    final profile = await _client
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+    if ((profile?['role'] ?? '').toString() == 'owner') {
+      // The owner can publish directly without depending on OpenAI credits.
+      // The database trigger independently verifies the same owner role.
+      await _client.from('products').update({
+        'moderation_status': 'approved',
+        'moderation_reason': null,
+        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+        'is_active': true,
+      }).eq('id', productId);
+      return productId;
+    }
     try {
       final moderation = await _client.functions.invoke('sokolink-marketplace-ai', body: {
         'mode': 'listing_moderate',
