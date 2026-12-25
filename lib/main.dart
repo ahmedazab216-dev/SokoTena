@@ -6657,7 +6657,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             // "make" key. Other departments use the general "brand" key.
             keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brands[isVehicleListing() ? 'Vehicles' : category] ?? const <String>[],
+            options: MarketplaceCategoryTaxonomy.brandsFor(isVehicleListing() ? 'Vehicles' : category),
             setDialog: setDialog,
           ),
         if (category != 'Other' && !isPropertyListing())
