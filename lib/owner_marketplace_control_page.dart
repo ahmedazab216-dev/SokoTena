@@ -299,6 +299,34 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     } catch (e) { _message('Could not update listing: $e'); }
   }
 
+  Future<void> _rejectProduct(Map<String, dynamic> product) async {
+    if (!_isOwner) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject this listing?'),
+        content: Text('“${product['name']}” will remain in the seller\'s account but stay hidden from buyers.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reject listing')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await db.from('products').update({
+        'is_active': false,
+        'moderation_status': 'rejected',
+        'moderation_reason': 'Rejected by SokoLink owner after manual review.',
+        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', product['id']);
+      _message('Listing rejected and kept in the seller account.');
+      await _load();
+    } catch (e) {
+      _message('Could not reject listing: $e');
+    }
+  }
+
   Future<void> _deleteProduct(Map<String, dynamic> product) async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Remove marketplace listing?'),
@@ -575,6 +603,12 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                                     ),
                                     label: Text(active ? 'Hide' : 'Publish'),
                                   ),
+                                  if (_isOwner && (product['moderation_status'] == 'pending' || product['moderation_status'] == 'needs_review'))
+                                    TextButton.icon(
+                                      onPressed: () => _rejectProduct(product),
+                                      icon: const Icon(Icons.block_outlined, size: 17),
+                                      label: const Text('Reject'),
+                                    ),
                                   TextButton.icon(
                                     onPressed: () => _deleteProduct(product),
                                     icon: const Icon(
