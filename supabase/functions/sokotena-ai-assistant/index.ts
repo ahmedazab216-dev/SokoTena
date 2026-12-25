@@ -33,7 +33,7 @@ Deno.serve(async (req) => {
     const cleaned = rawQuery
       .replace(/help me (choose|set|find|understand).{0,35}(price|pricing)?/ig, " ")
       .replace(/(what is|what's|how much|fair price|asking price|price for|bei ya|gharama ya|thamani ya|سعر|السعر|بكام|كم سعر)/ig, " ")
-      .replace(/[^\\p{L}\\p{N} ]/gu, " ").replace(/\\s+/g, " ").trim();
+      .replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
     if (cleaned.length < 2) {
       return respond({ reply: "اكتب اسم المنتج أو الموديل وحالته حتى أقارنه بالمنتجات المنشورة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     }
@@ -60,15 +60,28 @@ Deno.serve(async (req) => {
     }
     const prices = rows.map((row) => Number(row.price_tzs)).filter((price) => Number.isSafeInteger(price) && price > 0).sort((a,b) => a-b);
     if (!prices.length) return respond({ reply: "وجدت منتجات مطابقة لكن لا تتوفر لها أسعار صالحة للمقارنة.", source: "local_market_data", comparison_count: 0 });
-    const median = prices.length % 2 ? prices[(prices.length - 1) / 2] : Math.round((prices[prices.length/2-1] + prices[prices.length/2]) / 2);
-    const min = prices[0], max = prices[prices.length - 1];
     const conditions = [...new Set(rows.map((row) => row.condition).filter((value): value is string => !!value))];
+    const conditionCounts = new Map<string, number>();
     const categoryCounts = new Map<string, number>();
-    for (const row of rows) if (row.category) categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + 1);
+    for (const row of rows) {
+      if (row.condition) conditionCounts.set(row.condition, (conditionCounts.get(row.condition) ?? 0) + 1);
+      if (row.category) categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + 1);
+    }
+    const requestedCondition = /\\b(new|brand new|unused)\\b/i.test(rawQuery) ? "new"
+      : /\\b(used|second hand|pre-owned)\\b/i.test(rawQuery) ? "used" : null;
+    const condition = requestedCondition ?? [...conditionCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? null;
     const category = [...categoryCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? "غير محددة";
+    const comparableRows = rows.filter((row) =>
+      (!condition || row.condition === condition) && (!category || row.category === category));
+    const comparablePrices = comparableRows.map((row) => Number(row.price_tzs))
+      .filter((price) => Number.isSafeInteger(price) && price > 0).sort((a,b) => a-b);
+    if (!comparablePrices.length) return respond({ reply: "لم تتوفر عينة كافية للمقارنة بعد مطابقة الفئة والحالة.", source: "local_market_data", comparison_count: 0 });
+    const median = comparablePrices.length % 2 ? comparablePrices[(comparablePrices.length - 1) / 2]
+      : Math.round((comparablePrices[comparablePrices.length/2-1] + comparablePrices[comparablePrices.length/2]) / 2);
+    const min = comparablePrices[0], max = comparablePrices[comparablePrices.length - 1];
     const money = (value: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(value);
-    const reply = `مقارنة أسعار من منتجات SokoLink المنشورة فعلياً في تنزانيا:\\nالفئة الأكثر ظهوراً: ${category}\\nالنطاق السعري: ${money(min)} – ${money(max)} TZS\\nالسعر الوسيط: ${money(median)} TZS\\nعدد المنتجات المقارنة: ${prices.length}\\nالحالات الموجودة في النتائج: ${conditions.length ? conditions.join("، ") : "غير محددة"}.\\nهذه أسعار إعلانات منشورة وليست ضماناً لسعر البيع؛ قارن الحالة والموديل والملحقات قبل اتخاذ القرار.`;
-    return respond({ reply, source: "public_tanzania_listings", comparison_count: prices.length, min_price_tzs: min, median_price_tzs: median, max_price_tzs: max, category, conditions });
+    const reply = `مقارنة أسعار من منتجات SokoLink المنشورة فعلياً في تنزانيا:\\nالفئة الأكثر ظهوراً: ${category}\\nالنطاق السعري: ${money(min)} – ${money(max)} TZS\\nالسعر الوسيط: ${money(median)} TZS\\nعدد المنتجات المقارنة: ${comparablePrices.length}\\nالحالة المقارنة: ${condition ?? "غير محددة"}.\\nهذه أسعار إعلانات منشورة وليست ضماناً لسعر البيع؛ قارن الحالة والموديل والملحقات قبل اتخاذ القرار.`;
+    return respond({ reply, source: "public_tanzania_listings", comparison_count: comparablePrices.length, min_price_tzs: min, median_price_tzs: median, max_price_tzs: max, category, condition });
   }
 
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
