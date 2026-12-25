@@ -51,7 +51,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     _jumpToBottom();
     try {
       final lowerPrompt = text.toLowerCase();
-      final priceIntent = RegExp(r'(price|pricing|fair price|how much|worth|bei|gharama|thamani|سعر|السعر|بكام|كم سعر)').hasMatch(lowerPrompt);
+      final priceIntent = RegExp(r'(price|pricing|fair price|how much|worth|bei ya|gharama|thamani|سعر|السعر|بكام|كم سعر)').hasMatch(lowerPrompt);
       final result = await Supabase.instance.client.functions.invoke(
         'sokotena-ai-assistant',
         body: {
