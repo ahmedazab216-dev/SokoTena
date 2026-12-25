@@ -13,13 +13,13 @@ set name_translations=excluded.name_translations, is_active=true;
 with seed(slug,parent_slug,sort_order,en,sw,fr,ar) as (
  values
  ('fans','home-appliances',1,'Fans','Feni','Ventilateurs','مراوح'),
- ('standing-fans','fans',1,'Standing fans','Feni za kusimama','Ventilateurs sur pied','مراوح قائمة'),
- ('ceiling-fans','fans',2,'Ceiling fans','Feni za dari','Ventilateurs de plafond','مراوح سقف'),
- ('portable-fans','fans',3,'Portable fans','Feni zinazobebeka','Ventilateurs portables','مراوح محمولة'),
- ('tower-fans','fans',4,'Tower fans','Feni za mnara','Ventilateurs colonne','مراوح برجية'),
- ('wall-fans','fans',5,'Wall fans','Feni za ukutani','Ventilateurs muraux','مراوح حائط'),
- ('table-fans','fans',6,'Table fans','Feni za mezani','Ventilateurs de table','مراوح طاولة'),
- ('rechargeable-fans','fans',7,'Rechargeable fans','Feni za kuchaji','Ventilateurs rechargeables','مراوح قابلة للشحن'),
+
+
+
+
+
+
+
  ('irons','home-appliances',8,'Irons','Pasi','Fers à repasser','مكاوي'),
  ('vacuum-cleaners','home-appliances',9,'Vacuum cleaners','Vifaa vya kufyonza vumbi','Aspirateurs','مكانس كهربائية'),
  ('air-coolers','home-appliances',10,'Air coolers','Vipoza hewa','Rafraîchisseurs d’air','مبردات هواء'),
@@ -28,6 +28,22 @@ with seed(slug,parent_slug,sort_order,en,sw,fr,ar) as (
  ('water-heaters','home-appliances',13,'Water heaters','Hita za maji','Chauffe-eau','سخانات مياه'),
  ('humidifiers','home-appliances',14,'Humidifiers','Vifaa vya kuongeza unyevu','Humidificateurs','مرطبات هواء'),
  ('room-heaters','home-appliances',15,'Room heaters','Hita za vyumba','Radiateurs','مدافئ الغرف')
+)
+insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
+select s.slug,p.id,s.sort_order,jsonb_build_object('en',s.en,'sw',s.sw,'fr',s.fr,'ar',s.ar)
+from seed s join public.marketplace_categories p on p.slug=s.parent_slug
+on conflict(slug) do update set parent_id=excluded.parent_id,sort_order=excluded.sort_order,
+ name_translations=excluded.name_translations,is_active=true;
+
+with seed(slug,parent_slug,sort_order,en,sw,fr,ar) as (
+ values
+ ('standing-fans','fans',1,'Standing fans','Feni za kusimama','Ventilateurs sur pied','مراوح قائمة'),
+ ('ceiling-fans','fans',2,'Ceiling fans','Feni za dari','Ventilateurs de plafond','مراوح سقف'),
+ ('portable-fans','fans',3,'Portable fans','Feni zinazobebeka','Ventilateurs portables','مراوح محمولة'),
+ ('tower-fans','fans',4,'Tower fans','Feni za mnara','Ventilateurs colonne','مراوح برجية'),
+ ('wall-fans','fans',5,'Wall fans','Feni za ukutani','Ventilateurs muraux','مراوح حائط'),
+ ('table-fans','fans',6,'Table fans','Feni za mezani','Ventilateurs de table','مراوح طاولة'),
+ ('rechargeable-fans','fans',7,'Rechargeable fans','Feni za kuchaji','Ventilateurs rechargeables','مراوح قابable')
 )
 insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
 select s.slug,p.id,s.sort_order,jsonb_build_object('en',s.en,'sw',s.sw,'fr',s.fr,'ar',s.ar)
