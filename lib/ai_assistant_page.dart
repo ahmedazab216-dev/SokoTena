@@ -50,9 +50,13 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     });
     _jumpToBottom();
     try {
+      final lowerPrompt = text.toLowerCase();
+      final priceIntent = RegExp(r'(price|pricing|fair price|how much|worth|bei|gharama|thamani|سعر|السعر|بكام|كم سعر)').hasMatch(lowerPrompt);
       final result = await Supabase.instance.client.functions.invoke(
         'sokotena-ai-assistant',
         body: {
+          'mode': priceIntent ? 'price_compare' : 'auto',
+          'query': text,
           'messages': _messages.map((m) => {'role': m['role'], 'content': m['content']}).toList(),
         },
       );
@@ -67,7 +71,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       if (mounted) {
         setState(() => _messages.add({
           'role': 'assistant',
-          'content': 'I could not connect to SokoTena support right now. Please try again or contact the support team. Details: $error',
+          'content': _friendlyAssistantError(error),
         }));
       }
     } finally {
@@ -76,6 +80,20 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         _jumpToBottom();
       }
     }
+  }
+
+  String _friendlyAssistantError(Object error) {
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('ai_credits_exhausted') || raw.contains('insufficient_quota') || raw.contains('credit_balance_exhausted')) {
+      return 'خدمة الذكاء الاصطناعي المدفوعة متوقفة حالياً بسبب نفاد رصيد مزود الخدمة. هذا ليس عطلاً في الإنترنت. يمكنك استخدام مساعد الأسعار والأسئلة الأساسية المتاحة من بيانات SokoLink، وستعود ميزات OpenAI عند توفر الرصيد.';
+    }
+    if (raw.contains('ai_temporarily_unavailable') || raw.contains('rate_limit') || raw.contains('502') || raw.contains('503')) {
+      return 'خدمة OpenAI غير متاحة حالياً أو وصلت إلى حد الاستخدام. هذا لا يعني وجود مشكلة في اتصال هاتفك. جرّب مساعد الأسعار أو الأسئلة الأساسية، أو تواصل مع الدعم إذا استمرت المشكلة.';
+    }
+    if (raw.contains('401') || raw.contains('unauthorized') || raw.contains('session')) {
+      return 'انتهت جلسة تسجيل الدخول. سجّل الدخول مرة أخرى ثم حاول.';
+    }
+    return 'تعذر إكمال الطلب حالياً. تحقق من تسجيل الدخول وحاول مرة أخرى. إذا كانت المشكلة في خدمة OpenAI فسيظل مساعد الأسعار والأسئلة الأساسية متاحين.';
   }
 
   Widget _suggestion(IconData icon, String title, String prompt) => Card(
