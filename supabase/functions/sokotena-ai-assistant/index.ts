@@ -40,7 +40,8 @@ Deno.serve(async (req) => {
     const db = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
     const ignored = new Set(["i","me","my","the","a","an","is","are","for","to","of","and","in","on","with","have","uploaded","photos","photo","product","products","tanzanian","shillings","tzs","price","fair","asking","help","choose","tell","what","how","much","name","model","condition","age","location","please","can","you","listing","workflow","ask","needed","if"]);
     const words = cleaned.split(" ").filter((word) => word.length >= 2 && !ignored.has(word.toLowerCase())).slice(0, 4);
-    if (!words.length) return respond({ reply: "اكتب اسم المنتج أو الماركة والموديل، ثم اذكر هل هو جديد أم مستعمل، لأقارن المنتجات المناسبة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
+    const productTokens = words.filter((word) => !["new", "brand", "unused", "used", "second", "hand", "pre", "owned"].includes(word.toLowerCase()));
+    if (!productTokens.length) return respond({ reply: "اكتب اسم المنتج أو الماركة والموديل، ثم اذكر هل هو جديد أم مستعمل، لأقارن المنتجات المناسبة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     const matched = new Map<string, { id: string; name: string; category: string | null; price_tzs: number | null; condition: string | null }>();
     const searchTerms = [cleaned, words[0]].filter((value, index, list) => value.length >= 2 && list.indexOf(value) === index);
     for (const term of searchTerms) {
@@ -58,7 +59,11 @@ Deno.serve(async (req) => {
       for (const row of data ?? []) matched.set(row.id, row as { id: string; name: string; category: string | null; price_tzs: number | null; condition: string | null });
       if (matched.size >= 100 || (matched.size >= 3 && term === cleaned)) break;
     }
-    const rows = [...matched.values()].slice(0, 100);
+    // A brand-only fallback must never broaden a model-specific comparison.
+    // Keep only listings whose names contain every meaningful product/model token.
+    const rows = [...matched.values()]
+      .filter((row) => productTokens.every((token) => row.name.toLowerCase().includes(token.toLowerCase())))
+      .slice(0, 100);
     if (rows.length === 0) {
       return respond({ reply: "لم أجد منتجات منشورة ومطابقة بما يكفي لهذا الاسم في سوق تنزانيا حالياً. جرّب كتابة اسم أو موديل أقصر، ولن أخمّن سعراً من خارج بيانات التطبيق.", source: "local_market_data", comparison_count: 0 });
     }
