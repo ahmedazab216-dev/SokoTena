@@ -69,8 +69,8 @@ Deno.serve(async (req) => {
       if (row.condition) conditionCounts.set(row.condition, (conditionCounts.get(row.condition) ?? 0) + 1);
       if (row.category) categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + 1);
     }
-    const requestedCondition = /\\b(new|brand new|unused)\\b/i.test(rawQuery) ? "new"
-      : /\\b(used|second hand|pre-owned)\\b/i.test(rawQuery) ? "used" : null;
+    const requestedCondition = /\b(new|brand new|unused)\b/i.test(rawQuery) ? "new"
+      : /\b(used|second hand|pre-owned)\b/i.test(rawQuery) ? "used" : null;
     const condition = requestedCondition ?? [...conditionCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? null;
     const category = [...categoryCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? "غير محددة";
     const comparableRows = rows.filter((row) => {
