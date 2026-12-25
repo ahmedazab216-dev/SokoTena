@@ -117,7 +117,7 @@ begin
     select 1 from public.profiles p where p.id = actor and p.role = 'owner'
   ) into owner_actor;
   if not owner_actor then
-    return coalesce(new, old);
+    return new;
   end if;
 
   if tg_op = 'INSERT' then
