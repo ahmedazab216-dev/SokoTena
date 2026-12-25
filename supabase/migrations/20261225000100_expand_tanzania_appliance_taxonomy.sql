@@ -2,6 +2,26 @@
 -- Additive and idempotent: preserves existing categories and listings.
 begin;
 
+create table if not exists public.marketplace_brands (
+  id uuid primary key default gen_random_uuid(),
+  category_id uuid not null references public.marketplace_categories(id) on delete cascade,
+  name text not null check (length(trim(name)) between 1 and 80),
+  normalized_name text generated always as (lower(regexp_replace(trim(name), '\\s+', ' ', 'g'))) stored,
+  is_active boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamptz not null default now(),
+  unique (category_id, normalized_name)
+);
+
+alter table public.marketplace_brands enable row level security;
+drop policy if exists "Public can read active marketplace brands" on public.marketplace_brands;
+create policy "Public can read active marketplace brands"
+  on public.marketplace_brands for select
+  to anon, authenticated
+  using (is_active = true);
+revoke all on public.marketplace_brands from anon, authenticated;
+grant select on public.marketplace_brands to anon, authenticated;
+
 insert into public.marketplace_categories (slug, parent_id, sort_order, name_translations)
 values
   ('kitchen-appliances', null, 65, jsonb_build_object(
@@ -84,5 +104,30 @@ from seed s cross join public.marketplace_categories p
 where p.slug='kitchen-appliances'
 on conflict(slug) do update set parent_id=excluded.parent_id,sort_order=excluded.sort_order,
  name_translations=excluded.name_translations,is_active=true;
+
+insert into public.marketplace_brands(category_id,name,sort_order)
+select c.id,v.name,v.sort_order
+from (values
+ ('home-appliances','Ailyons',1),('home-appliances','Arctic',2),('home-appliances','Ariston',3),
+ ('home-appliances','Bajaj',4),('home-appliances','Beko',5),('home-appliances','Binatone',6),
+ ('home-appliances','Black & Decker',7),('home-appliances','Bosch',8),('home-appliances','Bruhm',9),
+ ('home-appliances','Dolphin',10),('home-appliances','Hisense',11),('home-appliances','LG',12),
+ ('home-appliances','Midea',13),('home-appliances','Nasco',14),('home-appliances','Panasonic',15),
+ ('home-appliances','Philips',16),('home-appliances','Ramtons',17),('home-appliances','Samsung',18),
+ ('home-appliances','Sayona',19),('home-appliances','Sharp',20),('home-appliances','TCL',21),
+ ('home-appliances','Von',22),('home-appliances','Westpoint',23),('home-appliances','Whirlpool',24),
+ ('kitchen-appliances','Ailyons',1),('kitchen-appliances','Beko',2),('kitchen-appliances','Black & Decker',3),
+ ('kitchen-appliances','Bosch',4),('kitchen-appliances','Braun',5),('kitchen-appliances','Bruhm',6),
+ ('kitchen-appliances','Decakila',7),('kitchen-appliances','Hisense',8),('kitchen-appliances','Kenwood',9),
+ ('kitchen-appliances','LG',10),('kitchen-appliances','Midea',11),('kitchen-appliances','Moulinex',12),
+ ('kitchen-appliances','Nasco',13),('kitchen-appliances','Panasonic',14),('kitchen-appliances','Philips',15),
+ ('kitchen-appliances','Raf',16),('kitchen-appliances','Ramtons',17),('kitchen-appliances','Samsung',18),
+ ('kitchen-appliances','Sharp',19),('kitchen-appliances','Silver Crest',20),('kitchen-appliances','Sayona',21),
+ ('kitchen-appliances','Sokany',22),('kitchen-appliances','TCL',23),('kitchen-appliances','Von',24),
+ ('kitchen-appliances','Westpoint',25)
+) as v(category_slug,name,sort_order)
+join public.marketplace_categories c on c.slug=v.category_slug
+on conflict(category_id,normalized_name) do update
+set is_active=true,sort_order=excluded.sort_order;
 
 commit;
