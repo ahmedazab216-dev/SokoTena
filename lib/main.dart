@@ -6574,6 +6574,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           scheduleDraftSave();
           final suggestedPath = MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle(value);
           if (suggestedPath == null || taxonomyRows.isEmpty) return;
+          if (selectedCategorySlug == suggestedPath.first && selectedSubcategorySlug == suggestedPath[1]) return;
           final rootMatches = taxonomyRows.where((row) => row['slug']?.toString() == suggestedPath.first).toList();
           if (rootMatches.isEmpty) return;
           final root = rootMatches.first;
