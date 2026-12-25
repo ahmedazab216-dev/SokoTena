@@ -147,7 +147,7 @@ class MarketplaceCategoryTaxonomy {
   static List<String>? suggestedCategoryPathForTitle(String title) {
     final value = title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ');
     bool hasAny(List<String> words) => words.any((word) =>
-        RegExp('\\\\b' + RegExp.escape(word) + r'\\\\b').hasMatch(value));
+        RegExp(r'\b' + RegExp.escape(word) + r'\b').hasMatch(value));
     if (hasAny(['van','minivan','minibus'])) return const ['vehicles','vans-buses-trucks'];
     if (hasAny(['fan','fans','ceiling fan','standing fan','table fan','tower fan','wall fan'])) {
       return const ['home-appliances','fans'];
