@@ -28,6 +28,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
   bool _generating = false;
   bool _saving = false;
   bool _generated = false;
+  bool _manualFallback = false;
   String? _error;
 
   @override
@@ -84,7 +85,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
       setState(() => _error = 'Choose at least one clear product photo.');
       return;
     }
-    setState(() { _generating = true; _error = null; _generated = false; });
+    setState(() { _generating = true; _error = null; _generated = false; _manualFallback = false; });
     try {
       final images = <Map<String, String>>[];
       for (final photo in _photos) {
@@ -111,7 +112,18 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
         _generated = true;
       });
     } catch (e) {
-      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+      final message = e.toString();
+      final serviceUnavailable = message.contains('status: 503') ||
+          message.contains('AI_CREDITS_EXHAUSTED') ||
+          message.toLowerCase().contains('temporarily unavailable');
+      setState(() {
+        if (serviceUnavailable) {
+          _manualFallback = true;
+          _error = null;
+        } else {
+          _error = message.replaceFirst('Exception: ', '');
+        }
+      });
     } finally {
       if (mounted) setState(() => _generating = false);
     }
@@ -220,6 +232,18 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
         ),
         if (_photos.isNotEmpty) ...[
           const SizedBox(height: 18),
+          if (_manualFallback) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: const Color(0xFFE8F5E9), borderRadius: BorderRadius.circular(12)),
+              child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.edit_note, color: Color(0xFF168A32)),
+                SizedBox(width: 8),
+                Expanded(child: Text('AI drafting is unavailable right now. Continue without AI: enter the title and description below, then save your reviewed draft. Your listing will remain unpublished until the normal review process.', style: TextStyle(fontWeight: FontWeight.w600))),
+              ]),
+            ),
+          ],
           Text(_generated ? 'Review and edit the AI suggestions' : 'Complete your listing details manually', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           TextField(controller: _title, maxLength: 100, decoration: const InputDecoration(labelText: 'Listing title')),
@@ -240,7 +264,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
           FilledButton.icon(
             onPressed: _saving ? null : _saveDraft,
             icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save_outlined),
-            label: Text(_saving ? 'Saving draft...' : 'Save reviewed draft'),
+            label: Text(_saving ? 'Saving draft...' : (_manualFallback ? 'Save manual draft' : 'Save reviewed draft')),
           ),
         ],
         if (_error != null) Padding(
