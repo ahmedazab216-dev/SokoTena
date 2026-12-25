@@ -6563,7 +6563,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(top:4,bottom:6),child:Text('Video is optional. A short clear clip can help buyers inspect the item and improve buyer confidence.',style:TextStyle(fontSize:11,color:Colors.black54)))),
         OutlinedButton.icon(onPressed:publishing?null:() async {final f=await picker.pickVideo(source:ImageSource.gallery,maxDuration:const Duration(seconds:60));if(f!=null){setDialog(()=>video=f);scheduleDraftSave();}},icon:const Icon(Icons.video_library_outlined),label:Text(video==null?'Add optional video (up to 60 seconds)':'Video selected • change video')),
         if(video!=null) Text(video!.name,style:const TextStyle(fontSize:11,color:green)),
-        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
+        TextFormField(controller:name,enabled:!publishing,decoration:InputDecoration(labelText:'Item title',helperText:'Start typing a product name to get category suggestions'),onChanged:(value){
+          scheduleDraftSave();
+          final suggestedPath = MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle(value);
+          if (suggestedPath == null || taxonomyRows.isEmpty) return;
+          final rootMatches = taxonomyRows.where((row) => row['slug']?.toString() == suggestedPath.first).toList();
+          if (rootMatches.isEmpty) return;
+          final root = rootMatches.first;
+          final childMatches = taxonomyRows.where((row) => row['slug']?.toString() == suggestedPath[1] && row['parent_id']?.toString() == root['id']?.toString()).toList();
+          if (childMatches.isEmpty) return;
+          setDialog(() {
+            category = taxonomyLabel(root);
+            selectedRoot = root;
+            selectedCategoryId = root['id']?.toString();
+            selectedCategorySlug = root['slug']?.toString();
+            selectedSubcategorySlug = suggestedPath[1];
+            selectedTaxonomyPath..clear()..addAll(suggestedPath);
+            attributes.clear();
+            attributes['subcategory'] = suggestedPath[1];
+          });
+          scheduleDraftSave();
+        },validator:(v)=>v==null||v.trim().isEmpty?'Enter item title':null),
         TextFormField(controller:price,enabled:!publishing,keyboardType:TextInputType.number,inputFormatters:[ThousandsSeparatorInputFormatter()],decoration:InputDecoration(labelText:'Price (TZS)'),onChanged:(_)=>scheduleDraftSave(),validator:(v)=>v==null||int.tryParse(v.replaceAll(',','').trim())==null?'Enter valid price':null),
         Align(alignment:Alignment.centerRight,child:TextButton.icon(
           onPressed:publishing?null:() async {
