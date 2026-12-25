@@ -12,6 +12,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   final db = Supabase.instance.client;
   late final TabController tabs;
   bool loading = true;
+  bool _isOwner = false;
   String? error;
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> shops = [];
@@ -145,6 +146,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       if (user == null) throw Exception('Please sign in as the company Owner.');
       final profile = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
       final role = (profile?['role'] ?? '').toString();
+      _isOwner = role == 'owner';
       if (!['owner', 'admin'].contains(role)) {
         throw Exception('Owner or administrator access is required.');
       }
@@ -277,8 +279,22 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   }
 
   Future<void> _toggleProduct(Map<String, dynamic> product) async {
+    final currentlyActive = product['is_active'] == true;
+    if (!currentlyActive && !_isOwner) {
+      _message('Only the company owner can override AI moderation and publish a pending listing.');
+      return;
+    }
     try {
-      await db.from('products').update({'is_active': !(product['is_active'] == true)}).eq('id', product['id']);
+      final changes = currentlyActive
+          ? <String, dynamic>{'is_active': false}
+          : <String, dynamic>{
+              'is_active': true,
+              'moderation_status': 'approved',
+              'moderation_reason': null,
+              'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+            };
+      await db.from('products').update(changes).eq('id', product['id']);
+      _message(currentlyActive ? 'Listing hidden from buyers.' : 'Owner approved and published the listing.');
       await _load();
     } catch (e) { _message('Could not update listing: $e'); }
   }
@@ -299,7 +315,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     ));
     if (yes != true) return;
     try {
-      // Moderation fields are AI-owned. Owner removal only changes visibility.
+      // Soft-hide only: keep the listing row and all historical order references.
       await db.from('products').update({'is_active': false}).eq('id', product['id']);
       _message('Listing removed from public marketplace; transaction history preserved.');
       await _load();
@@ -341,6 +357,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     );
     controller.dispose();
     if (value == null) return;
+    if (!_isOwner) {
+      _message('Only the company owner can change marketplace listing prices from this control panel.');
+      return;
+    }
     try {
       await db.from('products').update({'price_tzs': value, 'price_amount': value, 'price_currency': 'TZS'}).eq('id', product['id']);
       _message('Price updated.');
