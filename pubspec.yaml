@@ -1,7 +1,7 @@
 name: sokotena
 description: SokoLink marketplace connecting buyers and sellers in Tanzania.
 publish_to: 'none'
-version: 0.2.1+4
+version: 0.2.1+5
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
