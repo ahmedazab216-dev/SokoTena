@@ -38,12 +38,12 @@ Deno.serve(async (req) => {
       return respond({ reply: "اكتب اسم المنتج أو الموديل وحالته حتى أقارنه بالمنتجات المنشورة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     }
     const db = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const ignored = new Set(["i","me","my","the","a","an","is","are","for","to","of","and","in","on","with","have","uploaded","photos","photo","product","products","tanzanian","shillings","tzs","price","fair","asking","help","choose","tell","what","how","much","name","model","condition","age","location","please","can","you","listing","workflow","ask","needed"]);
+    const ignored = new Set(["i","me","my","the","a","an","is","are","for","to","of","and","in","on","with","have","uploaded","photos","photo","product","products","tanzanian","shillings","tzs","price","fair","asking","help","choose","tell","what","how","much","name","model","condition","age","location","please","can","you","listing","workflow","ask","needed","if"]);
     const words = cleaned.split(" ").filter((word) => word.length >= 2 && !ignored.has(word.toLowerCase())).slice(0, 4);
     if (!words.length) return respond({ reply: "اكتب اسم المنتج أو الماركة والموديل، ثم اذكر هل هو جديد أم مستعمل، لأقارن المنتجات المناسبة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     const matched = new Map<string, { id: string; name: string; category: string | null; price_tzs: number | null; condition: string | null }>();
     for (const word of words) {
-      const safe = word.replace(/[,%()]/g, "");
+      const safe = word.replace(/[%,_()\\]/g, "");
       if (!safe) continue;
       const { data, error } = await db.from("products")
         .select("id,name,category,price_tzs,condition")
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       : Math.round((comparablePrices[comparablePrices.length/2-1] + comparablePrices[comparablePrices.length/2]) / 2);
     const min = comparablePrices[0], max = comparablePrices[comparablePrices.length - 1];
     const money = (value: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(value);
-    const reply = `مقارنة أسعار من منتجات SokoLink المنشورة فعلياً في تنزانيا:\\nالفئة الأكثر ظهوراً: ${category}\\nالنطاق السعري: ${money(min)} – ${money(max)} TZS\\nالسعر الوسيط: ${money(median)} TZS\\nعدد المنتجات المقارنة: ${comparablePrices.length}\\nالحالة المقارنة: ${condition ?? "غير محددة"}.\\nهذه أسعار إعلانات منشورة وليست ضماناً لسعر البيع؛ قارن الحالة والموديل والملحقات قبل اتخاذ القرار.`;
+    const reply = `مقارنة أسعار من منتجات SokoLink المنشورة فعلياً في تنزانيا:\nالفئة الأكثر ظهوراً: ${category}\nالنطاق السعري: ${money(min)} – ${money(max)} TZS\nالسعر الوسيط: ${money(median)} TZS\nعدد المنتجات المقارنة: ${comparablePrices.length}\nالحالة المقارنة: ${condition ?? "غير محددة"}.\nهذه أسعار إعلانات منشورة وليست ضماناً لسعر البيع؛ قارن الحالة والموديل والملحقات قبل اتخاذ القرار.`;
     return respond({ reply, source: "public_tanzania_listings", comparison_count: comparablePrices.length, min_price_tzs: min, median_price_tzs: median, max_price_tzs: max, category, condition });
   }
 
