@@ -49,6 +49,8 @@ Deno.serve(async (request: Request) => {
     endpoint.searchParams.set("select", "id,name,description,price_tzs,location,image_url,image_urls,condition");
     endpoint.searchParams.set("id", `eq.${id}`);
     endpoint.searchParams.set("is_active", "eq.true");
+    endpoint.searchParams.set("moderation_status", "eq.approved");
+    endpoint.searchParams.set("country_code", "eq.TZ");
     endpoint.searchParams.set("limit", "1");
     const result = await fetch(endpoint, {
       headers: { apikey: anonKey, Authorization: `Bearer ${anonKey}` },
