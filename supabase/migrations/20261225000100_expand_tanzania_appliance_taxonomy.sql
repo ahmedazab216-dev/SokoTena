@@ -63,7 +63,7 @@ with seed(slug,parent_slug,sort_order,en,sw,fr,ar) as (
  ('tower-fans','fans',4,'Tower fans','Feni za mnara','Ventilateurs colonne','مراوح برجية'),
  ('wall-fans','fans',5,'Wall fans','Feni za ukutani','Ventilateurs muraux','مراوح حائط'),
  ('table-fans','fans',6,'Table fans','Feni za mezani','Ventilateurs de table','مراوح طاولة'),
- ('rechargeable-fans','fans',7,'Rechargeable fans','Feni za kuchaji','Ventilateurs rechargeables','مراوح قابable')
+ ('rechargeable-fans','fans',7,'Rechargeable fans','Feni za kuchaji','Ventilateurs rechargeables','مراوح قابلة للشحن')
 )
 insert into public.marketplace_categories(slug,parent_id,sort_order,name_translations)
 select s.slug,p.id,s.sort_order,jsonb_build_object('en',s.en,'sw',s.sw,'fr',s.fr,'ar',s.ar)
