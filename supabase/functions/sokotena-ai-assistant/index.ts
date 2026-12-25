@@ -38,7 +38,9 @@ Deno.serve(async (req) => {
       return respond({ reply: "اكتب اسم المنتج أو الموديل وحالته حتى أقارنه بالمنتجات المنشورة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     }
     const db = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
-    const words = cleaned.split(" ").filter((word) => word.length >= 2).slice(0, 4);
+    const ignored = new Set(["i","me","my","the","a","an","is","are","for","to","of","and","in","on","with","have","uploaded","photos","photo","product","products","tanzanian","shillings","tzs","price","fair","asking","help","choose","tell","what","how","much","name","model","condition","age","location","please","can","you"]);
+    const words = cleaned.split(" ").filter((word) => word.length >= 2 && !ignored.has(word.toLowerCase())).slice(0, 4);
+    if (!words.length) return respond({ reply: "اكتب اسم المنتج أو الماركة والموديل، ثم اذكر هل هو جديد أم مستعمل، لأقارن المنتجات المناسبة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     let rows: Array<{ name: string; category: string | null; price_tzs: number | null; condition: string | null }> = [];
     for (const word of words) {
       const safe = word.replace(/[,%()]/g, "");
@@ -71,8 +73,14 @@ Deno.serve(async (req) => {
       : /\\b(used|second hand|pre-owned)\\b/i.test(rawQuery) ? "used" : null;
     const condition = requestedCondition ?? [...conditionCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? null;
     const category = [...categoryCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? "غير محددة";
-    const comparableRows = rows.filter((row) =>
-      (!condition || row.condition === condition) && (!category || row.category === category));
+    const comparableRows = rows.filter((row) => {
+      const rowCondition = (row.condition ?? "").toLowerCase();
+      const matchesCondition = !condition || (condition.toLowerCase() === "new"
+        ? rowCondition.includes("new") || rowCondition.includes("unused")
+        : condition.toLowerCase() === "used" ? rowCondition.includes("used") || rowCondition.includes("second") || rowCondition.includes("pre")
+        : row.condition === condition);
+      return matchesCondition && (!category || row.category === category);
+    });
     const comparablePrices = comparableRows.map((row) => Number(row.price_tzs))
       .filter((price) => Number.isSafeInteger(price) && price > 0).sort((a,b) => a-b);
     if (!comparablePrices.length) return respond({ reply: "لم تتوفر عينة كافية للمقارنة بعد مطابقة الفئة والحالة.", source: "local_market_data", comparison_count: 0 });
@@ -104,7 +112,7 @@ Deno.serve(async (req) => {
   if (faq) return respond({ reply: faq.reply, source: "sokolink_app_faq" });
 
   if (!providerKey || !providerKey.trim().startsWith("sk-") || providerKey.trim().length < 30) {
-    return respond({ error: "AI_PROVIDER_NOT_CONFIGURED", code: "AI_TEMPORARILY_UNAVAILABLE", message: "خدمة OpenAI غير مفعّلة حالياً. المساعدة الأساسية ومقارنة الأسعار من بيانات السوق متاحتان دون OpenAI." }, 503);
+    return respond({ reply: "خدمة OpenAI غير مفعّلة حالياً. هذا ليس عطلاً في الإنترنت. يمكنك استخدام مساعد الأسعار والأسئلة الأساسية من بيانات SokoLink دون OpenAI.", source: "local_fallback", provider_available: false });
   }
 
   const system = `You are SokoTena's customer-help assistant for a Tanzania used-goods marketplace.
@@ -136,9 +144,9 @@ You may draft suggested buyer/seller replies, but the user must review them befo
       const exhausted = response.status === 429 && (providerCode.includes("quota") || providerCode.includes("insufficient") || providerCode.includes("credit") || providerMessage.includes("quota") || providerMessage.includes("credit balance"));
       const rateLimited = response.status === 429 && !exhausted;
       console.error("AI provider error", response.status, exhausted ? "credit_balance_exhausted" : rateLimited ? "rate_limited" : providerCode || "unknown");
-      if (exhausted) return respond({ error: "AI_CREDITS_EXHAUSTED", code: "AI_CREDITS_EXHAUSTED", message: "رصيد OpenAI API غير كافٍ حالياً. هذا لا يؤثر على مساعد الأسعار أو الأسئلة الأساسية." }, 503);
-      if (rateLimited) return respond({ error: "AI_RATE_LIMITED", code: "AI_TEMPORARILY_UNAVAILABLE", message: "وصلت خدمة OpenAI إلى حد الاستخدام المؤقت. استخدم مساعد الأسعار والأسئلة الأساسية حالياً." }, 503);
-      return respond({ error: "AI_PROVIDER_ERROR", code: "AI_TEMPORARILY_UNAVAILABLE", message: "خدمة OpenAI غير متاحة حالياً. هذا ليس عطلاً في اتصال الإنترنت." }, 503);
+      if (exhausted) return respond({ reply: "رصيد OpenAI API غير كافٍ حالياً، لذلك توقفت ميزات المحادثة التوليدية مؤقتاً. هذا ليس عطلاً في الإنترنت. مساعد الأسعار والأسئلة الأساسية ما زالا يعملان دون OpenAI.", source: "local_fallback", provider_available: false, provider_status: "credits_exhausted" });
+      if (rateLimited) return respond({ reply: "وصلت خدمة OpenAI إلى حد الاستخدام المؤقت. هذا ليس عطلاً في الإنترنت. يمكنك حالياً استخدام مساعد الأسعار والأسئلة الأساسية دون OpenAI.", source: "local_fallback", provider_available: false, provider_status: "rate_limited" });
+      return respond({ reply: "خدمة OpenAI غير متاحة حالياً. هذا ليس عطلاً في اتصال الإنترنت. يمكنك استخدام مساعد الأسعار والأسئلة الأساسية دون OpenAI.", source: "local_fallback", provider_available: false, provider_status: "unavailable" });
     }
     const reply = typeof result?.output_text === "string"
       ? result.output_text
