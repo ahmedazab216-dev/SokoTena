@@ -6054,6 +6054,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Keep the curated offline taxonomy as a safe fallback for older databases.
     var taxonomyRows = <Map<String, dynamic>>[];
     var taxonomyAttributeRows = <Map<String, dynamic>>[];
+    var taxonomyBrandRows = <Map<String, dynamic>>[];
     try {
       final rows = await Supabase.instance.client
           .from('marketplace_categories')
@@ -6066,6 +6067,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           .select('attribute_key,label_translations,input_type,options,is_filterable,is_required,sort_order,marketplace_categories!inner(slug)')
           .order('sort_order');
       taxonomyAttributeRows = attributes.map((row) => Map<String, dynamic>.from(row)).toList();
+      final brands = await Supabase.instance.client
+          .from('marketplace_brands')
+          .select('name,sort_order,marketplace_categories!inner(slug)')
+          .eq('is_active', true)
+          .order('sort_order');
+      taxonomyBrandRows = brands.map((row) => Map<String, dynamic>.from(row)).toList();
     } catch (error) {
       debugPrint('SokoLink database taxonomy unavailable; using offline categories: $error');
     }
@@ -6677,7 +6684,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             // "make" key. Other departments use the general "brand" key.
             keyName: listingBrandAttributeKey(),
             label: MarketplaceCategoryTaxonomy.label('Brand / make', appLanguage),
-            options: MarketplaceCategoryTaxonomy.brandsFor(isVehicleListing() ? 'Vehicles' : category),
+            options: (() {
+              final categorySlug = isVehicleListing() ? 'vehicles' : (selectedCategorySlug ?? '');
+              final databaseBrands = taxonomyBrandRows.where((row) {
+                final categoryRow = row['marketplace_categories'];
+                return categoryRow is Map && categoryRow['slug']?.toString() == categorySlug;
+              }).map((row) => row['name'].toString()).toList();
+              return databaseBrands.isNotEmpty
+                  ? databaseBrands
+                  : MarketplaceCategoryTaxonomy.brandsFor(isVehicleListing() ? 'Vehicles' : category);
+            })(),
             setDialog: setDialog,
           ),
         if (category != 'Other' && !isPropertyListing())
