@@ -12,6 +12,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   final db = Supabase.instance.client;
   late final TabController tabs;
   bool loading = true;
+  bool _isOwner = false;
   String? error;
   List<Map<String, dynamic>> products = [];
   List<Map<String, dynamic>> shops = [];
@@ -145,6 +146,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       if (user == null) throw Exception('Please sign in as the company Owner.');
       final profile = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
       final role = (profile?['role'] ?? '').toString();
+      _isOwner = role == 'owner';
       if (!['owner', 'admin'].contains(role)) {
         throw Exception('Owner or administrator access is required.');
       }
@@ -277,10 +279,52 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
   }
 
   Future<void> _toggleProduct(Map<String, dynamic> product) async {
+    final currentlyActive = product['is_active'] == true;
+    if (!currentlyActive && !_isOwner) {
+      _message('Only the company owner can override AI moderation and publish a pending listing.');
+      return;
+    }
     try {
-      await db.from('products').update({'is_active': !(product['is_active'] == true)}).eq('id', product['id']);
+      final changes = currentlyActive
+          ? <String, dynamic>{'is_active': false}
+          : <String, dynamic>{
+              'is_active': true,
+              'moderation_status': 'approved',
+              'moderation_reason': null,
+              'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+            };
+      await db.from('products').update(changes).eq('id', product['id']);
+      _message(currentlyActive ? 'Listing hidden from buyers.' : 'Owner approved and published the listing.');
       await _load();
     } catch (e) { _message('Could not update listing: $e'); }
+  }
+
+  Future<void> _rejectProduct(Map<String, dynamic> product) async {
+    if (!_isOwner) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject this listing?'),
+        content: Text('“${product['name']}” will remain in the seller\'s account but stay hidden from buyers.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reject listing')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await db.from('products').update({
+        'is_active': false,
+        'moderation_status': 'rejected',
+        'moderation_reason': 'Rejected by SokoLink owner after manual review.',
+        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', product['id']);
+      _message('Listing rejected and kept in the seller account.');
+      await _load();
+    } catch (e) {
+      _message('Could not reject listing: $e');
+    }
   }
 
   Future<void> _deleteProduct(Map<String, dynamic> product) async {
@@ -299,7 +343,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     ));
     if (yes != true) return;
     try {
-      // Moderation fields are AI-owned. Owner removal only changes visibility.
+      // Soft-hide only: keep the listing row and all historical order references.
       await db.from('products').update({'is_active': false}).eq('id', product['id']);
       _message('Listing removed from public marketplace; transaction history preserved.');
       await _load();
@@ -341,6 +385,10 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     );
     controller.dispose();
     if (value == null) return;
+    if (!_isOwner) {
+      _message('Only the company owner can change marketplace listing prices from this control panel.');
+      return;
+    }
     try {
       await db.from('products').update({'price_tzs': value, 'price_amount': value, 'price_currency': 'TZS'}).eq('id', product['id']);
       _message('Price updated.');
@@ -555,6 +603,12 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
                                     ),
                                     label: Text(active ? 'Hide' : 'Publish'),
                                   ),
+                                  if (_isOwner && (product['moderation_status'] == 'pending' || product['moderation_status'] == 'needs_review'))
+                                    TextButton.icon(
+                                      onPressed: () => _rejectProduct(product),
+                                      icon: const Icon(Icons.block_outlined, size: 17),
+                                      label: const Text('Reject'),
+                                    ),
                                   TextButton.icon(
                                     onPressed: () => _deleteProduct(product),
                                     icon: const Icon(
