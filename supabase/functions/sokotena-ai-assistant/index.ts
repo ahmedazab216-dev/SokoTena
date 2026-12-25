@@ -16,11 +16,6 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const providerKey = Deno.env.get("OPENAI_API_KEY");
   if (!supabaseUrl || !anonKey) return respond({ error: "Support service is not configured." }, 503);
-  if (!providerKey) return respond({ error: "AI provider key is not configured. Please contact SokoTena support." }, 503);
-  if (!providerKey.trim().startsWith("sk-") || providerKey.trim().length < 30) {
-    console.error("SokoTena AI assistant provider key is missing or still a placeholder.");
-    return respond({ error: "AI assistant is not activated yet: the OpenAI API key must be configured in Supabase." }, 503);
-  }
 
   const authorization = req.headers.get("Authorization") ?? "";
   if (!authorization.startsWith("Bearer ")) return respond({ error: "Please sign in to use the assistant." }, 401);
@@ -28,14 +23,76 @@ Deno.serve(async (req) => {
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) return respond({ error: "Your session has expired. Please sign in again." }, 401);
 
-  let body: { messages?: Array<{ role?: string; content?: string }> };
+  let body: { mode?: string; query?: string; messages?: Array<{ role?: string; content?: string }> };
   try { body = await req.json(); } catch { return respond({ error: "Invalid request." }, 400); }
+
+  // Local, zero-OpenAI price comparison. RLS limits visible rows to public,
+  // approved, active Tanzania listings; no seller identifiers are selected.
+  if (body.mode === "price_compare") {
+    const rawQuery = typeof body.query === "string" ? body.query.trim().slice(0, 160) : "";
+    const cleaned = rawQuery
+      .replace(/help me (choose|set|find|understand).{0,35}(price|pricing)?/ig, " ")
+      .replace(/(what is|what's|how much|fair price|asking price|price for|bei ya|gharama ya|thamani ya|سعر|السعر|بكام|كم سعر)/ig, " ")
+      .replace(/[^\\p{L}\\p{N} ]/gu, " ").replace(/\\s+/g, " ").trim();
+    if (cleaned.length < 2) {
+      return respond({ reply: "اكتب اسم المنتج أو الموديل وحالته حتى أقارنه بالمنتجات المنشورة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
+    }
+    const db = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authorization } } });
+    const words = cleaned.split(" ").filter((word) => word.length >= 2).slice(0, 4);
+    let rows: Array<{ name: string; category: string | null; price_tzs: number | null; condition: string | null }> = [];
+    for (const word of words) {
+      const safe = word.replace(/[,%()]/g, "");
+      if (!safe) continue;
+      const { data, error } = await db.from("products")
+        .select("name,category,price_tzs,condition")
+        .eq("country_code", "TZ").eq("is_active", true).eq("moderation_status", "approved")
+        .ilike("name", `%${safe}%`).not("price_tzs", "is", null)
+        .gt("price_tzs", 0).limit(100);
+      if (error) {
+        console.error("Local price comparison query failed", error.message);
+        return respond({ error: "تعذر قراءة أسعار السوق حالياً. حاول مرة أخرى." }, 503);
+      }
+      rows = (data ?? []) as typeof rows;
+      if (rows.length >= 3) break;
+    }
+    if (rows.length === 0) {
+      return respond({ reply: "لم أجد منتجات منشورة ومطابقة بما يكفي لهذا الاسم في سوق تنزانيا حالياً. جرّب كتابة اسم أو موديل أقصر، ولن أخمّن سعراً من خارج بيانات التطبيق.", source: "local_market_data", comparison_count: 0 });
+    }
+    const prices = rows.map((row) => Number(row.price_tzs)).filter((price) => Number.isSafeInteger(price) && price > 0).sort((a,b) => a-b);
+    if (!prices.length) return respond({ reply: "وجدت منتجات مطابقة لكن لا تتوفر لها أسعار صالحة للمقارنة.", source: "local_market_data", comparison_count: 0 });
+    const median = prices.length % 2 ? prices[(prices.length - 1) / 2] : Math.round((prices[prices.length/2-1] + prices[prices.length/2]) / 2);
+    const min = prices[0], max = prices[prices.length - 1];
+    const conditions = [...new Set(rows.map((row) => row.condition).filter((value): value is string => !!value))];
+    const categoryCounts = new Map<string, number>();
+    for (const row of rows) if (row.category) categoryCounts.set(row.category, (categoryCounts.get(row.category) ?? 0) + 1);
+    const category = [...categoryCounts.entries()].sort((a,b) => b[1]-a[1])[0]?.[0] ?? "غير محددة";
+    const money = (value: number) => new Intl.NumberFormat("en-TZ", { maximumFractionDigits: 0 }).format(value);
+    const reply = `مقارنة أسعار من منتجات SokoLink المنشورة فعلياً في تنزانيا:\\nالفئة الأكثر ظهوراً: ${category}\\nالنطاق السعري: ${money(min)} – ${money(max)} TZS\\nالسعر الوسيط: ${money(median)} TZS\\nعدد المنتجات المقارنة: ${prices.length}\\nالحالات الموجودة في النتائج: ${conditions.length ? conditions.join("، ") : "غير محددة"}.\\nهذه أسعار إعلانات منشورة وليست ضماناً لسعر البيع؛ قارن الحالة والموديل والملحقات قبل اتخاذ القرار.`;
+    return respond({ reply, source: "public_tanzania_listings", comparison_count: prices.length, min_price_tzs: min, median_price_tzs: median, max_price_tzs: max, category, conditions });
+  }
+
   const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
   const clean = messages
     .filter((m) => (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
     .map((m) => ({ role: m.role as "user" | "assistant", content: (m.content ?? "").trim().slice(0, 1800) }))
     .filter((m) => m.content.length > 0);
   if (!clean.length) return respond({ error: "Write a message first." }, 400);
+
+  const latestUser = [...clean].reverse().find((message) => message.role === "user")?.content.toLowerCase() ?? "";
+  const faqTerms = [
+    { keys: ["sign up", "register", "create account", "التسجيل", "حساب جديد", "jisajili"], reply: "لإنشاء حساب، استخدم Create New Account داخل التطبيق وأكمل بياناتك. لا تشارك كلمة المرور أو رمز التحقق مع أي شخص." },
+    { keys: ["sell", "listing", "post product", "publish ad", "بيع", "إعلان", "انشر منتج", "uza"], reply: "لبيع منتج، افتح مسار إضافة المنتج، أدخل الاسم والفئة والسعر والحالة والموقع وأضف صوراً واضحة. قد يحتاج الإعلان إلى مراجعة قبل ظهوره. لا تحفظ المسودة على أنها إعلان منشور." },
+    { keys: ["search", "find product", "browse", "بحث", "ابحث", "tafuta"], reply: "استخدم Shop أو البحث، واكتب اسم المنتج أو الموديل، ثم ضيّق النتائج بالفئة والسعر والموقع والحالة." },
+    { keys: ["photo", "image", "صور", "صورة"], reply: "استخدم صوراً واضحة للمنتج من زوايا مختلفة، وأظهر أي عيوب بوضوح. راجع كل وصف تقترحه أدوات الذكاء الاصطناعي قبل النشر." },
+    { keys: ["safe", "scam", "fraud", "احتيال", "نصب", "أمان"], reply: "لا ترسل كلمة المرور أو رمز التحقق أو بيانات البطاقة. افحص المنتج والبائع، ولا تعتبر إيصال التحويل وحده دليلاً على استلام الدفع. بلّغ الدعم عن أي محاولة احتيال." },
+    { keys: ["order", "payment", "refund", "delivery", "طلب", "دفع", "استرداد", "توصيل"], reply: "أستطيع إرشادك بشكل عام، لكن حالة الطلب أو الدفع أو الاسترداد يجب تأكيدها من بيانات الطلب أو فريق الدعم. لن أخمّن حالة معاملة أو سياسة غير مؤكدة." },
+  ];
+  const faq = faqTerms.find((item) => item.keys.some((key) => latestUser.includes(key)));
+  if (faq) return respond({ reply: faq.reply, source: "sokolink_app_faq" });
+
+  if (!providerKey || !providerKey.trim().startsWith("sk-") || providerKey.trim().length < 30) {
+    return respond({ error: "AI_PROVIDER_NOT_CONFIGURED", code: "AI_TEMPORARILY_UNAVAILABLE", message: "خدمة OpenAI غير مفعّلة حالياً. المساعدة الأساسية ومقارنة الأسعار من بيانات السوق متاحتان دون OpenAI." }, 503);
+  }
 
   const system = `You are SokoTena's customer-help assistant for a Tanzania used-goods marketplace.
 Reply in the same language as the latest user message. Support English, Kiswahili, Arabic and French.
@@ -61,8 +118,14 @@ You may draft suggested buyer/seller replies, but the user must review them befo
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) {
-      console.error("AI provider error", response.status, result?.error?.type ?? "unknown");
-      return respond({ error: "The assistant is temporarily unavailable. Please try again later." }, 502);
+      const providerCode = String(result?.error?.code ?? result?.error?.type ?? "").toLowerCase();
+      const providerMessage = String(result?.error?.message ?? "").toLowerCase();
+      const exhausted = response.status === 429 && (providerCode.includes("quota") || providerCode.includes("insufficient") || providerCode.includes("credit") || providerMessage.includes("quota") || providerMessage.includes("credit balance"));
+      const rateLimited = response.status === 429 && !exhausted;
+      console.error("AI provider error", response.status, exhausted ? "credit_balance_exhausted" : rateLimited ? "rate_limited" : providerCode || "unknown");
+      if (exhausted) return respond({ error: "AI_CREDITS_EXHAUSTED", code: "AI_CREDITS_EXHAUSTED", message: "رصيد OpenAI API غير كافٍ حالياً. هذا لا يؤثر على مساعد الأسعار أو الأسئلة الأساسية." }, 503);
+      if (rateLimited) return respond({ error: "AI_RATE_LIMITED", code: "AI_TEMPORARILY_UNAVAILABLE", message: "وصلت خدمة OpenAI إلى حد الاستخدام المؤقت. استخدم مساعد الأسعار والأسئلة الأساسية حالياً." }, 503);
+      return respond({ error: "AI_PROVIDER_ERROR", code: "AI_TEMPORARILY_UNAVAILABLE", message: "خدمة OpenAI غير متاحة حالياً. هذا ليس عطلاً في اتصال الإنترنت." }, 503);
     }
     const reply = typeof result?.output_text === "string"
       ? result.output_text
