@@ -244,7 +244,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
               ]),
             ),
           ],
-          Text(_generated ? 'Review and edit the AI suggestions' : 'Complete your listing details manually', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900))
+          Text(_generated ? 'Review and edit the AI suggestions' : 'Complete your listing details manually', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           TextField(controller: _title, maxLength: 100, decoration: const InputDecoration(labelText: 'Listing title')),
           const SizedBox(height: 8),
