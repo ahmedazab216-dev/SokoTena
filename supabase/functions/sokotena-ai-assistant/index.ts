@@ -42,8 +42,9 @@ Deno.serve(async (req) => {
     const words = cleaned.split(" ").filter((word) => word.length >= 2 && !ignored.has(word.toLowerCase())).slice(0, 4);
     if (!words.length) return respond({ reply: "اكتب اسم المنتج أو الماركة والموديل، ثم اذكر هل هو جديد أم مستعمل، لأقارن المنتجات المناسبة في تنزانيا.", source: "local_market_data", comparison_count: 0 });
     const matched = new Map<string, { id: string; name: string; category: string | null; price_tzs: number | null; condition: string | null }>();
-    for (const word of words) {
-      const safe = word.replace(/[%,_()\\]/g, "");
+    const searchTerms = [cleaned, words[0]].filter((value, index, list) => value.length >= 2 && list.indexOf(value) === index);
+    for (const term of searchTerms) {
+      const safe = term.replace(/[%,_()\\]/g, "").slice(0, 100);
       if (!safe) continue;
       const { data, error } = await db.from("products")
         .select("id,name,category,price_tzs,condition")
@@ -55,7 +56,7 @@ Deno.serve(async (req) => {
         return respond({ error: "تعذر قراءة أسعار السوق حالياً. حاول مرة أخرى." }, 503);
       }
       for (const row of data ?? []) matched.set(row.id, row as { id: string; name: string; category: string | null; price_tzs: number | null; condition: string | null });
-      if (matched.size >= 100) break;
+      if (matched.size >= 100 || (matched.size >= 3 && term === cleaned)) break;
     }
     const rows = [...matched.values()].slice(0, 100);
     if (rows.length === 0) {
