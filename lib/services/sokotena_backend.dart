@@ -25,10 +25,31 @@ class SokoTenaBackend {
   Future<String> uploadProductPhoto(File file) async {
     final user = currentUser;
     if (user == null) throw StateError('Sign in before uploading a product photo.');
-    final ext = file.path.contains('.') ? file.path.split('.').last : 'jpg';
-    final path = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$ext';
-    await _client.storage.from('sokotena-products').upload(path, file);
-    return _client.storage.from('sokotena-products').getPublicUrl(path);
+    final profile = await _client
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+    final isOwner = (profile?['role'] ?? '').toString() == 'owner';
+    final extension = file.path.contains('.') ? file.path.split('.').last.toLowerCase() : 'jpg';
+    final path = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+
+    // The trusted owner can publish immediately. Every other account uploads
+    // into the private staging bucket until server-side moderation approves it.
+    if (isOwner) {
+      await _client.storage.from('sokotena-products').upload(path, file);
+      return _client.storage.from('sokotena-products').getPublicUrl(path);
+    }
+
+    final prepared = await _client.functions.invoke(
+      'sokolink-listing-media',
+      body: {'mode': 'prepare'},
+    );
+    if (prepared.status < 200 || prepared.status >= 300) {
+      throw StateError('Private listing photo storage is unavailable. Please try again later.');
+    }
+    await _client.storage.from('sokotena-product-staging').upload(path, file);
+    return 'sokolink-staging://$path';
   }
   Future<String> addProduct({
     required String name,
