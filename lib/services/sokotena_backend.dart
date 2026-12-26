@@ -66,6 +66,14 @@ class SokoTenaBackend {
     if (imageUrl.trim().isEmpty) {
       throw ArgumentError('At least one listing photo is required.');
     }
+    // Resolve the role before inserting so the verified owner never enters
+    // the seller AI-review branch, even transiently.
+    final profile = await _client
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+    final isOwner = (profile?['role'] ?? '').toString() == 'owner';
     final row = await _client.from('products').insert({
       'seller_id': user.id,
       'name': name.trim(),
@@ -78,24 +86,15 @@ class SokoTenaBackend {
       'image_url': imageUrl,
       'image_urls': [imageUrl],
       'video_url': videoUrl.trim().isEmpty ? null : videoUrl.trim(),
-      'is_active': false,
+      'is_active': isOwner,
+      if (isOwner) 'moderation_status': 'approved',
+      if (isOwner) 'moderation_reason': null,
+      if (isOwner) 'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
     }).select('id').single();
     final productId = row['id'].toString();
-    // Resolve the role from the protected profile row; never trust a client flag.
-    final profile = await _client
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle();
-    if ((profile?['role'] ?? '').toString() == 'owner') {
-      // The owner can publish directly without depending on OpenAI credits.
-      // The database trigger independently verifies the same owner role.
-      await _client.from('products').update({
-        'moderation_status': 'approved',
-        'moderation_reason': null,
-        'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
-        'is_active': true,
-      }).eq('id', productId);
+    if (isOwner) {
+      // The database independently verifies the protected owner role and
+      // records the publication in the owner moderation audit.
       return productId;
     }
     try {
