@@ -6202,6 +6202,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
     bool publishing=false;
     String publishStatus='Preparing your listing...';
+    String? aiDraftId;
     Future<void> saveDraft() async {
       final savedPhotos=<String>[];
       for (final photo in photos) {
@@ -6599,6 +6600,29 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           onPressed:publishing || photos.isEmpty ? null : () => generateAiListingDraft(ctx,setDialog),
           icon:const Icon(Icons.auto_awesome_rounded),
           label:Text(tr('Create listing with AI from photos')),
+        ),
+        TextButton.icon(
+          onPressed: publishing ? null : () async {
+            final result = await Navigator.of(ctx).push<Map<String, dynamic>>(
+              MaterialPageRoute(builder: (_) => SellerAiListingAssistantPage(languageCode: appLanguage)),
+            );
+            if (!ctx.mounted || result == null) return;
+            final returnedPaths = (result['photo_paths'] as List? ?? const []).map((v) => v.toString()).toList();
+            setDialog(() {
+              aiDraftId = result['draft_id']?.toString();
+              name.text = (result['title'] ?? '').toString();
+              description.text = (result['description'] ?? '').toString();
+              if (cats.contains(result['category']?.toString())) category = result['category'].toString();
+              for (final path in returnedPaths) {
+                if (photos.length >= 10) break;
+                if (File(path).existsSync() && !photos.any((photo) => photo.path == path)) photos.add(XFile(path));
+              }
+            });
+            scheduleDraftSave();
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('AI draft added to the normal listing form. Set the price and location, review all details, then publish.')));
+          },
+          icon: const Icon(Icons.playlist_add_check),
+          label: const Text('Continue a reviewed AI draft in this listing form'),
         ),
         const Align(alignment:Alignment.centerLeft,child:Padding(padding:EdgeInsets.only(bottom:6),child:Text('Selected photos are sent securely for a draft. Review all details before publishing.',style:TextStyle(fontSize:10,color:Colors.black54)))),
 
@@ -7011,6 +7035,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             productInsertAttempted = true;
             final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':isOwner,if(isOwner)'moderation_status':'approved',if(isOwner)'moderation_reason':null,if(isOwner)'moderation_reviewed_at':DateTime.now().toUtc().toIso8601String()}).select().single();
             savedProductReference = row['id'].toString();
+            if (aiDraftId != null && role == 'seller') {
+              try {
+                await Supabase.instance.client.from('seller_ai_listing_drafts')
+                    .update({'status': 'published', 'published_product_id': savedProductReference})
+                    .eq('id', aiDraftId!).eq('seller_id', user.id);
+              } catch (draftLinkError) {
+                debugPrint('SokoLink could not link the reviewed AI draft to its listing: $draftLinkError');
+              }
+            }
             if (!isOwner) {
               setDialog(()=>publishStatus='AI is checking your listing and photos...');
               try {
