@@ -6165,7 +6165,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
     bool publishing=false;
     String publishStatus='Preparing your listing...';
-    String? aiDraftId = restoreDraft ? draft?['aiDraftId']?.toString() : null;
+    String? aiDraftId = restoreDraft && draft != null ? draft['aiDraftId']?.toString() : null;
     Future<void> saveDraft() async {
       final savedPhotos=<String>[];
       for (final photo in photos) {
@@ -6981,7 +6981,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final photo=photos[i];
               final ext=photo.path.split('.').last.toLowerCase();
               final contentType=_imageMimeTypeForExtension(ext);
-              final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType,publishPublicly:isOwner);
+              final url=await _uploadListingMediaWithRetry(userId:user!.id,file:photo,folder:'',contentType:contentType,publishPublicly:isOwner);
               urls.add(url);
               rememberUploadedObjectPath(url);
             }
@@ -6990,20 +6990,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(()=>publishStatus='Uploading your video...');
               final ext=video!.path.split('.').last.toLowerCase();
               final contentType=_videoMimeTypeForExtension(ext);
-              videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType,publishPublicly:isOwner);
+              videoUrl=await _uploadListingMediaWithRetry(userId:user!.id,file:video!,folder:'videos',contentType:contentType,publishPublicly:isOwner);
               rememberUploadedObjectPath(videoUrl!);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
             // After the insert is sent, a timeout may leave its outcome ambiguous.
             // Keep uploaded files rather than deleting media a committed row may reference.
             productInsertAttempted = true;
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':isOwner,if(isOwner)'moderation_status':'approved',if(isOwner)'moderation_reason':null,if(isOwner)'moderation_reviewed_at':DateTime.now().toUtc().toIso8601String()}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user!.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':isOwner,if(isOwner)'moderation_status':'approved',if(isOwner)'moderation_reason':null,if(isOwner)'moderation_reviewed_at':DateTime.now().toUtc().toIso8601String()}).select().single();
             savedProductReference = row['id'].toString();
             if (aiDraftId != null && role == 'seller') {
               try {
                 await Supabase.instance.client.from('seller_ai_listing_drafts')
                     .update({'status': 'published', 'published_product_id': savedProductReference})
-                    .eq('id', aiDraftId!).eq('seller_id', user.id);
+                    .eq('id', aiDraftId!).eq('seller_id', user!.id);
               } catch (draftLinkError) {
                 debugPrint('SokoLink could not link the reviewed AI draft to its listing: $draftLinkError');
               }
