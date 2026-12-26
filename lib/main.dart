@@ -248,13 +248,13 @@ Future<void> main() async {
     final initialLink = await appLinks.getInitialLink();
     if (initialLink != null) pendingInitialAuthLink = initialLink;
   }
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: SystemUiOverlay.values);
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
-    systemNavigationBarColor: Colors.white,
+    systemNavigationBarColor: Colors.transparent,
     systemNavigationBarIconBrightness: Brightness.dark,
-    systemNavigationBarDividerColor: Colors.white,
+    systemNavigationBarDividerColor: Colors.transparent,
   ));
   runApp(const SokoLinkApp());
 }
@@ -3585,6 +3585,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]))),
     const SliverToBoxAdapter(child:CategoryProductCarousel()),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
+    // Keep the final marketplace content clear of the floating assistant and system navigation area.
+    const SliverToBoxAdapter(child:SizedBox(height:112)),
   ]);
 
   Color get _productMediaBackground => darkMode
@@ -4639,6 +4641,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 
   Widget _accountSummary() => SingleChildScrollView(
+    padding: const EdgeInsets.only(bottom: 112),
     child: Column(children: [
       _header(),
       const SizedBox(height: 22),
@@ -4661,7 +4664,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     ]),
   );
 
-  Widget _account() => SingleChildScrollView(child: Container(width:double.infinity,color:Colors.transparent,child:Column(children:[
+  Widget _account() => SingleChildScrollView(padding:const EdgeInsets.only(bottom:112),child: Container(width:double.infinity,color:Colors.transparent,child:Column(children:[
     _header(),
     const SizedBox(height:18),const CircleAvatar(radius:38,backgroundColor:Color(0xFFE0EFE4),child:Icon(Icons.person,color:green,size:42)),
     const SizedBox(height:12),Text(tr('Welcome to SokoLink'),style:TextStyle(fontSize:21,fontWeight:FontWeight.w800,color:Theme.of(context).colorScheme.onSurface)),
