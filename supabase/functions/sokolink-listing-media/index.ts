@@ -36,8 +36,6 @@ Deno.serve(async (req: Request) => {
   if (authError || !user) return respond({ error: "Your session has expired. Please sign in again." }, 401);
   let body: Record<string, unknown>;
   try { body = await req.json() as Record<string, unknown>; } catch { return respond({ error: "Invalid request." }, 400); }
-  if (body.mode !== "prepare") return respond({ error: "Unsupported media operation." }, 400);
-
   const { data: profile, error: profileError } = await userClient.from("profiles")
     .select("role").eq("id", user.id).maybeSingle();
   if (profileError || !profile || !["customer", "seller", "admin", "owner"].includes(String(profile.role))) {
@@ -45,6 +43,86 @@ Deno.serve(async (req: Request) => {
   }
 
   const admin = createClient(url, secretKey);
+
+  // Owner-only promotion for legacy listings that still reference private
+  // staging media. The public catalogue URL is written only after every copy
+  // succeeds; originals are retained so a failed/partial operation is safe.
+  if (body.mode === "owner_publish") {
+    if (profile.role !== "owner") return respond({ error: "Only the company owner can publish pending listings." }, 403);
+    const productId = typeof body.product_id === "string" ? body.product_id.trim() : "";
+    if (!/^[0-9a-f-]{36}$/i.test(productId)) return respond({ error: "A valid listing ID is required." }, 400);
+    const { data: product, error: productError } = await userClient.from("products")
+      .select("id,seller_id,image_url,image_urls,video_url")
+      .eq("id", productId).maybeSingle();
+    if (productError || !product) return respond({ error: "The listing could not be found." }, 404);
+
+    const stagingPrefix = "sokolink-staging://";
+    const sourceImages = Array.isArray(product.image_urls)
+      ? product.image_urls.filter((value: unknown): value is string => typeof value === "string" && value.length > 0)
+      : [];
+    if (typeof product.image_url === "string" && product.image_url.length > 0 && !sourceImages.includes(product.image_url)) {
+      sourceImages.unshift(product.image_url);
+    }
+    if (sourceImages.length === 0) return respond({ error: "At least one listing photo is required before publishing." }, 422);
+
+    const publicImages: string[] = [];
+    for (const imageUrl of sourceImages) {
+      if (!imageUrl.startsWith(stagingPrefix)) {
+        publicImages.push(imageUrl);
+        continue;
+      }
+      const sourcePath = imageUrl.slice(stagingPrefix.length);
+      if (!sourcePath.startsWith(String(product.seller_id) + "/")) {
+        return respond({ error: "The listing contains a media path that does not belong to its seller." }, 403);
+      }
+      const fileName = sourcePath.split("/").pop() ?? "listing-media";
+      const targetPath = "owner-published/" + productId + "/" + crypto.randomUUID() + "-" + fileName;
+      const { error: copyError } = await admin.storage.from("sokotena-product-staging")
+        .copy(sourcePath, targetPath, { destinationBucket: "sokotena-products" });
+      if (copyError) {
+        console.error("Owner listing image promotion failed", { productId, message: copyError.message.slice(0, 180) });
+        return respond({ error: "A private listing photo could not be promoted safely. The listing remains unchanged." }, 503);
+      }
+      publicImages.push(admin.storage.from("sokotena-products").getPublicUrl(targetPath).data.publicUrl);
+    }
+
+    let publicVideoUrl: string | null = typeof product.video_url === "string" && product.video_url.length > 0
+      ? product.video_url : null;
+    if (publicVideoUrl?.startsWith(stagingPrefix)) {
+      const sourcePath = publicVideoUrl.slice(stagingPrefix.length);
+      if (!sourcePath.startsWith(String(product.seller_id) + "/")) {
+        return respond({ error: "The listing video path does not belong to its seller." }, 403);
+      }
+      const fileName = sourcePath.split("/").pop() ?? "listing-video";
+      const targetPath = "owner-published/" + productId + "/video-" + crypto.randomUUID() + "-" + fileName;
+      const { error: copyError } = await admin.storage.from("sokotena-product-staging")
+        .copy(sourcePath, targetPath, { destinationBucket: "sokotena-products" });
+      if (copyError) {
+        console.error("Owner listing video promotion failed", { productId, message: copyError.message.slice(0, 180) });
+        return respond({ error: "The private listing video could not be promoted safely. The listing remains unchanged." }, 503);
+      }
+      publicVideoUrl = admin.storage.from("sokotena-products").getPublicUrl(targetPath).data.publicUrl;
+    }
+
+    const { data: updated, error: updateError } = await userClient.from("products").update({
+      image_url: publicImages[0],
+      image_urls: publicImages,
+      video_url: publicVideoUrl,
+      is_active: true,
+      moderation_status: "approved",
+      moderation_reason: null,
+      moderation_reviewed_at: new Date().toISOString(),
+    }).eq("id", productId).eq("seller_id", product.seller_id).select("id").maybeSingle();
+    if (updateError || !updated) {
+      console.error("Owner listing promotion could not finalize", {
+        productId, message: updateError?.message?.slice(0, 180) ?? "No row updated",
+      });
+      return respond({ error: "Media was copied, but the listing could not be safely published. The original private files remain intact." }, 503);
+    }
+    return respond({ approved: true, product_id: productId, image_urls: publicImages, video_url: publicVideoUrl });
+  }
+
+  if (body.mode !== "prepare") return respond({ error: "Unsupported media operation." }, 400);
   const bucket = "sokotena-product-staging";
   const { data: existingBucket, error: bucketError } = await admin.storage.getBucket(bucket);
   const bucketOptions = {
