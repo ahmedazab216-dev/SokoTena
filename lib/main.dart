@@ -55,6 +55,14 @@ import 'owner_marketplace_control_page.dart';
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
+
+// Cache the authenticated profile role briefly. The same role is requested by
+// several home-screen actions; avoid issuing a REST request on every rebuild.
+String? _sokoRoleCacheUserId;
+String? _sokoRoleCacheValue;
+DateTime? _sokoRoleCacheAt;
+String? _sokoRolePendingUserId;
+Future<String>? _sokoRolePending;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
 bool pendingPasswordRecovery = false;
@@ -107,6 +115,7 @@ Future<String> _uploadListingMediaWithRetry({
   required XFile file,
   required String folder,
   required String contentType,
+  bool publishPublicly = false,
 }) async {
   final localFile = File(file.path);
   if (!await localFile.exists()) {
@@ -126,12 +135,15 @@ Future<String> _uploadListingMediaWithRetry({
         ? '$userId/$uniqueName'
         : '$userId/$folder/$uniqueName';
     try {
-      await client.storage.from('sokotena-product-staging').uploadBinary(
+      final bucket = publishPublicly ? 'sokotena-products' : 'sokotena-product-staging';
+      await client.storage.from(bucket).uploadBinary(
         objectPath,
         await localFile.readAsBytes(),
         fileOptions: FileOptions(contentType: contentType, upsert: false),
       );
-      return 'sokolink-staging://$objectPath';
+      return publishPublicly
+          ? client.storage.from(bucket).getPublicUrl(objectPath)
+          : 'sokolink-staging://$objectPath';
     } catch (error) {
       lastError = error;
       if (attempt < 3) {
@@ -4957,17 +4969,45 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       )
   ])));
 
-  Future<String> _currentUserRole() async {
+  Future<String> _currentUserRole({bool forceRefresh = false}) async {
     if (!supabaseReady) return 'customer';
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return 'customer';
+    final now = DateTime.now();
+    if (!forceRefresh &&
+        _sokoRoleCacheUserId == user.id &&
+        _sokoRoleCacheValue != null &&
+        _sokoRoleCacheAt != null &&
+        now.difference(_sokoRoleCacheAt!) < const Duration(seconds: 60)) {
+      return _sokoRoleCacheValue!;
+    }
+    if (!forceRefresh &&
+        _sokoRolePendingUserId == user.id &&
+        _sokoRolePending != null) {
+      return _sokoRolePending!;
+    }
+    final pendingUserId = user.id;
+    final request = Supabase.instance.client
+        .from('profiles').select('role').eq('id', user.id).maybeSingle()
+        .then((profile) => (profile?['role'] ?? 'customer').toString());
+    _sokoRolePendingUserId = pendingUserId;
+    _sokoRolePending = request;
     try {
-      final profile = await Supabase.instance.client
-          .from('profiles').select('role').eq('id', user.id).maybeSingle();
-      return (profile?['role'] ?? 'customer').toString();
+      final role = await request;
+      if (Supabase.instance.client.auth.currentUser?.id == pendingUserId) {
+        _sokoRoleCacheUserId = pendingUserId;
+        _sokoRoleCacheValue = role;
+        _sokoRoleCacheAt = DateTime.now();
+      }
+      return role;
     } catch (e) {
       debugPrint('SokoLink role check: $e');
       return 'customer';
+    } finally {
+      if (_sokoRolePendingUserId == pendingUserId) {
+        _sokoRolePendingUserId = null;
+        _sokoRolePending = null;
+      }
     }
   }
 
@@ -6929,18 +6969,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         }
         try{
           if(supabaseReady){
-            final profile=await Supabase.instance.client.from('profiles').select('role').eq('id',user!.id).maybeSingle();
-            if(profile==null||!['customer','seller','admin','owner'].contains(profile['role'])){
+            final role = await _currentUserRole();
+            final isOwner = role == 'owner';
+            if(!['customer','seller','admin','owner'].contains(role)){
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
               return;
             }
-            final mediaSetup = await Supabase.instance.client.functions.invoke(
-              'sokolink-listing-media',
-              body: {'mode': 'prepare'},
-            );
-            if (mediaSetup.data is! Map || (mediaSetup.data as Map)['ready'] != true) {
-              throw StateError('Private listing media storage is not ready. Please try again.');
+            // Owner media goes directly to the existing public product bucket.
+            // Seller/customer media stays private until moderation approves it.
+            if (!isOwner) {
+              final mediaSetup = await Supabase.instance.client.functions.invoke(
+                'sokolink-listing-media',
+                body: {'mode': 'prepare'},
+              );
+              if (mediaSetup.data is! Map || (mediaSetup.data as Map)['ready'] != true) {
+                throw StateError('Private listing media storage is not ready. Please try again.');
+              }
             }
             final urls=<String>[];
             for(var i=0;i<photos.length;i++){
@@ -6948,7 +6993,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               final photo=photos[i];
               final ext=photo.path.split('.').last.toLowerCase();
               final contentType=_imageMimeTypeForExtension(ext);
-              final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType);
+              final url=await _uploadListingMediaWithRetry(userId:user.id,file:photo,folder:'',contentType:contentType,publishPublicly:isOwner);
               urls.add(url);
               rememberUploadedObjectPath(url);
             }
@@ -6957,18 +7002,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               setDialog(()=>publishStatus='Uploading your video...');
               final ext=video!.path.split('.').last.toLowerCase();
               final contentType=_videoMimeTypeForExtension(ext);
-              videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType);
+              videoUrl=await _uploadListingMediaWithRetry(userId:user.id,file:video!,folder:'videos',contentType:contentType,publishPublicly:isOwner);
               rememberUploadedObjectPath(videoUrl!);
             }
             setDialog(()=>publishStatus='Publishing your listing...');
             // After the insert is sent, a timeout may leave its outcome ambiguous.
             // Keep uploaded files rather than deleting media a committed row may reference.
             productInsertAttempted = true;
-            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':false}).select().single();
+            final row=await Supabase.instance.client.from('products').insert({'seller_id':user.id,'name':name.text.trim(),'category':listingCategory,'description':listingDescription,'price_tzs':amount,'price_amount':amount,'price_currency':currencyCode,'country_code':countryCode,'location':location,'image_url':urls.first,'image_urls':urls,'video_url':videoUrl,'condition':condition,'category_path':selectedTaxonomyPath.isNotEmpty ? List<String>.from(selectedTaxonomyPath) : [selectedCategorySlug ?? category, if ((selectedSubcategorySlug ?? attributes['subcategory'] ?? '').toString().trim().isNotEmpty) (selectedSubcategorySlug ?? attributes['subcategory']).toString()], 'attributes':Map<String,dynamic>.from(attributes)..removeWhere((key,value)=>value==null||value.toString().trim().isEmpty),'emoji':'🛍️','is_active':isOwner,if(isOwner)'moderation_status':'approved',if(isOwner)'moderation_reason':null,if(isOwner)'moderation_reviewed_at':DateTime.now().toUtc().toIso8601String()}).select().single();
             savedProductReference = row['id'].toString();
-            setDialog(()=>publishStatus='AI is checking your listing and photos...');
-            try {
-              final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':savedProductReference,'language':appLanguage});
+            if (!isOwner) {
+              setDialog(()=>publishStatus='AI is checking your listing and photos...');
+              try {
+                final moderation=await Supabase.instance.client.functions.invoke('sokolink-marketplace-ai',body:{'mode':'listing_moderate','product_id':savedProductReference,'language':appLanguage});
               final moderationData=moderation.data is Map ? Map<String,dynamic>.from(moderation.data as Map) : <String,dynamic>{};
               final moderationStatus=(moderationData['moderation_status']??'').toString();
               if (moderationData['approved'] == true && moderationData['image_urls'] is List) {
@@ -6987,11 +7033,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 }
                 awaitingModeration = true;
               }
-            } on FunctionException catch (error) {
-              if (error.status >= 500) {
-                awaitingModeration = true;
-              } else {
-                rethrow;
+              } on FunctionException catch (error) {
+                if (error.status >= 500) {
+                  awaitingModeration = true;
+                } else {
+                  rethrow;
+                }
               }
             }
             if (!awaitingModeration) {
