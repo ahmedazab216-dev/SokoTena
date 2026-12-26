@@ -6203,7 +6203,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final picker=ImagePicker(); final form=GlobalKey<FormState>();
     bool publishing=false;
     String publishStatus='Preparing your listing...';
-    String? aiDraftId;
+    String? aiDraftId = restoreDraft ? draft?['aiDraftId']?.toString() : null;
     Future<void> saveDraft() async {
       final savedPhotos=<String>[];
       for (final photo in photos) {
@@ -6216,6 +6216,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'location': location, 'category': category, 'condition': condition,
         'attributes': attributes, 'categoryPath': selectedTaxonomyPath,
         'photoPaths': savedPhotos, 'videoPath': savedVideo, 'conditionChecks': conditionChecks.toList(),
+        'aiDraftId': aiDraftId,
         'savedAt': DateTime.now().toIso8601String(),
       }));
     }
