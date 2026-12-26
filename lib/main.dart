@@ -2147,6 +2147,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     'Pets & Pet Supplies',
     'Health & Beauty',
     'Collectibles & Antiques',
+    'Jobs',
+    'Seeking Work & CVs',
+    'Leisure & Activities',
     'Other',
   ];
   final Map<String, List<String>> regionDistricts = {
