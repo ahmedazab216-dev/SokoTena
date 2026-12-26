@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 
 class OwnerMarketplaceControlPage extends StatefulWidget {
   final VoidCallback? onHomePreview;
@@ -144,8 +145,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     try {
       final user = db.auth.currentUser;
       if (user == null) throw Exception('Please sign in as the company Owner.');
-      final profile = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      final role = (profile?['role'] ?? '').toString();
+      final role = await ProfileRoleCache.getCurrentRole();
       _isOwner = role == 'owner';
       if (!['owner', 'admin'].contains(role)) {
         throw Exception('Owner or administrator access is required.');
