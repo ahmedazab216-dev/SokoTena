@@ -155,7 +155,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
         );
         paths.add(objectPath);
       }
-      await _db.from('seller_ai_listing_drafts').insert({
+      final savedDraft = await _db.from('seller_ai_listing_drafts').insert({
         'seller_id': user.id,
         'status': 'reviewed',
         'input_language': ['en', 'sw', 'ar', 'fr'].contains(widget.languageCode) ? widget.languageCode : 'en',
@@ -164,10 +164,16 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
         'suggested_title': _title.text.trim(),
         'suggested_description': _description.text.trim(),
         'seller_edits': {'reviewed_by_seller': true},
-      });
+      }).select('id').single();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Your reviewed listing draft was saved. It has not been published.')));
-      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Draft saved. Continue in the normal listing form to set price and location, then publish for standard review.')));
+      Navigator.of(context).pop(<String, dynamic>{
+        'draft_id': savedDraft['id'].toString(),
+        'title': _title.text.trim(),
+        'description': _description.text.trim(),
+        'category': _category,
+        'photo_paths': _photos.map((photo) => photo.path).toList(),
+      });
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not save the draft. Please try again. Your photos may already have uploaded.');
     } finally {
