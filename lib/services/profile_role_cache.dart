@@ -40,7 +40,7 @@ class ProfileRoleCache {
         _loadedAt[userId] = DateTime.now();
       }
       return role;
-    } catch (error) {
+    } catch (_) {
       // Do not cache failures: a transient network error must not lock a user
       // into the fallback role for the full cache window.
       _values.remove(userId);
