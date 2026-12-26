@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_role_cache.dart';
 import 'ai_assistant_page.dart';
+import 'category_taxonomy.dart';
 
 class SellerAiListingAssistantPage extends StatefulWidget {
   const SellerAiListingAssistantPage({super.key, this.languageCode = 'en'});
@@ -20,11 +21,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
   final _title = TextEditingController();
   final _description = TextEditingController();
   final List<XFile> _photos = [];
-  final List<String> _categories = const [
-    'Electronics', 'Phones & Accessories', 'Computers', 'Home & Furniture',
-    'Fashion', 'Shoes & Bags', 'Vehicles & Parts', 'Home Appliances',
-    'Sports & Outdoors', 'Tools & Equipment', 'Baby & Kids', 'Other',
-  ];
+  final List<String> _categories = MarketplaceCategoryTaxonomy.topLevelCategories;
   String _category = 'Other';
   bool _generating = false;
   bool _saving = false;
