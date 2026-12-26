@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 
 class OwnerMarketplaceControlPage extends StatefulWidget {
   final VoidCallback? onHomePreview;
@@ -144,8 +145,7 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
     try {
       final user = db.auth.currentUser;
       if (user == null) throw Exception('Please sign in as the company Owner.');
-      final profile = await db.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      final role = (profile?['role'] ?? '').toString();
+      final role = await ProfileRoleCache.getCurrentRole();
       _isOwner = role == 'owner';
       if (!['owner', 'admin'].contains(role)) {
         throw Exception('Owner or administrator access is required.');
@@ -285,16 +285,21 @@ class _OwnerMarketplaceControlPageState extends State<OwnerMarketplaceControlPag
       return;
     }
     try {
-      final changes = currentlyActive
-          ? <String, dynamic>{'is_active': false}
-          : <String, dynamic>{
-              'is_active': true,
-              'moderation_status': 'approved',
-              'moderation_reason': null,
-              'moderation_reviewed_at': DateTime.now().toUtc().toIso8601String(),
-            };
-      await db.from('products').update(changes).eq('id', product['id']);
-      _message(currentlyActive ? 'Listing hidden from buyers.' : 'Owner approved and published the listing.');
+      if (currentlyActive) {
+        await db.from('products').update({'is_active': false}).eq('id', product['id']);
+      } else {
+        final result = await db.functions.invoke('sokolink-listing-media', body: {
+          'mode': 'owner_publish',
+          'product_id': product['id'].toString(),
+        });
+        final data = result.data is Map
+            ? Map<String, dynamic>.from(result.data as Map)
+            : <String, dynamic>{};
+        if (data['approved'] != true) {
+          throw StateError((data['error'] ?? 'The listing could not be safely published.').toString());
+        }
+      }
+      _message(currentlyActive ? 'Listing hidden from buyers.' : 'Owner approved, media published and listing is now visible.');
       await _load();
     } catch (e) { _message('Could not update listing: $e'); }
   }

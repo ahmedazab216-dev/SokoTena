@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 import 'seller_order_details_page.dart';
 
 /// Seller-facing listing and incoming-order manager. Product removal is a
@@ -164,8 +165,20 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
 
   Future<void> _restore(Map<String,dynamic> row) async {
     try {
-      await _db.from('products').update({'is_active':true,'updated_at':DateTime.now().toUtc().toIso8601String()})
-        .eq('id',row['id']).eq('seller_id',_uid);
+      final role = await ProfileRoleCache.getCurrentRole();
+      if (role == 'owner') {
+        final result = await _db.functions.invoke('sokolink-listing-media', body: {
+          'mode': 'owner_publish',
+          'product_id': row['id'].toString(),
+        });
+        final data = result.data is Map ? Map<String, dynamic>.from(result.data as Map) : <String, dynamic>{};
+        if (data['approved'] != true) {
+          throw StateError((data['error'] ?? 'The listing could not be safely restored.').toString());
+        }
+      } else {
+        await _db.from('products').update({'is_active':true,'updated_at':DateTime.now().toUtc().toIso8601String()})
+          .eq('id',row['id']).eq('seller_id',_uid);
+      }
       await _loadProducts();_note('Listing restored.');
     } catch(e) { _note('Could not restore listing: $e'); }
   }

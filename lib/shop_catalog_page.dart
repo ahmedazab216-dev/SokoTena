@@ -25,6 +25,8 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
   List<String> _categories = [];
   String _query = '';
   String _category = '';
+  String _categorySlug = '';
+  List<Map<String, dynamic>> _taxonomyRows = [];
   String _sort = 'newest';
   bool _loading = true;
   bool _loadingMore = false;
@@ -41,6 +43,7 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
   void initState() {
     super.initState();
     _loadProducts(reset: true);
+    _loadTaxonomy();
   }
 
   @override
@@ -48,6 +51,70 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  String _taxonomyLabel(Map<String, dynamic> row) {
+    final translations = row['name_translations'] is Map
+        ? Map<String, dynamic>.from(row['name_translations'] as Map)
+        : <String, dynamic>{};
+    return (translations[widget.languageCode] ?? translations['en'] ?? row['slug']).toString();
+  }
+
+  Future<void> _loadTaxonomy() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('marketplace_categories')
+          .select('id,slug,parent_id,name_translations,sort_order')
+          .eq('is_active', true)
+          .order('sort_order');
+      if (!mounted) return;
+      setState(() => _taxonomyRows = rows
+          .map<Map<String, dynamic>>((row) => Map<String, dynamic>.from(row))
+          .toList());
+    } catch (_) {
+      // Product browsing remains available if taxonomy loading is temporarily unavailable.
+    }
+  }
+
+  void _selectTaxonomyCategory(Map<String, dynamic> row) {
+    setState(() {
+      _categorySlug = row['slug'].toString();
+      _category = _taxonomyLabel(row);
+    });
+    Navigator.of(context).pop();
+    _loadProducts(reset: true);
+  }
+
+  Widget _taxonomyDrawerEntry(Map<String, dynamic> row, {int depth = 0}) {
+    final id = row['id'].toString();
+    final children = _taxonomyRows
+        .where((candidate) => candidate['parent_id']?.toString() == id)
+        .toList();
+    final label = _taxonomyLabel(row);
+    if (children.isEmpty) {
+      return ListTile(
+        dense: true,
+        contentPadding: EdgeInsetsDirectional.only(start: 20.0 + depth * 12, end: 12),
+        title: Text(label, style: const TextStyle(fontSize: 13)),
+        selected: _categorySlug == row['slug'].toString(),
+        onTap: () => _selectTaxonomyCategory(row),
+      );
+    }
+    return ExpansionTile(
+      key: PageStorageKey<String>('taxonomy_' + row['slug'].toString()),
+      tilePadding: EdgeInsetsDirectional.only(start: 14.0 + depth * 8, end: 12),
+      title: Text(label, style: TextStyle(fontWeight: depth == 0 ? FontWeight.w800 : FontWeight.w600)),
+      children: [
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsetsDirectional.only(start: 28.0 + depth * 12, end: 12),
+          title: Text('All ' + label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          selected: _categorySlug == row['slug'].toString(),
+          onTap: () => _selectTaxonomyCategory(row),
+        ),
+        ...children.map((child) => _taxonomyDrawerEntry(child, depth: depth + 1)),
+      ],
+    );
   }
 
   Future<void> _loadProducts({bool reset = false}) async {
@@ -72,7 +139,11 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
           .eq('is_active', true)
           .eq('country_code', 'TZ')
           .eq('price_currency', 'TZS');
-      if (_category.isNotEmpty) request = request.eq('category', _category);
+      if (_categorySlug.isNotEmpty) {
+        request = request.contains('category_path', [_categorySlug]);
+      } else if (_category.isNotEmpty) {
+        request = request.eq('category', _category);
+      }
       if (_query.isNotEmpty) {
         final escaped = _query.replaceAll(',', ' ').trim();
         request = request.or('name.ilike.%$escaped%,description.ilike.%$escaped%');
@@ -183,7 +254,37 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
 
   @override
   Widget build(BuildContext context) {
+    final roots = _taxonomyRows.where((row) => row['parent_id'] == null).toList();
+
     return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 10),
+                child: Text(
+                  _text('Browse categories', 'Vinjari makundi', 'تصفح الأقسام'),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.grid_view_rounded),
+                title: Text(_text('All products', 'Bidhaa zote', 'كل المنتجات')),
+                selected: _categorySlug.isEmpty && _category.isEmpty,
+                onTap: () {
+                  setState(() { _categorySlug = ''; _category = ''; });
+                  Navigator.of(context).pop();
+                  _loadProducts(reset: true);
+                },
+              ),
+              const Divider(height: 1),
+              ...roots.map((row) => _taxonomyDrawerEntry(row)),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
         title: Text(_text('Shop', 'Duka', 'المتجر')),
         actions: [
@@ -330,7 +431,7 @@ class _ShopCatalogPageState extends State<ShopCatalogPage> {
       label: Text(label, style: const TextStyle(fontSize: 11)),
       selected: _category == value,
       onSelected: (_) {
-        setState(() => _category = value);
+        setState(() { _category = value; _categorySlug = ''; });
         _loadProducts(reset: true);
       },
     ),

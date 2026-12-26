@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 import 'return_request_transition_rules.dart';
 import 'money_formatter.dart';
 
@@ -88,11 +89,8 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
     if (user == null) throw StateError('Please sign in to view your seller account.');
-    var isStaff = false;
-    try {
-      final profile = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
-      isStaff = ['owner', 'admin', 'support'].contains(profile?['role']);
-    } catch (_) {}
+    final role = await ProfileRoleCache.getCurrentRole();
+    final isStaff = ['owner', 'admin', 'support'].contains(role);
 
     final items = await client.from('order_items')
         .select('line_total_tzs,order_id,orders!inner(status,created_at)')
