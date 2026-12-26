@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 import 'ai_assistant_page.dart';
 
 class SellerAiListingAssistantPage extends StatefulWidget {
@@ -60,8 +61,7 @@ class _SellerAiListingAssistantPageState extends State<SellerAiListingAssistantP
   Future<bool> _hasSellerAccess() async {
     final user = _db.auth.currentUser;
     if (user == null) return false;
-    final profile = await _db.from('profiles').select('role').eq('id', user.id).maybeSingle();
-    return profile?['role']?.toString() == 'seller';
+    return await ProfileRoleCache.getCurrentRole() == 'seller';
   }
 
   String _mime(String name) {
