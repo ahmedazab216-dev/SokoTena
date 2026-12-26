@@ -60,7 +60,7 @@ class MarketplaceCategoryTaxonomy {
     'Manufacturing Equipment': ['Industrial Machines','Water Treatment Machines','Packaging Machines','Workshop Equipment'],
     'Repair & Construction': ['Electrical Equipment','Generators','Solar & Renewable Energy','Welding Machinery','Compressors','Inverters & Backup Batteries','Plumbing & Water Systems','Electrical Hand Tools','Hand Tools','Measuring & Testing Tools','Doors & Security','Building Materials'],
     'Services': ['Building & Trades Services','Printing Services','Agriculture & Farm Services','Design & Digital Marketing','Auto Services','Computer & IT Services','Repair Services','Cleaning Services','Manufacturing Services','Logistics Services','Legal Services','Accounting & Tax Services','Recruitment Services','Rental Services','Travel & Tours','Classes & Courses','Child Care & Education','Photography & Video','Catering & Event Services','Landscaping & Gardening','Pet Services'],
-    'Leisure & Activities': ['Sports Equipment','Gym Equipment','Musical Instruments & Gear','Books & Table Games','Outdoor & Camping Gear','Personal Mobility','Arts & Crafts'],
+    'Leisure & Activities': ['Sports Equipment','Gym Equipment','Musical Instruments & Gear','Books & Table Games','Outdoor & Camping Gear','Personal Mobility','Arts & Crafts','Sports equipment','Gym & fitness','Camping & hiking','Musical instruments','Books & board games','Collectibles & antiques','Events & entertainment'],
     'Food, Agriculture & Farming': ['Farm Machinery','Irrigation & Water Systems','Livestock & Poultry','Seeds & Fertilizers','Animal Feed','Farm Tools & Supplies','Food & Produce'],
     'Business & Industrial Equipment': ['Office equipment','Commercial machines','Refrigeration','Generators','Restaurant & Catering Equipment','Retail & Store Equipment','Manufacturing Equipment','Medical Equipment','Safety Equipment'],
     'Agriculture & Farming': ['Farm machinery','Irrigation','Livestock equipment','Seeds & supplies'],
@@ -69,7 +69,6 @@ class MarketplaceCategoryTaxonomy {
     'Collectibles & Antiques': ['Art','Coins','Antiques','Collectibles'],
     'Jobs': ['Full-time jobs','Part-time jobs','Contract jobs','Temporary jobs','Internships','Remote jobs','Hospitality & tourism','Sales & marketing','Drivers & transport','Construction & engineering','IT & software','Administration & office','Finance & accounting','Healthcare','Education','Manufacturing','Security','Domestic work'],
     'Seeking Work & CVs': ['CVs & resumes','Drivers seeking work','Sales & marketing','IT & technology','Administration & office','Hospitality & catering','Skilled trades','Healthcare','Education','Domestic services'],
-    'Leisure & Activities': ['Sports equipment','Gym & fitness','Camping & hiking','Musical instruments','Books & board games','Arts & crafts','Collectibles & antiques','Events & entertainment','Personal mobility'],
     'Other': ['Other items'],
   };
 
