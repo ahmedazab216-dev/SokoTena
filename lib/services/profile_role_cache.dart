@@ -45,7 +45,7 @@ class ProfileRoleCache {
       // into the fallback role for the full cache window.
       _values.remove(userId);
       _loadedAt.remove(userId);
-      rethrow;
+      return 'customer';
     } finally {
       if (identical(_pending[userId], request)) _pending.remove(userId);
     }
