@@ -46,6 +46,7 @@ import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
 import 'listing_quality_assistant.dart';
 import 'listing_publication_policy.dart';
+import 'services/profile_role_cache.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
@@ -57,13 +58,6 @@ const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 bool supabaseReady = false;
 
-// Cache the authenticated profile role briefly. The same role is requested by
-// several home-screen actions; avoid issuing a REST request on every rebuild.
-String? _sokoRoleCacheUserId;
-String? _sokoRoleCacheValue;
-DateTime? _sokoRoleCacheAt;
-String? _sokoRolePendingUserId;
-Future<String>? _sokoRolePending;
 final GlobalKey<NavigatorState> appNavigatorKey = GlobalKey<NavigatorState>();
 String? pendingProductDeepLink;
 bool pendingPasswordRecovery = false;
@@ -4972,43 +4966,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<String> _currentUserRole({bool forceRefresh = false}) async {
     if (!supabaseReady) return 'customer';
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) return 'customer';
-    final now = DateTime.now();
-    if (!forceRefresh &&
-        _sokoRoleCacheUserId == user.id &&
-        _sokoRoleCacheValue != null &&
-        _sokoRoleCacheAt != null &&
-        now.difference(_sokoRoleCacheAt!) < const Duration(seconds: 60)) {
-      return _sokoRoleCacheValue!;
-    }
-    if (!forceRefresh &&
-        _sokoRolePendingUserId == user.id &&
-        _sokoRolePending != null) {
-      return _sokoRolePending!;
-    }
-    final pendingUserId = user.id;
-    final request = Supabase.instance.client
-        .from('profiles').select('role').eq('id', user.id).maybeSingle()
-        .then((profile) => (profile?['role'] ?? 'customer').toString());
-    _sokoRolePendingUserId = pendingUserId;
-    _sokoRolePending = request;
     try {
-      final role = await request;
-      if (Supabase.instance.client.auth.currentUser?.id == pendingUserId) {
-        _sokoRoleCacheUserId = pendingUserId;
-        _sokoRoleCacheValue = role;
-        _sokoRoleCacheAt = DateTime.now();
-      }
-      return role;
-    } catch (e) {
-      debugPrint('SokoLink role check: $e');
+      return await ProfileRoleCache.getCurrentRole(forceRefresh: forceRefresh);
+    } catch (error) {
+      debugPrint('SokoLink role check: $error');
       return 'customer';
-    } finally {
-      if (_sokoRolePendingUserId == pendingUserId) {
-        _sokoRolePendingUserId = null;
-        _sokoRolePending = null;
-      }
     }
   }
 
