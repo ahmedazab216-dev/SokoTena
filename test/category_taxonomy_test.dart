@@ -101,7 +101,7 @@ void main() {
       expect(MarketplaceCategoryTaxonomy.subcategories['Seeking Work & CVs'],
           contains('CVs & resumes'));
       expect(MarketplaceCategoryTaxonomy.subcategories['Leisure & Activities'],
-          containsAll(['Musical instruments', 'Camping & hiking', 'Arts & crafts']));
+          containsAll(['Musical instruments', 'Camping & hiking', 'Arts & Crafts']));
     });
 
     test('includes common Tanzania vehicle makes and models', () {
