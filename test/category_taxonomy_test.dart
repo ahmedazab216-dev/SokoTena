@@ -88,6 +88,22 @@ void main() {
       expect(MarketplaceCategoryTaxonomy.suggestedCategoryPathForTitle('Popcorn machine'), ['kitchen-appliances', 'popcorn-makers']);
     });
 
+    test('includes Jiji-style jobs, CV and leisure top-level categories', () {
+      expect(MarketplaceCategoryTaxonomy.topLevelCategories, containsAll([
+        'Jobs', 'Seeking Work & CVs', 'Leisure & Activities',
+        'Vehicles', 'Property', 'Phones & tablets', 'Electronics',
+        'Home appliances', 'Fashion & clothing', 'Health & beauty',
+      ]));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Jobs'], containsAll([
+        'Full-time jobs', 'Part-time jobs', 'Internships', 'Remote jobs',
+        'Drivers & transport', 'IT & software',
+      ]));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Seeking Work & CVs'],
+          contains('CVs & resumes'));
+      expect(MarketplaceCategoryTaxonomy.subcategories['Leisure & Activities'],
+          containsAll(['Musical instruments', 'Camping & hiking', 'Arts & crafts']));
+    });
+
     test('includes common Tanzania vehicle makes and models', () {
       expect(MarketplaceCategoryTaxonomy.vehicleMakes, contains('Toyota'));
       expect(MarketplaceCategoryTaxonomy.suggestionsFor('Vehicles', 'Toyota'), contains('Passo'));
