@@ -2,6 +2,16 @@
 /// Suggestions are deliberately local and deterministic; sellers can still type
 /// a make/model that is not in the catalogue. AI drafts remain advisory only.
 class MarketplaceCategoryTaxonomy {
+  static const List<String> topLevelCategories = [
+    'Vehicles', 'Property', 'Phones & tablets', 'Computers & networking',
+    'Electronics', 'Home appliances', 'Kitchen appliances', 'Furniture',
+    'Home, kitchen & garden', 'Fashion & clothing', 'Shoes, bags & accessories',
+    'Health & beauty', 'Baby & children', 'Sports & outdoors',
+    'Tools & building materials', 'Business & industrial equipment',
+    'Agriculture & farming', 'Pets & pet supplies', 'Books & stationery',
+    'Services', 'Jobs', 'Seeking Work & CVs', 'Leisure & Activities', 'Other',
+  ];
+
   // Canonical keys used by marketplace_category_attributes and products.attributes.
   static const String vehicleMakeAttributeKey = 'make';
   static const String vehicleFuelAttributeKey = 'fuel';
@@ -57,6 +67,9 @@ class MarketplaceCategoryTaxonomy {
     'Pets & Pet Supplies': ['Pets','Pet food','Pet accessories','Animal housing'],
     'Health & Beauty': ['Beauty devices','Hair care','Skincare','Personal care'],
     'Collectibles & Antiques': ['Art','Coins','Antiques','Collectibles'],
+    'Jobs': ['Full-time jobs','Part-time jobs','Contract jobs','Temporary jobs','Internships','Remote jobs','Hospitality & tourism','Sales & marketing','Drivers & transport','Construction & engineering','IT & software','Administration & office','Finance & accounting','Healthcare','Education','Manufacturing','Security','Domestic work'],
+    'Seeking Work & CVs': ['CVs & resumes','Drivers seeking work','Sales & marketing','IT & technology','Administration & office','Hospitality & catering','Skilled trades','Healthcare','Education','Domestic services'],
+    'Leisure & Activities': ['Sports equipment','Gym & fitness','Camping & hiking','Musical instruments','Books & board games','Arts & crafts','Collectibles & antiques','Events & entertainment','Personal mobility'],
     'Other': ['Other items'],
   };
 
