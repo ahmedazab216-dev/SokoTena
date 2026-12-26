@@ -3587,6 +3587,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     // Keep the final marketplace content clear of the floating assistant and system navigation area.
     const SliverToBoxAdapter(child:SizedBox(height:112)),
     SliverToBoxAdapter(child:Padding(padding:const EdgeInsets.all(10),child:OutlinedButton.icon(onPressed:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AiAssistantPage())),icon:const Icon(Icons.auto_awesome_rounded,size:15),label:const Text('Ask SokoLink AI Assistant',style:TextStyle(fontSize:10))))),
+    // Keep the final marketplace content clear of the floating assistant and system navigation area.
+    const SliverToBoxAdapter(child:SizedBox(height:112)),
   ]);
 
   Color get _productMediaBackground => darkMode
