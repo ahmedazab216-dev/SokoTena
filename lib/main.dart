@@ -45,6 +45,7 @@ import 'smart_price_guidance.dart';
 import 'marketplace_safety_scanner.dart';
 import 'condition_checklist.dart';
 import 'listing_quality_assistant.dart';
+import 'listing_publication_policy.dart';
 import 'listing_qr_dialog.dart';
 import 'account_types.dart';
 import 'account_type_settings_page.dart';
@@ -135,7 +136,7 @@ Future<String> _uploadListingMediaWithRetry({
         ? '$userId/$uniqueName'
         : '$userId/$folder/$uniqueName';
     try {
-      final bucket = publishPublicly ? 'sokotena-products' : 'sokotena-product-staging';
+      final bucket = ListingPublicationPolicy.mediaBucketForRole(publishPublicly ? 'owner' : 'seller');
       await client.storage.from(bucket).uploadBinary(
         objectPath,
         await localFile.readAsBytes(),
@@ -6994,7 +6995,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         try{
           if(supabaseReady){
             final role = await _currentUserRole();
-            final isOwner = role == 'owner';
+            final isOwner = ListingPublicationPolicy.ownerCanBypassAi(role);
             if(!['customer','seller','admin','owner'].contains(role)){
               setDialog(() { publishing=false; publishStatus='Preparing your listing...'; });
               ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Seller access has not yet been approved.')));
@@ -7002,7 +7003,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             }
             // Owner media goes directly to the existing public product bucket.
             // Seller/customer media stays private until moderation approves it.
-            if (!isOwner) {
+            if (ListingPublicationPolicy.requiresPrivateStaging(role)) {
               final mediaSetup = await Supabase.instance.client.functions.invoke(
                 'sokolink-listing-media',
                 body: {'mode': 'prepare'},
