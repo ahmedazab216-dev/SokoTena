@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/profile_role_cache.dart';
 import 'seller_order_details_page.dart';
 
 /// Seller-facing listing and incoming-order manager. Product removal is a
@@ -164,8 +165,8 @@ class _MyListingsOrdersPageState extends State<MyListingsOrdersPage> with Single
 
   Future<void> _restore(Map<String,dynamic> row) async {
     try {
-      final profile = await _db.from('profiles').select('role').eq('id', _uid).maybeSingle();
-      if (profile?['role'] == 'owner') {
+      final role = await ProfileRoleCache.getCurrentRole();
+      if (role == 'owner') {
         final result = await _db.functions.invoke('sokolink-listing-media', body: {
           'mode': 'owner_publish',
           'product_id': row['id'].toString(),
