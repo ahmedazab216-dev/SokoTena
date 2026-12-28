@@ -5,10 +5,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_role_cache.dart';
 import 'return_request_transition_rules.dart';
 import 'money_formatter.dart';
+import 'my_listings_orders_page.dart';
+import 'seller_inbox_page.dart';
 
 String sellerAccountText(String languageCode, String key) {
   const copy = <String, Map<String, String>>{
     'en': {
+      'marketplaceListingsOrders':'Marketplace listings & orders',
+      'marketplaceListingsOrdersNote':'Manage your C2C listings, visibility and incoming orders',
+      'sellerMessages':'Seller messages',
+      'sellerMessagesNote':'View buyer conversations and messages waiting for your reply',
       'sellerAccount':'Seller account','refresh':'Refresh',
       'moneyNotice':'These are marketplace records, not a stored-money account. SokoLink does not hold, freeze, release, or transfer money sent directly between users.',
       'pending':'Pending order value','completed':'Recorded completed sales','completedItems':'completed seller item(s)',
@@ -19,6 +25,10 @@ String sellerAccountText(String languageCode, String key) {
       'featured':'Featured',
     },
     'sw': {
+      'marketplaceListingsOrders':'Matangazo na oda za soko',
+      'marketplaceListingsOrdersNote':'Dhibiti matangazo yako ya C2C, mwonekano na oda zinazoingia',
+      'sellerMessages':'Ujumbe wa muuzaji',
+      'sellerMessagesNote':'Tazama mazungumzo ya wanunuzi na ujumbe unaosubiri jibu lako',
       'sellerAccount':'Akaunti ya muuzaji','refresh':'Onyesha upya',
       'moneyNotice':'Hizi ni rekodi za soko, si akaunti ya kuhifadhi fedha. SokoLink haishikilii, haigandishi, haitoi wala kuhamisha fedha zinazotumwa moja kwa moja kati ya watumiaji.',
       'pending':'Thamani ya oda zinazosubiri','completed':'Mauzo yaliyokamilika yaliyorekodiwa','completedItems':'bidhaa za muuzaji zilizokamilika',
@@ -29,6 +39,10 @@ String sellerAccountText(String languageCode, String key) {
       'featured':'Zilizoangaziwa',
     },
     'fr': {
+      'marketplaceListingsOrders':'Annonces et commandes de la marketplace',
+      'marketplaceListingsOrdersNote':'Gérez vos annonces C2C, leur visibilité et les commandes entrantes',
+      'sellerMessages':'Messages du vendeur',
+      'sellerMessagesNote':'Consultez les conversations des acheteurs et les messages en attente de réponse',
       'sellerAccount':'Compte vendeur','refresh':'Actualiser',
       'moneyNotice':'Ces données sont des registres de la marketplace, pas un compte de dépôt. SokoLink ne détient, ne bloque, ne libère ni ne transfère les fonds envoyés directement entre utilisateurs.',
       'pending':'Valeur des commandes en attente','completed':'Ventes terminées enregistrées','completedItems':'article(s) vendeur terminé(s)',
@@ -39,6 +53,10 @@ String sellerAccountText(String languageCode, String key) {
       'featured':'À la une',
     },
     'ar': {
+      'marketplaceListingsOrders':'إعلانات السوق والطلبات',
+      'marketplaceListingsOrdersNote':'إدارة إعلاناتك وظهورها والطلبات الواردة',
+      'sellerMessages':'رسائل البائع',
+      'sellerMessagesNote':'عرض محادثات المشترين والرسائل التي تنتظر ردك',
       'sellerAccount':'حساب البائع','refresh':'تحديث',
       'moneyNotice':'هذه سجلات للمعاملات داخل السوق وليست حساباً لحفظ الأموال. لا تحتفظ SokoLink بالأموال المرسلة مباشرة بين المستخدمين ولا تجمدها أو تطلقها أو تحولها.',
       'pending':'قيمة الطلبات المعلقة','completed':'المبيعات المكتملة المسجلة','completedItems':'منتجات مكتملة للبائع',
@@ -195,6 +213,24 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         return ListView(padding: const EdgeInsets.all(16), children: [
           _NoticeCard(icon: Icons.shield_outlined, text: sellerAccountText(widget.languageCode, 'moneyNotice')),
           const SizedBox(height: 14),
+          Card(child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: Text(sellerAccountText(widget.languageCode, 'marketplaceListingsOrders')),
+            subtitle: Text(sellerAccountText(widget.languageCode, 'marketplaceListingsOrdersNote')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MyListingsOrdersPage(languageCode: widget.languageCode),
+            )),
+          )),
+          Card(child: ListTile(
+            leading: const Icon(Icons.inbox_outlined),
+            title: Text(sellerAccountText(widget.languageCode, 'sellerMessages')),
+            subtitle: Text(sellerAccountText(widget.languageCode, 'sellerMessagesNote')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SellerInboxPage(languageCode: widget.languageCode),
+            )),
+          )),
           Card(child: ListTile(
             leading: const Icon(Icons.local_shipping_outlined),
             title: const Text('Manage customer orders'),
