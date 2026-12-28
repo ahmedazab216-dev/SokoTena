@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/profile_role_cache.dart';
 import 'return_request_transition_rules.dart';
 import 'money_formatter.dart';
+import 'my_listings_orders_page.dart';
+import 'seller_inbox_page.dart';
 
 String sellerAccountText(String languageCode, String key) {
   const copy = <String, Map<String, String>>{
@@ -195,6 +197,24 @@ class _SellerAccountPageState extends State<SellerAccountPage> {
         return ListView(padding: const EdgeInsets.all(16), children: [
           _NoticeCard(icon: Icons.shield_outlined, text: sellerAccountText(widget.languageCode, 'moneyNotice')),
           const SizedBox(height: 14),
+          Card(child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined),
+            title: const Text('Marketplace listings & orders'),
+            subtitle: const Text('Manage your C2C listings, visibility and incoming orders'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MyListingsOrdersPage(languageCode: widget.languageCode),
+            )),
+          )),
+          Card(child: ListTile(
+            leading: const Icon(Icons.inbox_outlined),
+            title: const Text('Seller messages'),
+            subtitle: const Text('View buyer conversations and messages waiting for your reply'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SellerInboxPage(languageCode: widget.languageCode),
+            )),
+          )),
           Card(child: ListTile(
             leading: const Icon(Icons.local_shipping_outlined),
             title: const Text('Manage customer orders'),
